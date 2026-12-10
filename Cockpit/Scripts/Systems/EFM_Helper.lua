@@ -102,9 +102,12 @@ dev:listen_command(Keys.ExtPwrSwitch)
 dev:listen_command(Keys.ThrottleIncrease)
 dev:listen_command(Keys.ThrottleDecrease)
 dev:listen_command(Keys.ThrottleCutoff)
+dev:listen_command(Keys.ThrottleCutoffHold)
 dev:listen_command(Keys.throttleAxis)
 dev:listen_command(Keys.RotorBrakeToggle)
 dev:listen_command(Keys.iCommandPlane_ShowControls)
+
+local cutoffLatchHeld = false
 
 function SetCommand(command,value)
 	if cockpitInput(command,value) then return end
@@ -128,12 +131,33 @@ function SetCommand(command,value)
 			dispatch_action(nil,device_commands.batterySwitch,-1)
 		end
 	elseif command==Keys.throttleAxis then
-		-- DCS axis -1 = full open, +1 = idle. Use the existing clickable path
-		-- for the twist-grip animation/idle stop and dispatch the same value to
-		-- both the engine and fuel cutoff handler in the EFM. Cutoff remains separate.
-		local amount = math.max(0, math.min(1, (1 - value) / 2))
-		dev:performClickableAction(device_commands.throttle,amount)
-		dispatch_action(nil,device_commands.throttle,amount)
+		-- Smoothly map full physical travel (-1 = Cutoff, 0 = Idle, +1 = Full Open)
+		local fullRange = -value 
+		local cutoffThreshold = -0.70 -- Position of Idle stop on physical axis (must be between -1.0 and 0.0)
+
+		if fullRange <= cutoffThreshold then
+			if CutOffpos == 1 or cutoffLatchHeld then
+				-- Guard is UP or hold button is DEPRESSED: allow smooth movement from Idle (0) down to Cutoff (-1)
+				local cutoffAmount = (fullRange - cutoffThreshold) / (1 + cutoffThreshold)
+				cutoffAmount = math.max(-1, math.min(0, cutoffAmount))
+				dev:performClickableAction(device_commands.throttle, cutoffAmount)
+				dispatch_action(nil, device_commands.throttle, cutoffAmount)
+			else
+				-- Guard is DOWN/locked and button NOT held: block throttle at Idle stop (0)
+				dev:performClickableAction(device_commands.throttle, 0)
+				dispatch_action(nil, device_commands.throttle, 0)
+			end
+		else
+			-- Above Idle: snap guard back down only if hold button is NOT depressed
+			if CutOffpos == 1 and not cutoffLatchHeld then
+				dev:performClickableAction(device_commands.throttleIdleCutoff, 0)
+				dispatch_action(nil, device_commands.throttleIdleCutoff, 0)
+			end
+			local openAmount = (fullRange - cutoffThreshold) / (1 - cutoffThreshold)
+			openAmount = math.max(0, math.min(1, openAmount))
+			dev:performClickableAction(device_commands.throttle, openAmount)
+			dispatch_action(nil, device_commands.throttle, openAmount)
+		end
 	elseif command==Keys.ThrottleIncrease then
 		local amount = Throtpos + 0.005
 		if amount > 0.998 then
@@ -145,8 +169,26 @@ function SetCommand(command,value)
 		dev:performClickableAction(device_commands.throttle,Throtpos - 0.005)
 		dispatch_action(nil,device_commands.throttle,Throtpos - 0.005)
 	elseif command==Keys.ThrottleCutoff then
-		dev:performClickableAction(device_commands.throttleIdleCutoff,1-CutOffpos)
-		dispatch_action(nil,device_commands.throttleIdleCutoff,1-CutOffpos)
+		local targetPos = 1 - CutOffpos
+		-- Prevent closing the latch while the throttle is physically below Idle
+		if targetPos == 0 and Throtpos < -0.05 then
+			targetPos = 1
+		end
+		dev:performClickableAction(device_commands.throttleIdleCutoff, targetPos)
+		dispatch_action(nil, device_commands.throttleIdleCutoff, targetPos)
+	elseif command==Keys.ThrottleCutoffHold then
+		if value > 0.5 then
+			cutoffLatchHeld = true
+			dev:performClickableAction(device_commands.throttleIdleCutoff, 1)
+			dispatch_action(nil, device_commands.throttleIdleCutoff, 1)
+		else
+			cutoffLatchHeld = false
+			-- Only snap guard down if throttle is at or above Idle
+			if Throtpos >= -0.05 then
+				dev:performClickableAction(device_commands.throttleIdleCutoff, 0)
+				dispatch_action(nil, device_commands.throttleIdleCutoff, 0)
+			end
+		end
 	elseif command == Keys.RotorBrakeToggle then
 		local brakePos = 1 - get_cockpit_draw_argument_value(151)-- toggle the handle (arg 151)
 		dev:performClickableAction(device_commands.rotorBrake,brakePos)
@@ -154,15 +196,12 @@ function SetCommand(command,value)
 		print_message_to_user(brakePos > 0.5 and "AH6L_Rotor brake ON" or "AH6L_Rotor brake OFF", 3)
 	elseif command == Keys.iCommandPlane_ShowControls then
 		SHOW_CONTROLS:set(1-SHOW_CONTROLS:get())
-		
-		
 	elseif command == device_commands.throttle then
-		if CutOffpos==0 and value<0 then
+		if CutOffpos==0 and not cutoffLatchHeld and value<0 then
 			dev:performClickableAction(device_commands.throttle,0)--stop throttle from moving past idle stop
-		elseif CutOffpos==1 and value>0 then
+		elseif CutOffpos==1 and not cutoffLatchHeld and value>0 then
 			dev:performClickableAction(device_commands.throttleIdleCutoff,0)--cutoff snaps into locked position
 		end
-
 	end
 end
 
