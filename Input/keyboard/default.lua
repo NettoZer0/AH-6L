@@ -13,6 +13,7 @@ join(res.keyCommands,{
 -- Systems
 	{combos = {{key = 'Home'}}, down = device_commands.starterButton, up = device_commands.starterButton, value_down = 1.0, value_up = 0.0, name = _('Starter Button'), category = _('Systems')},
     {combos = {{key = 'End'}}, down = Keys.ThrottleCutoff, name = _('Throttle Idle Stop - Toggle'), category = _('Systems')},
+	{down = Keys.ThrottleCutoffHold, up = Keys.ThrottleCutoffHold, value_down = 1.0, value_up = 0.0, name = _('Throttle Idle Stop - Hold'), category = _('Systems')},
 	{combos = {{key = 'PageUp'}}, pressed = Keys.ThrottleIncrease, up = Keys.ThrottleStop,  name = _('Throttle Up'), category = _('Systems')},
     {combos = {{key = 'PageDown'}}, pressed = Keys.ThrottleDecrease, up = Keys.ThrottleStop,  name = _('Throttle Down'), category = _('Systems')},
     {combos = {{key = 'R', reformers = {'LCtrl'}}}, down = Keys.RotorBrakeToggle, name = _('AH6L_Rotor Brake - Toggle'), category = _('Systems')},

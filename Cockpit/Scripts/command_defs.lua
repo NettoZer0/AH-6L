@@ -37,7 +37,8 @@ Keys =
 	trimHere			= counter(),	-- Trim: Instant press / FFB hold-release; no centre wait
 	trimReset			= counter(),	-- Trimmer reset
 	RotorBrakeToggle	= counter(),	-- Rotor brake handle on/off
-
+	ThrottleCutoffHold = counter(),
+	
 	iCommandPlane_ShowControls = 851;--need this bc show controls is in common_keyboard_binding
 }
 
