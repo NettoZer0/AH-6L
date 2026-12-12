@@ -9,9 +9,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ReleaseCandidateChecks(unittest.TestCase):
     def test_version_and_release_notes_agree(self):
-        self.assertIn('version         = "0.2.0-ah6l"', (ROOT/'entry.lua').read_text())
-        notes = (ROOT/'Doc/ReleaseNotes-v0.2.0.md').read_text()
-        self.assertIn('v0.2.0 beta', notes)
+        self.assertIn('version         = "0.2.1-ah6l"', (ROOT/'entry.lua').read_text())
+        notes = (ROOT/'Doc/ReleaseNotes-v0.2.1.md').read_text()
+        self.assertIn('v0.2.1 beta', notes)
+        self.assertIn('251.000 MHz AM', notes)
+        self.assertIn('-2.5 degrees effective incidence', notes)
         self.assertIn('Both-skid loss', notes)
         self.assertIn('Beta software', notes)
 

@@ -13,8 +13,8 @@ complex projects like a DCS module are built.
 
 Official forums thread: https://forum.dcs.world/topic/394576-new-opensource-ah-6l-helicopter-mod/
 
-**v0.2.0 beta:** DCS-update compatibility, damage, engine/fuel and TGP improvements.
-See the [release notes](Doc/ReleaseNotes-v0.2.0.md) for changes and known limitations;
+**v0.2.1 beta:** revised tail-fin unloading and a 251.000 MHz AM ARC-182 startup default.
+See the [release notes](Doc/ReleaseNotes-v0.2.1.md) for changes and known limitations;
 the release page identifies the available delivery and its actual tested scope.
 
 ## Download and install
@@ -39,7 +39,7 @@ There were known issues on multiplayer servers with the following mods:
   - AH-6-Weapon-Pack
 
 Losing both skids can cause rapid fuselage damage and fire when the belly hits
-the ground, particularly at heavy weight. This remains unresolved in v0.2.0;
+the ground, particularly at heavy weight. This remains unresolved in v0.2.1;
 the updated damage model is not a claim of realistic crash survivability.
 
 ## Features and specifications
