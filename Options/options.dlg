@@ -196,9 +196,31 @@ dialog = {
 					["skin"] = {["params"] = {["name"] = "staticOptionsSliderValueSkin"}},
 					["type"] = "Static",
 				},
+				["throttleCutoffIdlePositionLabel"] = {
+					["params"] = {
+						["bounds"] = {["h"] = 24, ["w"] = 285, ["x"] = 57, ["y"] = 390},
+						["enabled"] = true, ["text"] = "Cutoff-axis idle position (%)",
+						["tooltip"] = "Only for Throttle including cutoff. Percentage of axis travel from fully closed to idle; default 15. The original Throttle axis is unchanged.",
+						["visible"] = true, ["zindex"] = 0,
+					},
+					["skin"] = {["params"] = {["name"] = "staticOptionsCaptionSkin"}},
+					["type"] = "Static",
+				},
+				["throttleCutoffIdlePositionEditBox"] = {
+					["params"] = {
+						["bounds"] = {["h"] = 24, ["w"] = 140, ["x"] = 350, ["y"] = 390},
+						["enabled"] = true, ["tabOrder"] = 7, ["text"] = "",
+						["password"] = false, ["multiline"] = false, ["numeric"] = true,
+						["acceptDecimalPoint"] = true, ["textWrapping"] = false, ["readOnly"] = false,
+						["tooltip"] = "Cutoff-axis idle detent: 1-90% from fully closed, default 15%. Match your hardware detent. Invalid values use 15%. Restart the aircraft after changing. Bind only one of the two throttle axes.",
+						["visible"] = true, ["zindex"] = 0,
+					},
+					["skin"] = {["params"] = {["name"] = "editBoxSkin2"}},
+					["type"] = "EditBox",
+				},
 				["cheatsLabel"] = {
 					["params"] = {
-						["bounds"] = {["h"] = 24, ["w"] = 600, ["x"] = 57, ["y"] = 395},
+						["bounds"] = {["h"] = 24, ["w"] = 600, ["x"] = 57, ["y"] = 445},
 						["enabled"] = true, ["text"] = "Cheats", ["tooltip"] = "Optional simulation aids",
 						["visible"] = true, ["zindex"] = 0,
 					},
@@ -207,8 +229,8 @@ dialog = {
 				},
 				["enableClipboardCheckbox"] = {
 					["params"] = {
-						["bounds"] = {["h"] = 24, ["w"] = 600, ["x"] = 57, ["y"] = 425},
-						["enabled"] = true, ["state"] = false, ["tabOrder"] = 7,
+						["bounds"] = {["h"] = 24, ["w"] = 600, ["x"] = 57, ["y"] = 475},
+						["enabled"] = true, ["state"] = false, ["tabOrder"] = 8,
 						["text"] = "Enable clipboard",
 						["tooltip"] = "Cheat: Left Ctrl+V while hovering over MFK RTN or Trimble ENT pastes plain text into the active editor. Does not accept or store it. Disabled by default; restart the aircraft after changing.",
 						["visible"] = true, ["zindex"] = 0,

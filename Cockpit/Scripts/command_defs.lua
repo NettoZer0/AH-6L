@@ -37,6 +37,9 @@ Keys =
 	trimHere			= counter(),	-- Trim: Instant press / FFB hold-release; no centre wait
 	trimReset			= counter(),	-- Trimmer reset
 	RotorBrakeToggle	= counter(),	-- Rotor brake handle on/off
+	-- Append-only Lua input IDs; existing saved bindings/native IDs stay unchanged.
+	throttleCutoffAxis = counter(),
+	ThrottleCutoffHold = counter(),
 
 	iCommandPlane_ShowControls = 851;--need this bc show controls is in common_keyboard_binding
 }
@@ -192,4 +195,3 @@ device_commands = { -- commands for lua
 	P_N2GovTrim = counter(), -- pilot collective: spring-loaded decrease/neutral/increase
 	CP_N2GovTrim = counter(), -- copilot collective; independent held-command ownership
 }
-

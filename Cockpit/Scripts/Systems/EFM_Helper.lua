@@ -46,6 +46,9 @@ local option_rotorFrequency = vibrationNumberOption("ffbRotorFrequencyMultiplier
 local option_rotorIntensity = vibrationNumberOption("ffbRotorIntensityMultiplier",1.0,0.0)
 local cameraShakeOption = get_param_handle("BUFFET_CAMERA_SHAKE_STRENGTH")
 local option_cameraShake = vibrationNumberOption("buffetCameraShake",50.0,0.0,100.0)
+local cutoffOptionRead, cutoffIdlePosition = pcall(get_plugin_option_value,"AH-6L","throttleCutoffIdlePosition","local")
+local throttleInput = dofile(LockOn_Options.script_path.."Systems/ThrottleInput.lua")(
+	dev, device_commands, cutoffOptionRead and cutoffIdlePosition or nil)
 
 
 function post_initialize()
@@ -59,6 +62,7 @@ function post_initialize()
 	dev:performClickableAction(device_commands.P_N2GovTrim,0)
 	dev:performClickableAction(device_commands.CP_N2GovTrim,0)
     local birth = LockOn_Options.init_conditions.birth_place
+	throttleInput.reset(birth=="GROUND_COLD")
     if birth=="AIR_HOT" or birth=="GROUND_HOT" then
 		dev:performClickableAction(device_commands.throttleIdleCutoff,0)
 		dev:performClickableAction(device_commands.throttle,1)
@@ -103,6 +107,8 @@ dev:listen_command(Keys.ThrottleIncrease)
 dev:listen_command(Keys.ThrottleDecrease)
 dev:listen_command(Keys.ThrottleCutoff)
 dev:listen_command(Keys.throttleAxis)
+dev:listen_command(Keys.throttleCutoffAxis)
+dev:listen_command(Keys.ThrottleCutoffHold)
 dev:listen_command(Keys.RotorBrakeToggle)
 dev:listen_command(Keys.iCommandPlane_ShowControls)
 
@@ -128,25 +134,21 @@ function SetCommand(command,value)
 			dispatch_action(nil,device_commands.batterySwitch,-1)
 		end
 	elseif command==Keys.throttleAxis then
-		-- DCS axis -1 = full open, +1 = idle. Use the existing clickable path
-		-- for the twist-grip animation/idle stop and dispatch the same value to
-		-- both the engine and fuel cutoff handler in the EFM. Cutoff remains separate.
-		local amount = math.max(0, math.min(1, (1 - value) / 2))
-		dev:performClickableAction(device_commands.throttle,amount)
-		dispatch_action(nil,device_commands.throttle,amount)
+		throttleInput.legacyAxis(value) -- unchanged idle-to-full mapping and ID
+	elseif command==Keys.throttleCutoffAxis then
+		throttleInput.axis(value)
+	elseif command==Keys.ThrottleCutoffHold then
+		throttleInput.hold(value)
 	elseif command==Keys.ThrottleIncrease then
 		local amount = Throtpos + 0.005
 		if amount > 0.998 then
 			amount = 0.998
 		end
-		dev:performClickableAction(device_commands.throttle,amount)
-		dispatch_action(nil,device_commands.throttle,amount)
+		throttleInput.manual(amount)
 	elseif command==Keys.ThrottleDecrease then
-		dev:performClickableAction(device_commands.throttle,Throtpos - 0.005)
-		dispatch_action(nil,device_commands.throttle,Throtpos - 0.005)
+		throttleInput.manual(Throtpos - 0.005)
 	elseif command==Keys.ThrottleCutoff then
-		dev:performClickableAction(device_commands.throttleIdleCutoff,1-CutOffpos)
-		dispatch_action(nil,device_commands.throttleIdleCutoff,1-CutOffpos)
+		throttleInput.toggleStop()
 	elseif command == Keys.RotorBrakeToggle then
 		local brakePos = 1 - get_cockpit_draw_argument_value(151)-- toggle the handle (arg 151)
 		dev:performClickableAction(device_commands.rotorBrake,brakePos)
@@ -157,12 +159,9 @@ function SetCommand(command,value)
 		
 		
 	elseif command == device_commands.throttle then
-		if CutOffpos==0 and value<0 then
-			dev:performClickableAction(device_commands.throttle,0)--stop throttle from moving past idle stop
-		elseif CutOffpos==1 and value>0 then
-			dev:performClickableAction(device_commands.throttleIdleCutoff,0)--cutoff snaps into locked position
-		end
-
+		throttleInput.observeThrottle(value)
+	elseif command == device_commands.throttleIdleCutoff then
+		throttleInput.observeStop(value)
 	end
 end
 
