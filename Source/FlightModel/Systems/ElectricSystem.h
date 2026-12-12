@@ -1,10 +1,14 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
+#include "include/GlobalParams.h"
+#include "include/GlobalData.h"
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
 #include "Damage.h"
 #endif
 
-// Note: ammeter current is very basic. A good EFM would account for current draw of each electrical item
-// Note: Battery drain is only linear and not based on current draw.
+// First-order supply/distribution model. Load-dependent current, battery sag,
+// temperature, generator capacity and regulator dynamics remain uncalibrated.
 
 // Note: in the A/MH-6J, the NiCad battery was initially installed, but eventually replaced with a Sealed Lead Acid Battery (SLAB).
 // The only discernible difference is the temp warning lights are disabled for the SLAB
@@ -14,7 +18,7 @@ private:
 	double chargePercent = 100.0;
 	double batteryVoltage = 25.8; // 23.2-25.8 voltage range
 	const double chargeTime = 8.0 * 60.0;// charge time in seconds  8min=480s charge
-	const double dischargeTime = 15.0 * 60.0;// discharge time in seconds  15min=720s discharge
+	const double dischargeTime = 15.0 * 60.0;// provisional 15-minute discharge
 
 public:
 	SLAB_Battery() {}
@@ -22,20 +26,25 @@ public:
 
 	void dischargeBattery(const double dt)
 	{
+		if (!std::isfinite(dt) || dt <= 0 || dt > 3600) return;
 		chargePercent -= dt * (100.0 / dischargeTime);
 		chargePercent = limit(chargePercent, 0, 100);
 		batteryVoltage = LinInterp(chargePercent, 0.0, 100.0, 23.2, 25.8);
 	}
 	void chargeBattery(const double dt)
 	{
+		if (!std::isfinite(dt) || dt <= 0 || dt > 3600) return;
 		chargePercent += dt * (100.0 / chargeTime);
 		chargePercent = limit(chargePercent, 0, 100);
 		batteryVoltage = LinInterp(chargePercent, 0.0, 100.0, 23.2, 25.8);
 	}
 	double getBatteryVoltage() const
 	{
-		return batteryVoltage;
+		// Exhaustion must not leave an unlimited 23.2 V supply. This abrupt
+		// cutoff is a bounded approximation, not a measured discharge knee.
+		return chargePercent > 0.0 ? batteryVoltage : 0.0;
 	}
+	double getChargePercent() const { return chargePercent; }
 	void init()
 	{
 		chargePercent = 100.0;
@@ -56,6 +65,10 @@ private:
 	double ACbus26Voltage = 26.0;// 26 volts nominal
 	double RadioVoltage = 28.0;// 28 volts nominal
 	double ammeter = 0;// the ammeter doesn't show all electrical current, but only current demand of starter/generator
+	bool generatorOnline = false;
+	// Retained provisional N1 cut-in ramp, NOT a measured speed/current curve.
+	constexpr static double GeneratorRiseN1 = 0.55;
+	constexpr static double GeneratorRegulatedN1 = 0.62;
 
 	SLAB_Battery battery;
 	EDPARAM cockpitAPI;
@@ -88,6 +101,9 @@ public:
 		
 	void initCold()
 	{
+		starterPressed = false;
+		generatorOnline = false;
+		ammeter = 0.0;
 		generatorSwOn = false;
 		inverterSwOn = false;
 		masterRadioSwOn = false;
@@ -100,6 +116,9 @@ public:
 	}
 	void initHot()
 	{
+		starterPressed = false;
+		generatorOnline = false; // resolved from actual N1 on the next update
+		ammeter = 0.0;
 		generatorSwOn = true;
 		inverterSwOn = true;
 		masterRadioSwOn = true;
@@ -129,19 +148,19 @@ public:
 
 	void setPowerSw(const float value)
 	{
-		powerSelSw = value;
+		if (value == -1.0f || value == 0.0f || value == 1.0f) powerSelSw = value;
 	}
 	void setGeneratorSw(const float value)
 	{
-		generatorSwOn = value == 1.0f;
+		if (value == 0.0f || value == 1.0f) generatorSwOn = value == 1.0f;
 	}
 	void setInverterSw(const float value)
 	{
-		inverterSwOn = value == 1.0f;
+		if (value == 0.0f || value == 1.0f) inverterSwOn = value == 1.0f;
 	}
 	void setMasterRadioSw(const float value)
 	{
-		masterRadioSwOn = value == 1.0f;
+		if (value == 0.0f || value == 1.0f) masterRadioSwOn = value == 1.0f;
 	}
 	void setStarterButton(const float value)
 	{
@@ -153,34 +172,33 @@ public:
 		return starterPressed && DCbusVoltage>12.0;
 	}
 	double getDCBusVoltage() const { return DCbusVoltage; }
+	bool isGeneratorOnline() const { return generatorOnline; }
+	double getBatteryChargePercent() const { return battery.getChargePercent(); }
 	
-	void update(const double dt, const double rpm)
+	void update(const double dt, const double n1Fraction)
 	{
-		bool extPwrOn = cockpitAPI.getParamNumber(external_power) == 1;
-		double generatorVoltage = generatorSwOn ? LinInterp(rpm, 0.55, 0.62, 0.0, 28.0) : 0.0;
-		const bool batteryConnected = batteryAvailable();
+		if (!std::isfinite(dt) || dt <= 0 || dt > 3600) return;
+		const double n1 = std::isfinite(n1Fraction) ? std::clamp(n1Fraction, 0.0, 1.2) : 0.0;
+		const bool extPwrOn = powerSelSw < 0 && cockpitAPI.getParamNumber(external_power) == 1;
+		// The starter/generator follows N1/accessory drive, not Nr or N2.
+		// Generation is unavailable while START is selected.
+		const double generatorPotential = generatorSwOn && !starterPressed
+			? LinInterp(n1, GeneratorRiseN1, GeneratorRegulatedN1, 0.0, 28.0) : 0.0;
+		const bool batteryConnected = powerSelSw > 0 && batteryAvailable();
 		const double batteryVoltage = batteryConnected ? battery.getBatteryVoltage() : 0.0;
-
-		if (powerSelSw < 0 && extPwrOn)
+		const double externalVoltage = extPwrOn ? 28.0 : 0.0;
+		// Provisional reverse-current relay: do not backfeed the generator or
+		// connect its low-speed ramp as a usable sub-nominal voltage source.
+		generatorOnline = generatorPotential >= std::max({24.0, batteryVoltage, externalVoltage});
+		const double generatorVoltage = generatorOnline ? generatorPotential : 0.0;
+		// GEN is independent of BATT/OFF/EXT. OFF isolates the battery and GPU,
+		// not a running generator. EXT never connects or charges the battery.
+		DCbusVoltage = std::max({batteryVoltage, generatorVoltage, externalVoltage});
+		if (batteryConnected)
 		{
-			DCbusVoltage = 28.0;
-			if (batteryConnected) battery.chargeBattery(dt);
-		}
-		else if (powerSelSw > 0)
-		{
-			DCbusVoltage = std::max(batteryVoltage, generatorVoltage);
-			if (batteryConnected && generatorVoltage > batteryVoltage)
-			{
-				battery.chargeBattery(dt);
-			}
-			else if (batteryConnected)
-			{
-				battery.dischargeBattery(dt);
-			}
-		}
-		else
-		{
-			DCbusVoltage = 0.0;
+			if (generatorVoltage > batteryVoltage) battery.chargeBattery(dt);
+			else battery.dischargeBattery(dt);
+			DCbusVoltage = std::max({battery.getBatteryVoltage(), generatorVoltage, externalVoltage});
 		}
 		
 
@@ -204,13 +222,13 @@ public:
 			RadioVoltage = 0.0;
 		}
 		
-		// this shit is ass
+		// Retained approximate indication, not an equipment-load sum.
 		double ampCmd = 0;
 		if (isStarterEngaged())
 		{
-			ampCmd = LinInterp(rpm,0, 0.15, -150, -69);// more current at low rpm
+			ampCmd = LinInterp(n1,0, 0.15, -150, -69);// more current at low rpm
 		}
-		else if (generatorVoltage > battery.getBatteryVoltage())
+		else if (generatorOnline)
 		{
 			ampCmd = LinInterp(generatorVoltage, 0, 28, 110, 40);
 		}
@@ -225,10 +243,13 @@ public:
 		cockpitAPI.setParamNumber(AC_115_Bus_Voltage, ACbus115Voltage);
 		cockpitAPI.setParamNumber(AC_26_Bus_Voltage, ACbus26Voltage);
 		cockpitAPI.setParamNumber(Radio_Bus_Voltage, RadioVoltage);
-		cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("AH6L_DMG_BATTERY_AVAILABLE"), batteryConnected ? 1.0 : 0.0);
+		// Structural availability is separate from selector and charge state.
+		cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("AH6L_DMG_BATTERY_AVAILABLE"), batteryAvailable() ? 1.0 : 0.0);
+		cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("ELEC_GENERATOR_ONLINE"), generatorOnline ? 1.0 : 0.0);
+		cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("ELEC_BATTERY_CHARGE_PCT"), battery.getChargePercent());
 		cockpitAPI.setCockpitDrawArg(INT_DCAmpsNeedle, (float)(ammeter / 200.0));
 
-		G_Params.cautionLight[CL_GenOut] = generatorVoltage < battery.getBatteryVoltage();
+		G_Params.cautionLight[CL_GenOut] = !generatorOnline;
 		
 	}
 

@@ -53,7 +53,7 @@ void governorEngineTests() {
     check(near(engine.getGovernorReference(), 98.6));
     // Actual electrical power loss cancels a hold, not the retained reference.
     engine.governorCommand(CopilotCommand, -1);
-    electric.setPowerSw(0); electric.update(.006, 1); tick();
+    electric.setPowerSw(0); electric.setGeneratorSw(0); electric.update(.006, 1); tick();
     check(near(engine.getGovernorReference(), 98.6));
     electric.setPowerSw(1); electric.update(.006, 1); tick();
     check(near(engine.getGovernorReference(), 98.6));
@@ -90,6 +90,14 @@ void governorEngineTests() {
     engine.governorCommand(PilotCommand, 1);
     damage.plannedComponentFailure("engine_core_failure"); tick();
     check(damage.componentState().engineOut() && near(engine.getGovernorReference(), 98));
+    // Actual engine at the closed idle stop: a zero N2 feedback value does not
+    // gate the N1/accessory-driven generator. Not a rotor-brake/flight fixture.
+    damage.init();hot();engine.throttleInput=0;
+    for (int i=0;i<2000;++i) {
+        electric.update(.01,engine.getN1RPM());
+        engine.update(.01,true,0);
+    }
+    check(near(engine.getN1PCT(),64) && electric.isGeneratorOnline() && electric.getDCBusVoltage()==28);
     std::cout << "PASS: governor timing/bounds/ownership/packets and mocked actual-engine integration\n";
 }
 

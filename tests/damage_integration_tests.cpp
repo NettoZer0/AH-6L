@@ -190,6 +190,9 @@ void fuelFunctionalIntegrationTests() {
         // Restart hot for an independent same-frame DC-loss check.
         ed_fm_hot_start();Fuel->fuelMassDelta.clear();Electrics->setPowerSw(0);
         ed_fm_simulate(.01);
+        requireDamage(Fuel->isFuelFlow&&Engine->getEngTorque()>0,"Isolating the battery alone cannot remove running generator/feed power");
+        Electrics->setGeneratorSw(0);
+        ed_fm_simulate(.01);
         requireDamage(!Fuel->isFuelFlow&&Engine->getEngTorque()==0,"Electrical feed loss reaches engine in the current public simulation step");
     }
     std::cout << "PASS: actual fuel feed controls, AFT routing/residual/venting, mass conservation, invalid inputs, lifecycle and packed pump ordering\n";
@@ -359,7 +362,7 @@ void damageIntegrationTests() {
                       &&MockCockpit::parameters["Radio_Bus_Voltage"]==0,"Full battery failure removes battery-fed buses/starter, echoes cannot heal it");
         requireDamage(damageModel->componentState().engineCoreIntegrity()==1&&damageModel->tailDriveConnected()
                       &&!damageModel->fuelLeakState().active(),"Battery damage is not an engine/tank/tail failure");
-        Electrics->setGeneratorSw(1);Electrics->update(.01,.7);
+        Electrics->setStarterButton(0);Electrics->setGeneratorSw(1);Electrics->update(.01,.7);
         requireDamage(Electrics->getDCBusVoltage()==28&&MockCockpit::parameters["AC_115_Bus_Voltage"]==115
                       &&MockCockpit::parameters["Radio_Bus_Voltage"]==28,"Running generator independently supplies buses after battery loss");
         Electrics->setPowerSw(-1);MockCockpit::parameters["EXTERNAL_POWER"]=1;Electrics->update(.01,0);

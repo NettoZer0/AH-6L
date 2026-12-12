@@ -10,6 +10,7 @@ static void require(bool condition) {
 
 void governorTests();
 void governorEngineTests();
+void electricSystemTests();
 void engineCalibrationTests();
 void abuseTests();
 void damagePolicyIntegrationTests();
@@ -22,6 +23,7 @@ void groundContactObserverTests();
 static void runTests() {
     governorTests();
     governorEngineTests();
+    electricSystemTests();
     engineCalibrationTests();
     abuseTests();
     damagePolicyIntegrationTests();

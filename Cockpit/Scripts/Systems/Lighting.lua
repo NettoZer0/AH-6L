@@ -73,6 +73,7 @@ local function updateExternalLights()
 	--	set_aircraft_draw_argument_value(51,0) 
 		set_aircraft_draw_argument_value(208,0) 
 		set_aircraft_draw_argument_value(190,0)
+		set_aircraft_draw_argument_value(201,0)
 	--	set_aircraft_draw_argument_value(88,0)
 	end
 	
@@ -102,4 +103,4 @@ function update()
 end
 
 
-need_to_be_closed = false 
+need_to_be_closed = false

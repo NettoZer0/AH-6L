@@ -148,6 +148,9 @@ blade-torsion/control-compliance research is not part of this model.
 - Electrical and fuel systems, functional start-pump/feed controls, AFT auxiliary
   transfer and mass-conserving burn/overflow/leakage, caution indications and
   low-rotor/engine warnings.
+- [Electrical supply and equipment requirements](Doc/ElectricalSystem.md): N1-driven
+  generation at modelled idle, independent GEN/source selection, inverter-fed AC
+  and radio-master gating. Battery timing and current indications remain provisional.
 - **Damage model (very early WIP):** component and skid damage, engine failures
   and abuse effects, fuel/oil leaks, drivetrain disconnection and separation logic.
   Native collision/debris behavior remains subject to the limitations below.

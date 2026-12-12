@@ -8,6 +8,7 @@ local dev = GetSelf()
 local mainPanelDev = GetDevice(0)
 local sensor_data = get_base_data()
 local Terrain = require('terrain')
+local DCbusVoltage = get_param_handle("DC_Bus_Voltage")
 
 -- AN/ARN-154(V) TACAN via F-3849 control panel
 
@@ -145,7 +146,9 @@ function update()
 		mainPanelDev:set_argument_value(325,channelTens/100)
 	end
 
-	if TACANvolume>0.1 then -- must be ON
+	local volts = DCbusVoltage:get()
+	local powered = type(volts)=="number" and volts==volts and volts<math.huge and volts>=18
+	if powered and TACANvolume>0.1 then -- DC supply plus local power/volume control
 		local TCNbearing, TCNrange, ID = getTACAN_BearingRange()
 		TACAN_IDENT:set(ID)
 		tacanRange:set(TCNrange)
@@ -156,7 +159,10 @@ function update()
 		tacanBearing:set(-1)
 	end
 
-	local TCNHour, TCNMin, TCNSec = calculateTTG(tacanRange:get(), tacanBearing:get())
+	local TCNHour, TCNMin, TCNSec = 0,0,0
+	if powered and TACANvolume>0.1 and tacanRange:get()>=0 then
+		TCNHour, TCNMin, TCNSec = calculateTTG(tacanRange:get(), tacanBearing:get())
+	end
 	TACAN_TTG_Hour:set(TCNHour)
 	TACAN_TTG_Min:set(TCNMin)
 	TACAN_TTG_Sec:set(TCNSec)
