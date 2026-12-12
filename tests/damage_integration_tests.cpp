@@ -322,7 +322,28 @@ DamageFrame observedContactFrame(bool validPoint) {
 }
 }
 
+void finCruiseIncidenceTests() {
+    double yaw[3]{};
+    int sample=0;
+    for(double beta:{-1.0,0.0,1.0}) {
+        AircraftFixture fixture;
+        EFMdata->time=.5;EFMdata->deltaTime=.001;
+        EFMdata->altitudeAGL=1000;EFMdata->altitudeAGL_ft=1000*Convert::meterToFoot;
+        const double speed=100*.5144444444444444,angle=beta*Convert::degToRad;
+        Aero->setBodyStates(0,0,0,speed*std::cos(angle),0,speed*std::sin(angle),0,0,0,0,0,0,0,0,0,0,0,0);
+        flightControls->CollectiveInput=.4;
+        Aero->aeroForces.clear();Aero->aeroMoments.clear();Aero->updateExperimental(0);
+        requireDamage(MockCockpit::parameters["FULL_PACKAGE_VALID"]==1,"Cruise coupled-tail solve remains valid");
+        requireDamage(MockCockpit::parameters["DBG_VT_INCIDENCE"]==-2.5,"Fin telemetry matches active effective incidence");
+        yaw[sample++]=MockCockpit::parameters["DBG_VT_YAW_MOMENT"]*Convert::lbft_to_Nm;
+    }
+    requireDamage(yaw[1]>1000&&yaw[1]<1250,"Two-and-a-half-degree cruise fin unloads antitorque with the expected actual-source moment");
+    requireDamage(yaw[0]>yaw[1]&&yaw[1]>yaw[2],"Fin incidence correction retains restoring sideslip gradient");
+    std::cout << "PASS: actual-source cruise fin unloading, signed-incidence telemetry and restoring sideslip gradient\n";
+}
+
 void damageIntegrationTests() {
+    finCruiseIncidenceTests();
     fuelFunctionalIntegrationTests();
     fuelLeakIntegrationTests();
     {

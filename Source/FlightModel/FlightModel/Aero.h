@@ -339,7 +339,7 @@ private:
     const double HTPostStallBlendAoA{ 25.0 };// full blend to separated flat-plate lift, [deg]
     const double FSVT{ 286.83290715780396 };		// FS vertical tail, [inch]
     const double WLVT{ 69.451591654444385 };		// WL vertical tail, [inch]
-    const double iVT{ 2.0 };          // vertical tail incidence, [deg]
+    const double iVT{ -2.5 };         // provisional effective vertical incidence, [deg]; matches active coupled surfaces
     const double SAVT{ 8.2425053583119983 };         // Vertical tail surface area, [ft^2]
 
     //============== Tail Rotor Constants ===============
