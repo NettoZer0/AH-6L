@@ -34,10 +34,10 @@ brightness:set(1)
 local ARC182_DECIMAL = get_param_handle("ARC182_DECIMAL")
 ARC182_DECIMAL:set(1)
 local display_frequency = get_param_handle("ARC182_FREQUENCY") -- for digital freqency readout
-local frequency = 256000
+local frequency = 251000
 display_frequency:set(frequency)
 local freqTens = 250000
-local freqOnes = 6000
+local freqOnes = 1000
 local freqTenths = 0
 local freqHundredths = 0
 
@@ -53,7 +53,7 @@ local dfSelected = get_param_handle('ARC182_DF_SELECTED')
 local tunedHz = get_param_handle('ARC182_TUNED_HZ')
 local tunedModulation = get_param_handle('ARC182_MODULATION')
 local tuningRevision = get_param_handle('ARC182_TUNING_REVISION')
-local revision,lastHz,lastMode,lastModulation = 0,256000000,0,0
+local revision,lastHz,lastMode,lastModulation = 0,251000000,0,0
 dfSelected:set(0);tunedHz:set(lastHz);tunedModulation:set(0);tuningRevision:set(0)
 local function publishTuning()
     local hz=dev:get_frequency()
