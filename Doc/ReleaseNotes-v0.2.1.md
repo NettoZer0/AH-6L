@@ -29,10 +29,15 @@ of a real aircraft's incidence or full performance envelope. Normal sideslip and
 modest right pedal under some conditions are not faults to eliminate; the goal
 is not centered pedals at every speed or load.
 
-This patch does not newly qualify cold/hot starts, shutdown, autorotation, all
-weights/loadouts, radio/audio/ADF, TGP/weapons, damage, VR or multiplayer. Offline
-tests and recorded health channels are not a substitute for exact-candidate
-simulator testing. Use the release page for final candidate acceptance notes.
+The user confirmed the versioned release candidate functional after testing the
+**radio startup default, full flight envelope and cold start**. This is the user's
+reported test scope, not certification of every weight, loadout or maneuver.
+The delivered runtime is the exact approved candidate, without a rebuild.
+
+Hot starts, shutdown, autorotation, all weights/loadouts, radio/audio/ADF beyond
+the default-frequency check, TGP/weapons, damage, VR and multiplayer are not newly
+qualified by that report. Offline tests and recorded health channels are not a
+substitute for exact-candidate simulator testing.
 
 ## Known limitations
 
