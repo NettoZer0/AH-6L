@@ -6,9 +6,9 @@ return function(dev, commands, idlePercent)
     end
     local function clamp(value, low, high) return math.max(low, math.min(high, value)) end
     if type(idlePercent)=='string' then idlePercent=tonumber((idlePercent:gsub(',', '.'))) end
-    if not finite(idlePercent) or idlePercent<1 or idlePercent>90 then idlePercent=15 end
+    if not finite(idlePercent) or idlePercent<1 or idlePercent>90 then idlePercent=37.5 end
     local idle=idlePercent/100
-    local held, released, applying=false, false, false
+    local released, applying=false, false
     local throttle, lastAxis=0, nil
     local control={}
 
@@ -29,13 +29,19 @@ return function(dev, commands, idlePercent)
     local function bounded(value)
         value=clamp(value, -1, 1)
         if math.abs(value)<1e-9 then value=0 end -- numerical detent, not a deadzone
-        if value<0 and not (released or held) then value=0 end
+        if value<0 and not released then value=0 end
         return value
+    end
+    local function remember(value)
+        -- Re-engage only after advancing FROM the cutoff section TO idle.
+        -- Replaying an above-idle sample after an explicit release must not
+        -- immediately cancel that release or block the downward crossing.
+        if throttle<0 and value>=0 then stop(false) end
+        throttle=value
     end
     local function apply(value)
         value=bounded(value)
-        if value>0 and not held then stop(false) end
-        throttle=value
+        remember(value)
         write(commands.throttle, value)
     end
     local function refreshAxis()
@@ -48,10 +54,10 @@ return function(dev, commands, idlePercent)
     end
 
     function control.reset(cold)
-        held, released, applying=false, cold==true, false
+        released, applying=cold==true, false
         throttle, lastAxis=cold and -1 or 1, nil
         -- Initialization owns its existing clickable writes; do not dispatch
-        -- controls or replay a previous mission's axis/button here.
+        -- controls or replay a previous mission's axis here.
     end
     function control.axis(value)
         if not finite(value) then return end
@@ -71,24 +77,14 @@ return function(dev, commands, idlePercent)
     end
     function control.toggleStop()
         local open=not released
-        if held or throttle<0 then open=true end
+        if throttle<0 then open=true end
         stop(open)
-        refreshAxis()
-    end
-    function control.hold(value)
-        local pressed=finite(value) and value>.5
-        if pressed==held then return end
-        held=pressed
-        if held then stop(true)
-        elseif throttle>=0 then stop(false) end
-        -- A stationary hardware axis must respond to releasing the stop;
-        -- never replay it after mouse/keyboard/legacy-axis input takes over.
         refreshAxis()
     end
     function control.observeStop(value)
         if applying or not finite(value) then return end
         local requested=value>.5
-        local open=requested or held or throttle<0
+        local open=requested or throttle<0
         released=open
         if open~=requested then stop(open, true) end
         refreshAxis()
@@ -99,8 +95,7 @@ return function(dev, commands, idlePercent)
         local allowed=bounded(value)
         if allowed~=value then apply(allowed)
         else
-            throttle=allowed
-            if throttle>0 and not held then stop(false) end
+            remember(allowed)
         end
     end
     return control

@@ -110,7 +110,6 @@ dev:listen_command(Keys.ThrottleDecrease)
 dev:listen_command(Keys.ThrottleCutoff)
 dev:listen_command(Keys.throttleAxis)
 dev:listen_command(Keys.throttleCutoffAxis)
-dev:listen_command(Keys.ThrottleCutoffHold)
 dev:listen_command(Keys.RotorBrakeToggle)
 dev:listen_command(Keys.iCommandPlane_ShowControls)
 
@@ -140,8 +139,6 @@ function SetCommand(command,value)
 		throttleInput.legacyAxis(value) -- unchanged idle-to-full mapping and ID
 	elseif command==Keys.throttleCutoffAxis then
 		throttleInput.axis(value)
-	elseif command==Keys.ThrottleCutoffHold then
-		throttleInput.hold(value)
 	elseif command==Keys.ThrottleIncrease then
 		local amount = Throtpos + 0.005
 		if amount > 0.998 then

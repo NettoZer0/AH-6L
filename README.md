@@ -324,9 +324,12 @@ does not claim to possess missing original authoring files.
   admitting fuel to idle, and hold the starter until **58–60% N1**. Early fuel
   admission can cause a hot start; use the kneeboard checklist.
 - The original **Throttle** axis remains idle-to-full. The optional **Throttle
-  including cutoff** axis adds a guarded cutoff range, with **Throttle Idle Stop -
-  Hold** for a release button. Bind only one throttle axis. Configure its idle
-  detent in Special Options (default 15% from fully closed); see
+  including cutoff** axis adds a cutoff range guarded by the existing **End** idle
+  stop; there is no separate hold-to-release button. A released stop stays open
+  during the downward approach and re-engages when advancing from cutoff to idle.
+  Bind only one throttle axis.
+  Configure its idle detent in Special Options (default 37.5% from fully closed,
+  matching the grip animation; existing saved settings are retained); see
   [throttle controls](Doc/ThrottleControls.md).
 - Use the collective **N2** switch with the engine running, full throttle and DC
   power. Hold to adjust and release to stop; watch actual RPM, torque and

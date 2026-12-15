@@ -20,7 +20,7 @@ return {
 	ffbRotorFrequencyMultiplier = DbOption.new():setValue(5.0):editbox(),
 	ffbRotorIntensityMultiplier = DbOption.new():setValue(1.0):editbox(),
 	buffetCameraShake = DbOption.new():setValue(50):slider(DbOption.Range(0, 100)),
-	throttleCutoffIdlePosition = DbOption.new():setValue(15):editbox(),
+	throttleCutoffIdlePosition = DbOption.new():setValue(37.5):editbox(),
 
 	aimingMarkRemove	= DbOption.new():setValue(false):checkbox(),
 	aimingMarkOption	= DbOption.new():setValue(3):combo({DbOption.Item(_('AH6L_NONE')):Value(0),

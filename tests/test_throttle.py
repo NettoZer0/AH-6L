@@ -34,6 +34,10 @@ class ThrottleInputChecks(unittest.TestCase):
         keys = re.findall(r'^\s*(\w+)\s*=\s*counter\(\)', lua.split('count = 3020')[0], re.M)
         self.assertEqual(keys[19], 'throttleAxis')
         self.assertEqual(keys[26:], ['RotorBrakeToggle', 'throttleCutoffAxis', 'ThrottleCutoffHold'])
+        # The removed hold action retains its numeric slot, not a live handler.
+        helper = (ROOT/'Cockpit/Scripts/Systems/EFM_Helper.lua').read_text()
+        self.assertNotIn('Keys.ThrottleCutoffHold', helper)
+        self.assertNotIn('function control.hold', (ROOT/'Cockpit/Scripts/Systems/ThrottleInput.lua').read_text())
         commands = re.findall(r'^\s*(\w+)\s*=\s*counter\(\)', lua.split('count = 3020')[1], re.M)
         self.assertEqual(commands[:3], ['starterButton', 'throttleIdleCutoff', 'throttle'])
         self.assertEqual(commands[-3:], ['ARC210_squelch', 'P_N2GovTrim', 'CP_N2GovTrim'])
@@ -41,9 +45,11 @@ class ThrottleInputChecks(unittest.TestCase):
     def test_detent_option_has_default_and_dialog_widget(self):
         options = (ROOT/'Options/optionsDb.lua').read_text()
         dialog = (ROOT/'Options/options.dlg').read_text()
-        self.assertIn('throttleCutoffIdlePosition = DbOption.new():setValue(15):editbox()', options)
+        self.assertIn('throttleCutoffIdlePosition = DbOption.new():setValue(37.5):editbox()', options)
         self.assertIn('["throttleCutoffIdlePositionEditBox"]', dialog)
         self.assertIn('Only for Throttle including cutoff', dialog)
+        self.assertIn('default 37.5%', dialog)
+        self.assertIn('Invalid values use 37.5%', dialog)
 
 
 if __name__ == '__main__':

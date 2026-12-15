@@ -48,10 +48,11 @@ local function scenario(birth, idleOption)
     end
     dofile(LockOn_Options.script_path..'Systems/EFM_Helper.lua')
     post_initialize()
-    assert(#packets==0,'Startup must not replay/dispatch hardware throttle or hold')
+    assert(#packets==0,'Startup must not replay/dispatch hardware throttle input')
     assert(args[154]==(birth=='GROUND_COLD' and -1 or 1))
     assert(args[155]==(birth=='GROUND_COLD' and 1 or 0))
-    assert(listeners[Keys.throttleAxis] and listeners[Keys.throttleCutoffAxis] and listeners[Keys.ThrottleCutoffHold])
+    assert(listeners[Keys.throttleAxis] and listeners[Keys.throttleCutoffAxis])
+    assert(not listeners[Keys.ThrottleCutoffHold],'Retired hold button must not be registered')
     local function send(id,value) SetCommand(id,value) end
     local function lastThrottle()
         for i=#packets,1,-1 do
@@ -77,26 +78,63 @@ for _,birth in ipairs({'GROUND_COLD','GROUND_HOT','AIR_HOT'}) do
     h.send(Keys.throttleAxis,-2);close(h.lastThrottle(),1)
 end
 
+-- Regression: releasing the stop with the lever still just ABOVE idle must
+-- survive replay of that sample and the downward approach through idle. The
+-- old code re-locked on every positive sample, making shutdown impossible.
+for _,birth in ipairs({'GROUND_COLD','GROUND_HOT','AIR_HOT'})do
+for _,percent in ipairs({1,10,15,25,37.5,50,90})do
+for _,release in ipairs({'End','mouse','binding'})do
+    local r=scenario(birth,percent);local idle=percent/100
+    r.send(Keys.throttleCutoffAxis,1-2*(idle+.05));assert(r.args[155]==0)
+    if release=='End'then r.send(Keys.ThrottleCutoff,1)
+    elseif release=='mouse'then r.helper:performClickableAction(device_commands.throttleIdleCutoff,1)
+    else
+        local catalogue=dofile(LockOn_Options.script_path..'CockpitBindings.lua')
+        local releaseAction
+        for _,a in ipairs(catalogue.actions())do
+            if a.control.command=='throttleIdleCutoff'and a.operation=='set'and a.value==1 then releaseAction=a.id end
+        end
+        assert(releaseAction);r.send(releaseAction,1)
+    end
+    assert(r.args[155]==1,'Opening idle stop above idle was immediately cancelled: '..release)
+    for _,position in ipairs({idle+.05,idle+.049,idle+.05,idle+.001,idle,idle*.5,0})do
+        r.send(Keys.throttleCutoffAxis,1-2*position)
+        assert(r.args[155]==1,'Downward/unchanged axis sample re-locked the open stop')
+    end
+    close(r.lastThrottle(),-1)
+    r.send(Keys.throttleCutoffAxis,1-2*idle);close(r.lastThrottle(),0)
+    assert(r.args[155]==0,'Returning FROM cutoff TO idle must re-engage the stop')
+    r.send(Keys.throttleCutoffAxis,1);close(r.lastThrottle(),0)
+    r.send(Keys.ThrottleCutoff,1);close(r.lastThrottle(),-1)
+    r.send(Keys.throttleCutoffAxis,1-2*(idle+.05));assert(r.args[155]==0)
+    r.send(Keys.ThrottleCutoff,1);assert(r.args[155]==1)
+    r.send(Keys.ThrottleCutoff,1);assert(r.args[155]==0,'Manual closing above idle remains available')
+    r.send(Keys.throttleCutoffAxis,1);close(r.lastThrottle(),0)
+end
+end
+end
+
 -- Hot start: closed axis cannot cut fuel until the stop is deliberately released.
 local h=scenario('GROUND_HOT',15)
 h.send(Keys.throttleCutoffAxis,1);close(h.lastThrottle(),0);assert(h.args[155]==0)
-h.send(Keys.ThrottleCutoffHold,1);close(h.lastThrottle(),-1);assert(h.args[155]==1)
-h.send(Keys.ThrottleCutoffHold,0);close(h.lastThrottle(),-1);assert(h.args[155]==1)
+h.send(Keys.ThrottleCutoff,1);close(h.lastThrottle(),-1);assert(h.args[155]==1)
 h.send(Keys.ThrottleCutoff,1);assert(h.args[155]==1,'Cannot lock stop below idle')
 h.send(Keys.throttleCutoffAxis,.7);close(h.lastThrottle(),0)
 h.send(Keys.throttleCutoffAxis,.6);assert(h.lastThrottle()>0 and h.args[155]==0)
 h.send(Keys.throttleCutoffAxis,1);close(h.lastThrottle(),0)
 h.send(Keys.ThrottleCutoff,1);close(h.lastThrottle(),-1) -- stationary axis responds to toggle too
 
--- Hold keeps the stop released above idle; release at idle/open locks it.
-h.send(Keys.ThrottleCutoffHold,1)
-h.send(Keys.throttleCutoffAxis,-1);close(h.lastThrottle(),1);assert(h.args[155]==1)
-h.send(Keys.ThrottleCutoffHold,0);assert(h.args[155]==0)
-h.send(Keys.ThrottleCutoffHold,1)
-h.send(Keys.throttleCutoffAxis,.7);close(h.lastThrottle(),0)
-h.send(Keys.ThrottleCutoffHold,0);assert(h.args[155]==0)
+-- A stale saved hold assignment can no longer unlock or hold open the stop.
+local count=#h.packets
+h.send(Keys.ThrottleCutoffHold,1);h.send(Keys.ThrottleCutoffHold,0)
+assert(#h.packets==count and h.args[155]==1)
+h.send(Keys.throttleCutoffAxis,-1);close(h.lastThrottle(),1);assert(h.args[155]==0)
+count=#h.packets
+h.send(Keys.ThrottleCutoffHold,1);assert(#h.packets==count and h.args[155]==0)
+h.send(Keys.throttleCutoffAxis,1);close(h.lastThrottle(),0)
+h.send(Keys.ThrottleCutoffHold,0);close(h.lastThrottle(),0);assert(h.args[155]==0)
 
--- Mouse/keyboard/legacy axis input takes ownership; later stop/hold changes must
+-- Mouse/keyboard/legacy axis input takes ownership; later stop toggles must
 -- not replay a stale cached cutoff-axis position over the pilot's manual input.
 for _,mode in ipairs({'mouse','keyboard','legacy'}) do
     h=scenario('GROUND_HOT',15)
@@ -105,25 +143,25 @@ for _,mode in ipairs({'mouse','keyboard','legacy'}) do
     elseif mode=='keyboard' then h.send(Keys.ThrottleIncrease,1)
     else h.send(Keys.throttleAxis,0) end
     local expected=h.args[154]
-    h.send(Keys.ThrottleCutoffHold,1);close(h.args[154],expected)
-    h.send(Keys.ThrottleCutoffHold,0);close(h.args[154],expected)
+    h.send(Keys.ThrottleCutoff,1);close(h.args[154],expected)
+    h.send(Keys.ThrottleCutoff,1);close(h.args[154],expected)
 end
 
 -- Legacy keyboard and direct mouse cannot bypass the locked idle stop.
 h=scenario('GROUND_HOT',15)
 h.send(Keys.throttleAxis,1);h.send(Keys.ThrottleDecrease,1);close(h.lastThrottle(),0)
 h.helper:performClickableAction(device_commands.throttle,-1);close(h.lastThrottle(),0)
-h.send(Keys.ThrottleCutoffHold,1)
+h.send(Keys.ThrottleCutoff,1)
 h.send(Keys.ThrottleDecrease,1);assert(h.lastThrottle()<0)
 h.helper:performClickableAction(device_commands.throttle,-1);close(h.args[154],-1)
 h.helper:performClickableAction(device_commands.throttleIdleCutoff,0);assert(h.args[155]==1)
-h.helper:performClickableAction(device_commands.throttle,.5);assert(h.args[155]==1) -- still held
-h.send(Keys.ThrottleCutoffHold,0);assert(h.args[155]==0)
+h.helper:performClickableAction(device_commands.throttle,.5);assert(h.args[155]==0) -- automatic stop re-entry
 
 -- New axis is continuous/monotonic across a configurable detent, all startup types.
-for _,percent in ipairs({1,10,15,25,50,90}) do
-    h=scenario('GROUND_COLD',percent)
-    h.send(Keys.ThrottleCutoffHold,1)
+for _,birth in ipairs({'GROUND_COLD','GROUND_HOT','AIR_HOT'}) do
+for _,percent in ipairs({1,10,15,25,37.5,50,90}) do
+    h=scenario(birth,percent)
+    if birth~='GROUND_COLD' then h.send(Keys.ThrottleCutoff,1) end
     local previous=-2
     for i=0,400 do
         local position=i/400
@@ -135,20 +173,42 @@ for _,percent in ipairs({1,10,15,25,50,90}) do
         previous=h.lastThrottle()
     end
     h.send(Keys.throttleCutoffAxis,1-2*percent/100);close(h.lastThrottle(),0)
+    h.send(Keys.ThrottleCutoff,1) -- re-open after advancing into the normal range
     h.send(Keys.throttleCutoffAxis,2);close(h.lastThrottle(),-1)
     h.send(Keys.throttleCutoffAxis,-2);close(h.lastThrottle(),1)
 end
-for _,option in ipairs({'15','15,0','bad','THROW',0,100,math.huge,-math.huge,0/0,false,true,{}}) do
+end
+for _,option in ipairs({'bad','THROW',0,100,math.huge,-math.huge,0/0,false,true,{}}) do
     h=scenario('GROUND_COLD',option)
-    h.send(Keys.ThrottleCutoffHold,1)
-    h.send(Keys.throttleCutoffAxis,.7);close(h.lastThrottle(),0)
+    h.send(Keys.throttleCutoffAxis,.7);close(h.lastThrottle(),-.6)
+    h.send(Keys.throttleCutoffAxis,.25);close(h.lastThrottle(),0)
 end
 h=scenario('GROUND_COLD',nil)
-h.send(Keys.throttleCutoffAxis,.7);close(h.lastThrottle(),0)
+h.send(Keys.throttleCutoffAxis,.25);close(h.lastThrottle(),0)
+-- Valid saved/custom values, including the old default, must not be migrated.
+for _,option in ipairs({15,'15','15,0'})do
+    h=scenario('GROUND_COLD',option)
+    h.send(Keys.throttleCutoffAxis,.7);close(h.lastThrottle(),0)
+end
+for _,option in ipairs({37.5,'37.5','37,5'})do
+    h=scenario('GROUND_COLD',option)
+    h.send(Keys.throttleCutoffAxis,.25);close(h.lastThrottle(),0)
+end
 h=scenario('GROUND_COLD','25,5')
 h.send(Keys.throttleCutoffAxis,.49);close(h.lastThrottle(),0)
 
--- Invalid axis samples are ignored; invalid hold release cannot leave hold active.
+-- Default mapping matches the existing grip's 60-degree / 100-degree spans.
+-- Check numeric angular proportions, not native rendering/interpolation or RPM.
+h=scenario('GROUND_COLD',nil)
+for i=0,160 do
+    local position=i/160
+    h.send(Keys.throttleCutoffAxis,1-2*position)
+    local value=h.lastThrottle()
+    local degrees=value<0 and 60*(value+1)or 60+100*value
+    close(degrees,160*position)
+end
+
+-- Invalid axis and retired-button samples cannot move the throttle or stop.
 h=scenario('GROUND_HOT',15)
 h.send(Keys.throttleCutoffAxis,0)
 for _,value in ipairs({0/0,math.huge,-math.huge,'0'}) do
@@ -156,18 +216,19 @@ for _,value in ipairs({0/0,math.huge,-math.huge,'0'}) do
     h.send(Keys.throttleAxis,value);h.send(Keys.throttleCutoffAxis,value)
     assert(#h.packets==count)
 end
-h.send(Keys.ThrottleCutoffHold,1);assert(h.args[155]==1)
-h.send(Keys.ThrottleCutoffHold,0/0);assert(h.args[155]==0)
+count=#h.packets
+for _,value in ipairs({1,0,0/0,math.huge,-math.huge,'1'})do h.send(Keys.ThrottleCutoffHold,value)end
+assert(#h.packets==count and h.args[155]==0)
 h.send(Keys.throttleCutoffAxis,1);close(h.lastThrottle(),0)
 
--- Mission re-initialization clears held/cached input without native packets.
-h.send(Keys.ThrottleCutoffHold,1);close(h.lastThrottle(),-1)
-local count=#h.packets
+-- Mission re-initialization clears cached input without native packets.
+h.send(Keys.ThrottleCutoff,1);close(h.lastThrottle(),-1)
+count=#h.packets
 LockOn_Options.init_conditions.birth_place='GROUND_HOT';post_initialize()
 assert(#h.packets==count and h.args[154]==1 and h.args[155]==0)
 h.send(Keys.throttleCutoffAxis,1);close(h.lastThrottle(),0)
 
--- Both real profiles expose the hold binding without default personal assignments.
+-- Both real profiles remove hold, preserve END and keep the two separate axes.
 for _,kind in ipairs({'keyboard','joystick'}) do
     folder=root..'Input/'..kind..'/'
     external_profile=function() return {keyCommands={},axisCommands={}} end
@@ -175,12 +236,13 @@ for _,kind in ipairs({'keyboard','joystick'}) do
     join=function(target,values) for _,v in ipairs(values) do target[#target+1]=v end end
     _=function(s) return s end
     local profile=dofile(folder..'default.lua')
-    local holds,oldAxes,newAxes=0,0,0
+    local stops,oldAxes,newAxes=0,0,0
     for _,row in ipairs(profile.keyCommands) do
-        if row.name=='Throttle Idle Stop - Hold' then
-            assert(row.down==Keys.ThrottleCutoffHold and row.up==row.down)
-            assert(row.value_down==1 and row.value_up==0 and not row.combos)
-            holds=holds+1
+        assert(row.name~='Throttle Idle Stop - Hold' and row.down~=Keys.ThrottleCutoffHold
+            and row.up~=Keys.ThrottleCutoffHold and row.pressed~=Keys.ThrottleCutoffHold)
+        if row.down==Keys.ThrottleCutoff then
+            stops=stops+1
+            if kind=='keyboard' then assert(row.combos[1].key=='End') end
         end
     end
     for _,row in ipairs(profile.axisCommands) do
@@ -189,7 +251,7 @@ for _,kind in ipairs({'keyboard','joystick'}) do
             assert(row.action==Keys.throttleCutoffAxis and not row.combos);newAxes=newAxes+1
         end
     end
-    assert(holds==1)
+    assert(stops==1)
     if kind=='joystick' then assert(oldAxes==1 and newAxes==1) end
 end
-print('PASS: separate cutoff axis, unchanged legacy mapping/IDs, idle stop/hold, re-entry, manual ownership, detent options, invalid inputs, startup and actual profiles')
+print('PASS: cutoff axis with END/mouse stop only, retired hold ignored, unchanged IDs/legacy mapping, re-entry, manual ownership, detent options, invalid inputs, startup and profiles')
