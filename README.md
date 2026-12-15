@@ -268,13 +268,14 @@ py -3 -B Build/trial.py package --trial ../workdir/AH-6L/build/trials/<id>/trial
 ```
 
 Packaging creates **one delivery ZIP** and its `.sha256` checksum. The ZIP contains
-the exact tested `AH-6L/` runtime, expanded native corresponding source/licences in
-`Source/NativeAvionics/`, original component provenance and delivery hashes in
-`Provenance/`, and `INSTALL.txt`. It contains no nested source ZIP and emits no
-separate source/provenance release files. Every archived file is hash-verified;
-existing outputs are refused. Also make matching aircraft/FM source available
-through the release's source tag. GitHub's automatic aircraft source archive does
-not replace the native source included in the delivery ZIP.
+**only `AH-6L/`**, identical file-for-file to the approved test installation. No
+source, provenance, manifests or installation notes are added outside that folder.
+Every archived file and the complete membership are hash-verified; existing
+outputs are refused. Native source companions, provenance and approval receipts
+remain confidential internal inputs, not ZIP contents. Packaging does not rebuild
+or edit the tested runtime. Identify matching aircraft/FM source through the
+release source tag. Archive format is separate from distribution rights; see the
+[release source policy](Doc/ReleaseSourcePolicy.md).
 
 ### Visual Studio
 
@@ -396,9 +397,10 @@ archives, which contain no compiled DLLs.
 Existing tags/releases should not be moved or overwritten; use a new version for
 changes. Compilation/offline test success is not a substitute for native acceptance.
 
-See `LICENSE`, the notices below, `ThirdPartyLicenses/` and the delivery ZIP's
-`Source/NativeAvionics/ThirdParty/DCS-Avionics/LICENSE`. Preserve attribution and GPL corresponding-source
-obligations. This module is not endorsed by manufacturers or Eagle Dynamics.
+See `LICENSE`, the notices below and `ThirdPartyLicenses/`. Preserve attribution,
+licences and applicable GPL corresponding-source obligations. Private native
+build/source inputs are not part of the runtime ZIP. This archive layout is not
+a licence exemption. This module is not endorsed by manufacturers or Eagle Dynamics.
 
 ## Provenance and notices
 
@@ -430,9 +432,10 @@ The native TGP component adapts **DCS-Avionics** by paweljarosz82, under GPL-3.0
 https://github.com/paweljarosz82/DCS-Avionics
 
 GPL corresponding-source obligations apply to distributed binaries. Provide the
-matching aircraft/FM source through the release tag as well as the native source
-included in the delivery ZIP. The installable runtime subdirectory alone is not
-a source-distribution exemption.
+matching aircraft/FM source through the release tag. Private native source must
+not be disclosed through aircraft archives; any conflict with applicable source
+obligations requires a distribution-rights resolution, not silently removing
+licences or treating a separate DLL as an exemption.
 
 DCS/ED and core aircraft assets remain their respective owners' property and are
 not relicensed here. Some weapon configurations reference installed DCS core

@@ -142,7 +142,7 @@ class PublicChecks(unittest.TestCase):
                 self.assertTrue((path.parent/link.split('#')[0]).exists(), (path, link))
         releases = (ROOT/'Doc/GitHubReleases.md').read_text(encoding='utf-8')
         self.assertIn('one delivery zip', releases.lower())
-        self.assertIn('Source/NativeAvionics/', releases)
+        self.assertIn('only `AH-6L/`', releases)
         self.assertNotIn('$source =', releases)
         self.assertIn('gh release create', releases)
         self.assertIn('--verify-tag --draft', releases)
@@ -198,20 +198,12 @@ class PublicChecks(unittest.TestCase):
         self.assertEqual(output.with_name(output.name+'.sha256').read_bytes(),
                          (assemble.sha(output)+'  '+output.name+'\n').encode('ascii'))
         with zipfile.ZipFile(output) as archive:
-            source_names = {package.SOURCE_PREFIX+n for n in native_bundle.REQUIRED_SOURCE | {'source-manifest.json'}}
-            self.assertEqual(set(archive.namelist()), {'AH-6L/'+n for n in receipt['sha256']} | source_names |
-                             {package.INSTALL_NOTE, package.NATIVE_MANIFEST, package.DELIVERY_MANIFEST})
+            self.assertEqual(set(archive.namelist()), {'AH-6L/'+n for n in receipt['sha256']})
             self.assertEqual(archive.read('AH-6L/bin/TGP.dll'),
-                             (manifest.parent/'bin/TGP.dll').read_bytes())
-            self.assertEqual(archive.read(package.NATIVE_MANIFEST), manifest.read_bytes())
-            with zipfile.ZipFile(manifest.parent/native_bundle.SOURCE) as source_archive:
-                for name in source_archive.namelist():
-                    self.assertEqual(archive.read(package.SOURCE_PREFIX+name), source_archive.read(name))
-            delivery = json.loads(archive.read(package.DELIVERY_MANIFEST))
-            self.assertEqual(delivery['native_bundle_sha256'], pin)
-            self.assertEqual(set(delivery['sha256']), set(archive.namelist())-{package.DELIVERY_MANIFEST})
-            for name, digest in delivery['sha256'].items():
-                self.assertEqual(hashlib.sha256(archive.read(name)).hexdigest(), digest)
+                              (manifest.parent/'bin/TGP.dll').read_bytes())
+            for name, digest in receipt['sha256'].items():
+                self.assertEqual(hashlib.sha256(archive.read('AH-6L/'+name)).hexdigest(), digest)
+            self.assertEqual(archive.read('AH-6L/LICENSE'), (source/'LICENSE').read_bytes())
             self.assertFalse(any(n.lower().endswith('.zip') for n in archive.namelist()))
         self.assertEqual({p.name for p in scratch.glob('release*')}, {'release.zip', 'release.zip.sha256'})
         with self.assertRaises(ValueError):

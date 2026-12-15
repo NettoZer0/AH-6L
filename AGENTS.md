@@ -20,10 +20,26 @@
 - Native avionics source/build/audit tools live in the separate local private
   `DCS-NativeAvionics` repository. This tree builds FM and consumes only explicitly
   selected hash-verified bundles; see `Doc/TrialWorkflow.md`. Retain native source
-  and provenance as packaging inputs. Publish one delivery ZIP containing runtime,
-  expanded corresponding source/licences and provenance, plus its checksum; do
-  not create separate delivery source ZIPs. Do not add automatic private
-  source discovery or DCS binary inspection to the aircraft build.
+  and provenance as confidential internal build/audit inputs, NOT public payloads.
+  NEVER publish private native source in this repository, release ZIPs, separate
+  archives, expanded source folders or other generated artifacts. Flight approval
+  and package/tag requests do not authorize its disclosure.
+- Intended public boundary: GPL-3 FM source and native DLL binaries only. This is
+  a packaging requirement, not a licence exception for the current native code;
+  native/dependency binary-distribution rights must be documented before release.
+- ZIP payload rule: ONLY the exact tested `AH-6L/` runtime folder. No added source,
+  provenance folders, manifests, build inputs or installation notes outside it.
+  Compare the whole ZIP inventory and every file hash with the approved staged
+  candidate and owned installation. Emit a checksum beside the ZIP; keep all
+  native source/provenance and approval receipts internal. Never rebuild or edit
+  the runtime while packaging. Publication remains a separate authorized action.
+- Preserve licences, attribution and applicable source-delivery obligations;
+  confidentiality is not permission for noncompliant binary-only distribution.
+  If required source disclosure conflicts with confidentiality, STOP public
+  packaging/publication until a documented rights-compliant solution exists.
+  Existing source-inclusive ZIPs are not approved for publication;
+  see `Doc/ReleaseSourcePolicy.md`. Do not add automatic private source discovery
+  or DCS binary inspection to the aircraft build.
 - Keep aircraft documentation at the component-consumer boundary. Native
   implementation/research and producer tooling instructions belong with the
   component source. Preserve attribution, licences, source-delivery obligations

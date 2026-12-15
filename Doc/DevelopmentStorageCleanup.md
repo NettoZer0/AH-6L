@@ -15,9 +15,11 @@ the canonical workdir `build/`. See `TrialWorkflow.md`.
 
 Component producers maintain their own source and build storage. AH-6L accepts
 explicitly pinned bundles; corresponding source and provenance are retained beside
-staged runtime as internal packaging inputs. Delivery is one ZIP containing the
-runtime, expanded native source/licences and provenance, plus its checksum.
-See `TrialWorkflow.md`; staging inputs are not separate release downloads.
+staged runtime as confidential internal build/audit inputs, never public payloads.
+The packager writes only the tested `AH-6L/` runtime and emits its checksum beside
+the ZIP. Internal source, provenance and approval evidence stay outside it. See
+`ReleaseSourcePolicy.md` and `TrialWorkflow.md`; local handoff inputs are not release
+downloads, and archive format does not waive applicable source obligations.
 
 ## Preserved development material
 

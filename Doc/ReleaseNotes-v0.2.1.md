@@ -60,10 +60,12 @@ Close DCS and ModelViewer. Back up the previous AH-6L outside Mods, then replace
 it with the complete **AH-6L/** directory from the delivery ZIP. Do not merge DLLs
 or install into official DCS folders. Preserve personal bindings and settings.
 
-Install only AH-6L/, not the accompanying Source/ or Provenance/ directories.
-Delivery remains **one ZIP** containing runtime, expanded matching native
-source/licences and provenance, plus its SHA-256 checksum. Matching aircraft/FM
-source is supplied by the release source tag; no separate delivery source ZIP.
+The current archive format is **one ZIP containing only AH-6L/**, exactly matching
+the approved test installation, plus its SHA-256 checksum. Native source/provenance
+are internal inputs and are not appended to the ZIP. Existing runtime licences
+and notices are retained; matching aircraft/FM source is identified by the release
+source tag. Earlier source-inclusive archives are a different historical format
+and must not be silently overwritten. See [release source policy](ReleaseSourcePolicy.md).
 
 When reporting an issue, include the module/DCS versions, mission, start
 condition, loadout/weight, steps and relevant logs or a short marked recording.
