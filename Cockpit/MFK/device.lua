@@ -7,7 +7,7 @@ local dev=GetSelf()
 local seq=get_param_handle('AH6LMFK_KEY_SEQ')
 local key=get_param_handle('AH6LMFK_KEY')
 local available=get_param_handle('AH6LMFK_AVAILABLE')
-local voltage=get_param_handle('DC_Bus_Voltage')
+local voltage=dofile(LockOn_Options.script_path..'../Scripts/Systems/ElectricalPower.lua')('KEYPAD')
 local slots={}
 for i=1,16 do slots[i]={key=get_param_handle('AH6LMFK_Q'..i..'_KEY'),seq=get_param_handle('AH6LMFK_Q'..i..'_SEQ')}end
 local counter=0

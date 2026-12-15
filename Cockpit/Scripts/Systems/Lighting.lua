@@ -9,6 +9,11 @@ local cockpitDev = GetDevice(0)
 
 
 DCbusVoltage  = get_param_handle("DC_Bus_Voltage")
+local feed=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')
+local landing,position=feed('LANDING'),feed('POSITION')
+local radioLights,panelLights,amsLights=feed('RADIO_LIGHTS'),feed('PANEL_LIGHTS'),feed('AMS_LIGHTS')
+local killRequest=get_param_handle('ELEC_LIGHT_KILL_REQUEST')
+killRequest:set(0)
 
 local P_LdgingLghtSw = 0
 local CP_LdgingLghtSw = 0
@@ -52,6 +57,7 @@ function SetCommand(command,value)
 		AMSbackBrght = value
 	elseif command == device_commands.LightKillSw and value > 0 then
 		LightingKill = not LightingKill
+		killRequest:set(LightingKill and 1 or 0)
 	end
 end
 
@@ -81,6 +87,8 @@ local function updateExternalLights()
 		set_aircraft_draw_argument_value(190,0)
 		set_aircraft_draw_argument_value(208,0)
 	end
+	if landing:get()<15 then set_aircraft_draw_argument_value(208,0)end
+	if position:get()<15 then set_aircraft_draw_argument_value(190,0);set_aircraft_draw_argument_value(201,0)end
 end
 
 local function updateInternalLights()
@@ -94,6 +102,9 @@ local function updateInternalLights()
 		cockpitDev:set_argument_value(400, 0)
 		cockpitDev:set_argument_value(450, 0)
 	end
+	if radioLights:get()<15 then cockpitDev:set_argument_value(453,0)end
+	if panelLights:get()<15 then cockpitDev:set_argument_value(400,0)end
+	if amsLights:get()<15 then cockpitDev:set_argument_value(450,0)end
 end
 
 

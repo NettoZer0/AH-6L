@@ -8,7 +8,7 @@ local dev = GetSelf()
 local mainPanelDev = GetDevice(0)
 local sensor_data = get_base_data()
 local Terrain = require('terrain')
-local DCbusVoltage = get_param_handle("DC_Bus_Voltage")
+local DCbusVoltage=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('TACAN')
 
 -- AN/ARN-154(V) TACAN via F-3849 control panel
 

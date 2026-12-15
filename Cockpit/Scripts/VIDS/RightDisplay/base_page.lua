@@ -23,8 +23,8 @@ base.level			 = 5
 base.isdraw			 = true
 base.change_opacity  = false
 base.isvisible		 = false
-base.element_params  = {"DC_Bus_Voltage"}  
-base.controllers     = {{"parameter_in_range",0,15,30}}
+base.element_params  = {"DC_Bus_Voltage","ELEC_CB_VIDS_OPEN"}
+base.controllers     = {{"parameter_in_range",0,15,30},{"parameter_in_range",1,-.1,.1}}
 Add(base)
 
 
@@ -150,4 +150,3 @@ for i = 87,109,1 do -- 87-109 (1% increment)
 	R=addSegment('R',-80*segmentSize+i*segmentSize, {"VIDS_NR","VIDS_BRIGHTNESS"}, i, 889, mat)
 	R.parent_element = tst.name
 end
-

@@ -41,6 +41,9 @@ class MFKChecks(unittest.TestCase):
     def test_engine_oil_pressure_alert_and_actual_pressure_readout(self):
         self.run_lua('oil_pressure_tests.lua')
 
+    def test_electrical_monitor(self):
+        self.run_lua('systems_monitor_tests.lua')
+
     def test_fuel_pump_selector_binding_and_mfd_routing(self):
         self.run_lua('fuel_system_tests.lua')
 

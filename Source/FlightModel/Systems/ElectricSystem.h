@@ -1,256 +1,180 @@
+// SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include "ElectricalNetwork.h"
 #include "include/GlobalParams.h"
 #include "include/GlobalData.h"
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
 #include "Damage.h"
 #endif
 
-// First-order supply/distribution model. Load-dependent current, battery sag,
-// temperature, generator capacity and regulator dynamics remain uncalibrated.
-
-// Note: in the A/MH-6J, the NiCad battery was initially installed, but eventually replaced with a Sealed Lead Acid Battery (SLAB).
-// The only discernible difference is the temp warning lights are disabled for the SLAB
-class SLAB_Battery // Sealed Lead Acid Battery
-{
-private:
-	double chargePercent = 100.0;
-	double batteryVoltage = 25.8; // 23.2-25.8 voltage range
-	const double chargeTime = 8.0 * 60.0;// charge time in seconds  8min=480s charge
-	const double dischargeTime = 15.0 * 60.0;// provisional 15-minute discharge
-
-public:
-	SLAB_Battery() {}
-	~SLAB_Battery() {}
-
-	void dischargeBattery(const double dt)
-	{
-		if (!std::isfinite(dt) || dt <= 0 || dt > 3600) return;
-		chargePercent -= dt * (100.0 / dischargeTime);
-		chargePercent = limit(chargePercent, 0, 100);
-		batteryVoltage = LinInterp(chargePercent, 0.0, 100.0, 23.2, 25.8);
-	}
-	void chargeBattery(const double dt)
-	{
-		if (!std::isfinite(dt) || dt <= 0 || dt > 3600) return;
-		chargePercent += dt * (100.0 / chargeTime);
-		chargePercent = limit(chargePercent, 0, 100);
-		batteryVoltage = LinInterp(chargePercent, 0.0, 100.0, 23.2, 25.8);
-	}
-	double getBatteryVoltage() const
-	{
-		// Exhaustion must not leave an unlimited 23.2 V supply. This abrupt
-		// cutoff is a bounded approximation, not a measured discharge knee.
-		return chargePercent > 0.0 ? batteryVoltage : 0.0;
-	}
-	double getChargePercent() const { return chargePercent; }
-	void init()
-	{
-		chargePercent = 100.0;
-		batteryVoltage = 25.8;
-	}
-};
-
-class ElectricSystem
-{
-private:
-	bool generatorSwOn = false;
-	bool inverterSwOn = false;
-	bool masterRadioSwOn = false;
-	bool starterPressed = false;
-	float powerSelSw = 0.0;
-	double DCbusVoltage = 28.0;// 28 volts nominal
-	double ACbus115Voltage = 115.0;// 115 volts nominal
-	double ACbus26Voltage = 26.0;// 26 volts nominal
-	double RadioVoltage = 28.0;// 28 volts nominal
-	double ammeter = 0;// the ammeter doesn't show all electrical current, but only current demand of starter/generator
-	bool generatorOnline = false;
-	// Retained provisional N1 cut-in ramp, NOT a measured speed/current curve.
-	constexpr static double GeneratorRiseN1 = 0.55;
-	constexpr static double GeneratorRegulatedN1 = 0.62;
-
-	SLAB_Battery battery;
-	EDPARAM cockpitAPI;
+// Simulator adapter around the pure equipment-demand/energy model. Requested
+// mechanical switch states never come from voltage-gated ON/display handles.
+class ElectricSystem {
+    bool generatorSwOn=false,inverterSwOn=false,masterRadioSwOn=false,starterPressed=false,pumpRequested=false;
+    float powerSelSw=0;
+    double DCbusVoltage=0,ACbus115Voltage=0,ACbus26Voltage=0,RadioVoltage=0,ammeter=0;
+    double requestSequence=-1,requestAge=1e9;
+    double outputSequence=0;
+    bool requestValid=false;
+    Electrical::Network network;
+    Electrical::Requests requests;
+    Electrical::Snapshot snapshot;
+    EDPARAM cockpitAPI;
+    std::array<void*,Electrical::Count> demandHandles{},breakerHandles{},voltageHandles{},ampHandles{};
+    std::array<double,Electrical::Count> equipmentVoltage{};
+    void* requestSchema=cockpitAPI.getParamHandle("ELEC_REQUEST_SCHEMA");
+    void* requestSeq=cockpitAPI.getParamHandle("ELEC_REQUEST_SEQ");
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
-	const AH6LDamage* damage = nullptr;
+    const AH6LDamage* damage=nullptr;
 #endif
-
+    void put(const char* name,double value) { cockpitAPI.setParamNumber(cockpitAPI.getParamHandle(name),value); }
+    void publishValidity(bool valid) {
+        put("ELEC_SCHEMA",1);put("ELEC_VALID",valid?1:0);
+        put("ELEC_LOAD_SCHEMA",1);put("ELEC_LOAD_VALID",valid&&requestValid&&snapshot.valid?1:0);
+        put("ELEC_MODEL_SCHEMA",1);
+    }
+    void reset(bool hot) {
+        starterPressed=false;pumpRequested=hot;generatorSwOn=inverterSwOn=masterRadioSwOn=hot;
+        powerSelSw=hot?1.f:0.f;ammeter=0;network.reset();snapshot={};
+        requests=Electrical::Requests{};
+        // Reject old mission packets until the Lua owner commits a new sequence.
+        requestSequence=cockpitAPI.getParamNumber(requestSeq);requestAge=1e9;requestValid=false;
+        DCbusVoltage=RadioVoltage=hot?28:0;ACbus115Voltage=hot?115:0;ACbus26Voltage=hot?26:0;
+        equipmentVoltage.fill(hot?28:0);
+        outputSequence=0;put("ELEC_SAMPLE_SEQ",0);
+        publishValidity(false);
+        publishBuses();
+    }
+    void readRequests(double dt) {
+        requestAge+=dt;
+        const double sequence=cockpitAPI.getParamNumber(requestSeq);
+        const bool packet=cockpitAPI.getParamNumber(requestSchema)==1&&std::isfinite(sequence)
+            &&sequence>0&&sequence==std::floor(sequence);
+        if(packet&&sequence!=requestSequence) {
+            auto next=requests;bool valid=true;
+            for(std::size_t i=0;i<Electrical::Count;++i) {
+                const double r=cockpitAPI.getParamNumber(demandHandles[i]);
+                if(!std::isfinite(r)||r<0||r>2)valid=false;else next.demand[i]=r;
+            }
+            if(cockpitAPI.getParamNumber(requestSeq)!=sequence)valid=false;
+            requestValid=valid;
+            if(valid) {requests.demand=next.demand;requestAge=0;requestSequence=sequence;}
+        }
+        requestValid=requestValid&&packet&&requestAge<=.5;
+        // Manual breakers are latched controls, not demand/availability. Read
+        // independently so even stale/missing demand cannot defeat an OPEN.
+        for(std::size_t i=0;i<Electrical::Count;++i) {
+            const double open=cockpitAPI.getParamNumber(breakerHandles[i]);
+            if(open==0||open==1)requests.closed[i]=open==0;else requestValid=false;
+        }
+    }
+    void publishBuses() {
+        cockpitAPI.setParamNumber(DC_Bus_Voltage,DCbusVoltage);
+        cockpitAPI.setParamNumber(AC_115_Bus_Voltage,ACbus115Voltage);
+        cockpitAPI.setParamNumber(AC_26_Bus_Voltage,ACbus26Voltage);
+        cockpitAPI.setParamNumber(Radio_Bus_Voltage,RadioVoltage);
+        for(std::size_t i=0;i<Electrical::Count;++i) {
+            const double bus=Electrical::Loads[i].bus==Electrical::Bus::Radio?RadioVoltage:DCbusVoltage;
+            equipmentVoltage[i]=requests.closed[i]?bus:0;
+            if((i==Electrical::index(Electrical::Equipment::LeftGun)||i==Electrical::index(Electrical::Equipment::RightGun))
+                &&!requests.closed[Electrical::index(Electrical::Equipment::Weapons)])equipmentVoltage[i]=0;
+            cockpitAPI.setParamNumber(voltageHandles[i],equipmentVoltage[i]);
+            cockpitAPI.setParamNumber(ampHandles[i],snapshot.amps[i]);
+        }
+    }
 public:
-	ElectricSystem() {}
-	~ElectricSystem() {}
+    void* external_power=cockpitAPI.getParamHandle("EXTERNAL_POWER");
+    void* DC_Bus_Voltage=cockpitAPI.getParamHandle("DC_Bus_Voltage");
+    void* AC_115_Bus_Voltage=cockpitAPI.getParamHandle("AC_115_Bus_Voltage");
+    void* AC_26_Bus_Voltage=cockpitAPI.getParamHandle("AC_26_Bus_Voltage");
+    void* Radio_Bus_Voltage=cockpitAPI.getParamHandle("Radio_Bus_Voltage");
+    ElectricSystem() {
+        for(std::size_t i=0;i<Electrical::Count;++i) {
+            const std::string name=Electrical::Loads[i].name;
+            demandHandles[i]=cockpitAPI.getParamHandle(("ELEC_REQUEST_"+name).c_str());
+            breakerHandles[i]=cockpitAPI.getParamHandle(("ELEC_CB_"+name+"_OPEN").c_str());
+            voltageHandles[i]=cockpitAPI.getParamHandle(("ELEC_"+name+"_VOLTAGE").c_str());
+            ampHandles[i]=cockpitAPI.getParamHandle(("ELEC_"+name+"_AMPS").c_str());
+        }
+    }
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
-	void attachDamage(const AH6LDamage& value) { damage = &value; }
+    void attachDamage(const AH6LDamage& value) { damage=&value; }
 #endif
-	bool batteryAvailable() const
-	{
+    bool batteryAvailable() const {
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
-		// Full declared battery-zone failure only. No invented partial voltage,
-		// bus short, generator destruction, fire or projectile-energy threshold.
-		return !damage || damage->elementIntegrity[41] > 0.0;
+        return !damage||damage->elementIntegrity[41]>0;
 #else
-		return true;
+        return true;
 #endif
-	}
+    }
+    void initCold() {reset(false);}
+    void initHot() {reset(true);}
+    void setPowerSw(float v) {if(v==-1||v==0||v==1)powerSelSw=v;}
+    void setGeneratorSw(float v) {if(v==0||v==1)generatorSwOn=v==1;}
+    void setInverterSw(float v) {if(v==0||v==1)inverterSwOn=v==1;}
+    void setMasterRadioSw(float v) {if(v==0||v==1)masterRadioSwOn=v==1;}
+    void setStarterButton(float v) {if(std::isfinite(v))starterPressed=v>0;}
+    void setPumpRequested(bool on) {pumpRequested=on;}
+    bool isStarterEngaged() const {return starterPressed&&getEquipmentVoltage(Electrical::Equipment::Starter)>12;}
+    double getDCBusVoltage() const {return DCbusVoltage;}
+    double getEquipmentVoltage(Electrical::Equipment e) const {return equipmentVoltage[Electrical::index(e)];}
+    double getGeneratorShaftWatts() const {return snapshot.generatorShaftW;}
+    bool isGeneratorOnline() const {return snapshot.generatorOnline;}
+    double getBatteryChargePercent() const {return 100*network.soc();}
 
-	void* external_power = cockpitAPI.getParamHandle("EXTERNAL_POWER"); // to get ground power status from lua functions
-	void* DC_Bus_Voltage = cockpitAPI.getParamHandle("DC_Bus_Voltage");// for use in lua scripts
-	void* AC_115_Bus_Voltage = cockpitAPI.getParamHandle("AC_115_Bus_Voltage");// for use in lua scripts
-	void* AC_26_Bus_Voltage = cockpitAPI.getParamHandle("AC_26_Bus_Voltage");// for use in lua scripts
-	void* Radio_Bus_Voltage = cockpitAPI.getParamHandle("Radio_Bus_Voltage");// for use in lua scripts
-		
-	void initCold()
-	{
-		starterPressed = false;
-		generatorOnline = false;
-		ammeter = 0.0;
-		generatorSwOn = false;
-		inverterSwOn = false;
-		masterRadioSwOn = false;
-		powerSelSw = 0.0;
-		DCbusVoltage = 0.0;
-		ACbus115Voltage = 0.0;
-		ACbus26Voltage = 0.0;
-		RadioVoltage = 0.0;
-		battery.init();
-	}
-	void initHot()
-	{
-		starterPressed = false;
-		generatorOnline = false; // resolved from actual N1 on the next update
-		ammeter = 0.0;
-		generatorSwOn = true;
-		inverterSwOn = true;
-		masterRadioSwOn = true;
-		powerSelSw = 1.0;
-		DCbusVoltage = 28.0;
-		ACbus115Voltage = 115.0;
-		ACbus26Voltage = 26.0;
-		RadioVoltage = 28.0;
-		battery.init();
-	}
-/*
-   void setCommand(int command, const float value)
-   {
-	   if (command == batterySwitch)
-	   {
-		   powerSelSw = value;
-	   }
-	   else if (command == generatorSwitch)
-	   {
-		   generatorSwOn = value == 1.0f;
-	   }
-	   else if (command == inverterSwitch)
-	   {
-		   inverterSwOn = value == 1.0f;
-	   }
-   }*/
-
-	void setPowerSw(const float value)
-	{
-		if (value == -1.0f || value == 0.0f || value == 1.0f) powerSelSw = value;
-	}
-	void setGeneratorSw(const float value)
-	{
-		if (value == 0.0f || value == 1.0f) generatorSwOn = value == 1.0f;
-	}
-	void setInverterSw(const float value)
-	{
-		if (value == 0.0f || value == 1.0f) inverterSwOn = value == 1.0f;
-	}
-	void setMasterRadioSw(const float value)
-	{
-		if (value == 0.0f || value == 1.0f) masterRadioSwOn = value == 1.0f;
-	}
-	void setStarterButton(const float value)
-	{
-		starterPressed = value > 0.0;
-	}
-	
-	bool isStarterEngaged()
-	{
-		return starterPressed && DCbusVoltage>12.0;
-	}
-	double getDCBusVoltage() const { return DCbusVoltage; }
-	bool isGeneratorOnline() const { return generatorOnline; }
-	double getBatteryChargePercent() const { return battery.getChargePercent(); }
-	
-	void update(const double dt, const double n1Fraction)
-	{
-		if (!std::isfinite(dt) || dt <= 0 || dt > 3600) return;
-		const double n1 = std::isfinite(n1Fraction) ? std::clamp(n1Fraction, 0.0, 1.2) : 0.0;
-		const bool extPwrOn = powerSelSw < 0 && cockpitAPI.getParamNumber(external_power) == 1;
-		// The starter/generator follows N1/accessory drive, not Nr or N2.
-		// Generation is unavailable while START is selected.
-		const double generatorPotential = generatorSwOn && !starterPressed
-			? LinInterp(n1, GeneratorRiseN1, GeneratorRegulatedN1, 0.0, 28.0) : 0.0;
-		const bool batteryConnected = powerSelSw > 0 && batteryAvailable();
-		const double batteryVoltage = batteryConnected ? battery.getBatteryVoltage() : 0.0;
-		const double externalVoltage = extPwrOn ? 28.0 : 0.0;
-		// Provisional reverse-current relay: do not backfeed the generator or
-		// connect its low-speed ramp as a usable sub-nominal voltage source.
-		generatorOnline = generatorPotential >= std::max({24.0, batteryVoltage, externalVoltage});
-		const double generatorVoltage = generatorOnline ? generatorPotential : 0.0;
-		// GEN is independent of BATT/OFF/EXT. OFF isolates the battery and GPU,
-		// not a running generator. EXT never connects or charges the battery.
-		DCbusVoltage = std::max({batteryVoltage, generatorVoltage, externalVoltage});
-		if (batteryConnected)
-		{
-			if (generatorVoltage > batteryVoltage) battery.chargeBattery(dt);
-			else battery.dischargeBattery(dt);
-			DCbusVoltage = std::max({battery.getBatteryVoltage(), generatorVoltage, externalVoltage});
-		}
-		
-
-		if (inverterSwOn)
-		{
-			ACbus115Voltage = LinInterp(DCbusVoltage, 10.0, 22.0, 0.0, 115.0);
-			ACbus26Voltage = LinInterp(DCbusVoltage, 10.0, 22.0, 0.0, 26.0);
-		}
-		else
-		{
-			ACbus115Voltage = 0.0;
-			ACbus26Voltage = 0.0;
-		}
-
-		if (masterRadioSwOn)
-		{
-			RadioVoltage = DCbusVoltage;
-		}
-		else
-		{
-			RadioVoltage = 0.0;
-		}
-		
-		// Retained approximate indication, not an equipment-load sum.
-		double ampCmd = 0;
-		if (isStarterEngaged())
-		{
-			ampCmd = LinInterp(n1,0, 0.15, -150, -69);// more current at low rpm
-		}
-		else if (generatorOnline)
-		{
-			ampCmd = LinInterp(generatorVoltage, 0, 28, 110, 40);
-		}
-		else
-		{
-			ampCmd = 0;
-		}
-		ammeter = lagFilter(ammeter, ampCmd, dt, 0.3);
-		ammeter = limit(ammeter, -200, 200);
-
-		cockpitAPI.setParamNumber(DC_Bus_Voltage, DCbusVoltage);
-		cockpitAPI.setParamNumber(AC_115_Bus_Voltage, ACbus115Voltage);
-		cockpitAPI.setParamNumber(AC_26_Bus_Voltage, ACbus26Voltage);
-		cockpitAPI.setParamNumber(Radio_Bus_Voltage, RadioVoltage);
-		// Structural availability is separate from selector and charge state.
-		cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("AH6L_DMG_BATTERY_AVAILABLE"), batteryAvailable() ? 1.0 : 0.0);
-		cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("ELEC_GENERATOR_ONLINE"), generatorOnline ? 1.0 : 0.0);
-		cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("ELEC_BATTERY_CHARGE_PCT"), battery.getChargePercent());
-		cockpitAPI.setCockpitDrawArg(INT_DCAmpsNeedle, (float)(ammeter / 200.0));
-
-		G_Params.cautionLight[CL_GenOut] = !generatorOnline;
-		
-	}
-
+    void update(double dt,double n1Fraction) {
+        if(!std::isfinite(dt)||dt<=0||dt>3600) {publishValidity(false);return;}
+        put("ELEC_SAMPLE_SEQ",-++outputSequence);
+        publishValidity(false);
+        readRequests(dt);
+        const bool speedValid=std::isfinite(n1Fraction)&&n1Fraction>=0&&n1Fraction<=1.2;
+        const double n1=speedValid?n1Fraction:0;
+        const double external=cockpitAPI.getParamNumber(external_power);
+        const bool gpu=powerSelSw<0&&external==1;
+        const bool battery=powerSelSw>0&&batteryAvailable();
+        requests.demand[Electrical::index(Electrical::Equipment::Pump)]=pumpRequested?1:0;
+        requests.demand[Electrical::index(Electrical::Equipment::Governor)]=n1>=.58?std::max(1.0,requests.demand[Electrical::index(Electrical::Equipment::Governor)]):0;
+        requests.demand[Electrical::index(Electrical::Equipment::Caution)]=1;
+        requests.demand[Electrical::index(Electrical::Equipment::Clock)]=1;
+        Electrical::Input in;in.n1=n1;in.battery=battery;in.generator=generatorSwOn;
+        in.external=gpu;in.radio=masterRadioSwOn;in.inverter=inverterSwOn;
+        in.starter=starterPressed;in.requests=requests;
+        // Normal FM steps are tiny; bounded substeps also keep offline long-time
+        // tests honest about changing charge acceptance and terminal voltage.
+        double remaining=dt;
+        while(remaining>1e-9) {const double step=std::min(remaining,.25);snapshot=network.step(step,in);remaining-=step;}
+        snapshot=network.step(std::min(dt,.25),in,false);
+        DCbusVoltage=snapshot.voltage;RadioVoltage=masterRadioSwOn?DCbusVoltage:0;
+        ACbus115Voltage=115*snapshot.acScale;ACbus26Voltage=26*snapshot.acScale;
+        publishBuses();
+        put("AH6L_DMG_BATTERY_AVAILABLE",batteryAvailable()?1:0);
+        put("ELEC_GENERATOR_ONLINE",snapshot.generatorOnline?1:0);
+        put("ELEC_BATTERY_CHARGE_PCT",getBatteryChargePercent());
+        put("ELEC_BATTERY_AH",network.remainingAh());
+        put("ELEC_GENERATOR_SELECTED",generatorSwOn?1:0);put("ELEC_BATTERY_CONNECTED",battery?1:0);
+        put("ELEC_EXTERNAL_AVAILABLE",external==1?1:0);put("ELEC_EXTERNAL_CONNECTED",gpu?1:0);
+        put("ELEC_INVERTER_SELECTED",inverterSwOn?1:0);
+        put("ELEC_GENERATOR_CAPACITY_AMPS",snapshot.generatorCapacityA);
+        put("ELEC_GENERATOR_SHAFT_W",snapshot.generatorShaftW);
+        put("ELEC_REQUEST_FRESH",requestValid?1:0);
+        put("ELEC_BREAKERS_OPEN",static_cast<double>(std::count(requests.closed.begin(),requests.closed.end(),false)));
+        put("ELEC_GENERATOR_VOLTAGE",snapshot.generatorOnline?28:0);
+        put("ELEC_BATTERY_VOLTAGE",batteryAvailable()?snapshot.batteryV:0);
+        put("ELEC_EXTERNAL_VOLTAGE",external==1?28:0);
+        // Retain the readable page's EST channel names: these now carry solved
+        // model currents (ratings still include estimates), not a second budget.
+        const char* names[]={"DC","RADIO","AC115","AC26","GENERATOR","BATTERY","EXTERNAL","BASE","INVERTER","STARTER"};
+        const double values[]={snapshot.dcA,snapshot.radioA,snapshot.ac115A,snapshot.ac26A,
+            snapshot.generatorA,snapshot.batteryA,snapshot.externalA,snapshot.baseA,snapshot.inverterA,snapshot.starterA};
+        for(int i=0;i<10;++i)put((std::string("ELEC_EST_")+names[i]+"_AMPS").c_str(),values[i]);
+        const double command=isStarterEngaged()?-snapshot.starterA:snapshot.generatorA;
+        ammeter=command+(ammeter-command)*std::exp(-dt/.3);
+        cockpitAPI.setCockpitDrawArg(INT_DCAmpsNeedle,static_cast<float>(std::clamp(ammeter,-200.0,200.0)/200));
+        G_Params.cautionLight[CL_GenOut]=!snapshot.generatorOnline;
+        publishValidity(speedValid&&(external==0||external==1)&&snapshot.valid);
+        put("ELEC_SAMPLE_SEQ",outputSequence);
+    }
 };

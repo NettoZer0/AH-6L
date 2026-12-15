@@ -60,8 +60,10 @@ local function supply(name)
     local v=get(name)
     return N.finite(v) and v>16
 end
-local function receiverPower()return supply('DC_Bus_Voltage') and get('TNL3100_Power')>.5 end
-local function busPower()return supply('DC_Bus_Voltage') and supply('AC_26_Bus_Voltage')end
+local electrical=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')
+local gpsFeed,argusFeed=electrical('GPS'),electrical('ARGUS')
+local function receiverPower()return gpsFeed:get()>16 and get('TNL3100_Power')>.5 end
+local function busPower()return argusFeed:get()>16 and supply('AC_26_Bus_Voltage')end
 local state=Navigation.new(N,{}, {})
 local receiver=Receiver.new(N,state,{point=function(lat,lon)
     local x,z=Data.call(Terrain.convertLatLonToMeters,lat,lon)

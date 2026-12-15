@@ -140,4 +140,47 @@ for _,ac in ipairs({0,26})do
     assert(dhi()==(ac==26) and fuel() and vids(),'Only DHI among these indicators requires INV')
 end
 supply(0,26,28);assert(not dhi() and not fuel() and not vids())
+-- Manual cuts affect actual device behaviour without changing the source bus.
+supply(28,26,28);tnl.SetCommand(tnl.device_commands.TNL_PWR,1);tick()
+values.ELEC_CB_GPS_OPEN=1;tick();assert(values.TNL3100_Power==0 and values.ARGUS_Power==1)
+values.ELEC_CB_GPS_OPEN=0;tick();assert(values.TNL3100_Power==1)
+values.ELEC_CB_ARGUS_OPEN=1;tick();assert(values.ARGUS_Power==0 and values.TNL3100_Power==1)
+values.ELEC_CB_ARGUS_OPEN=0
+values.ELEC_CB_TACAN_OPEN=1;tacan.update();assert(values.TACAN_RANGE==-1)
+values.ELEC_CB_TACAN_OPEN=0
+avionics.SetCommand(avionics.device_commands.AttIndPwrSw,1)
+values.ELEC_CB_ATTITUDE_OPEN=1;avionics.updateAttInd();assert(values.AttInd_Pitch==0)
+values.ELEC_CB_ATTITUDE_OPEN=0;avionics.updateAttInd();assert(values.AttInd_Pitch==.2)
+for _,row in ipairs({{'HEADING',dhi},{'FQI',fuel},{'VIDS',vids}})do
+    values['ELEC_CB_'..row[1]..'_OPEN']=1;assert(not row[2]())
+    values['ELEC_CB_'..row[1]..'_OPEN']=0;assert(row[2]())
+end
+-- Real demand publisher / manual breaker controls, independent of delivered ON.
+local requestEnv=device('command_defs.lua');local args={}
+requestEnv.get_cockpit_draw_argument_value=function(n)return args[n]or 0 end
+requestEnv.get_aircraft_property_or_nil=function()return true end
+requestEnv.GetDevice=function()return {get_station_info=function()return {CLSID='{AH6L_MX15D_CHIN}',count=1}end}end
+local owner=requestEnv.dofile(scripts..'Systems/ElectricalRequests.lua')({listen_command=function()end})
+owner:reset();args[90]=1;args[98]=.25;args[107]=4/6;args[159]=1;args[73]=1
+values.AH6L_ELECTRICAL_ADAPTER_SCHEMA=1
+values.AH6LMFD_PILOT_REQUESTED_POWER=1;values.AH6LMFD_PILOT_UNFOLDED=1;values.AH6LMFD_PILOT_PAGE=0
+values.AH6LMFD_COPILOT_REQUESTED_POWER=1;values.AH6LMFD_COPILOT_UNFOLDED=1;values.AH6LMFD_COPILOT_PAGE=0
+owner:update();assert(values.ELEC_REQUEST_SCHEMA==1 and values.ELEC_REQUEST_SENSOR==1)
+assert(values.ELEC_REQUEST_ARC182==1 and values.ELEC_REQUEST_ARC210==1 and values.ELEC_REQUEST_LANDING==1)
+values.AH6L_PTT_HELD=1;values.AH6L_PTT_ROUTED_DEVICE=18;owner:update();assert(values.ELEC_REQUEST_ARC182==2)
+args[98]=.75;owner:update();assert(values.ELEC_REQUEST_ARC182==1,'DF request is not TX')
+args[98]=.25
+supply(0,0,0);values.ARC182_ON=0;values.AH6LMFD_PILOT_POWER=0;owner:update()
+assert(values.ELEC_REQUEST_ARC182==2 and values.ELEC_REQUEST_MFD_PILOT>0 and values.ELEC_REQUEST_SENSOR==1,'Brownout must not erase requested demand')
+local catalogue=requestEnv.dofile(scripts..'Systems/ElectricalCatalogue.lua')
+for i,name in ipairs(catalogue.names)do
+    assert(owner:command(3400+i,1));assert(values['ELEC_CB_'..name..'_OPEN']==1)
+    owner:command(3400+i,1);assert(values['ELEC_CB_'..name..'_OPEN']==1,'No repeat toggling while held')
+    owner:command(3400+i,0);owner:command(3500+i,0);assert(values['ELEC_CB_'..name..'_OPEN']==0)
+    owner:command(3500+i,1);owner:command(3500+i,0/0);assert(values['ELEC_CB_'..name..'_OPEN']==1)
+    owner:command(3500+i,0)
+end
+assert(#catalogue.profile(function(s)return s end,3)==#catalogue.names*3)
+values.AH6L_ELECTRICAL_ADAPTER_SCHEMA=0;owner:update();assert(values.ELEC_REQUEST_SCHEMA==0,'Missing component cannot imply valid zero head demand')
+owner:reset();assert(values.ELEC_REQUEST_SEQ==0 and values.ELEC_CB_GENERATOR_OPEN==0)
 print('PASS: actual Trimble/ARGUS adapters/link/receiver, inverter-independent GPS sequencing, DC TACAN/attitude, light power loss and indicator bus gates')

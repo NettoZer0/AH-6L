@@ -8,8 +8,14 @@ function M.new(ops,before_mode,radios)
     radios=radios or{17,18}
     local master, monitors = .8,{.9,.9,.9,.9}
     local selected_mode=1
+    local powered=true
     local api = {}
-    local function apply(slot) if radios[slot]then return ops.set_monitor_gain(radios[slot],master*monitors[slot]) end end
+    local function apply(slot) if radios[slot]then return ops.set_monitor_gain(radios[slot],powered and master*monitors[slot]or 0) end end
+    function api:set_power(on)
+        on=on==true;if powered==on then return end
+        powered=on;for i=1,#radios do apply(i)end
+        ops.select_radio(powered and(radios[selected_mode]or 0)or 0)
+    end
     function api:set_master_volume(value)
         local bounded=unit(value);if bounded==nil then return false end
         master=bounded;for i=1,#radios do apply(i)end;return true
@@ -24,7 +30,7 @@ function M.new(ops,before_mode,radios)
     function api:set_mode(mode)
         if type(mode)~='number' or mode~=math.floor(mode) or mode<0 or mode>4 then return false end
         if before_mode then before_mode(mode) end
-        local result=ops.select_radio(radios[mode]or 0)
+        local result=ops.select_radio(powered and(radios[mode]or 0)or 0)
         selected_mode=mode
         return type(result)=='table' and result.dispatched==true
     end

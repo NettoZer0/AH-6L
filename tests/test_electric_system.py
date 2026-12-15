@@ -1,6 +1,7 @@
 """Electrical distribution contracts; mocked host tests are not DCS acceptance."""
 import importlib.util
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -30,6 +31,15 @@ class ElectricalChecks(unittest.TestCase):
     def test_compiled_distribution_matrix_is_in_default_test_target(self):
         self.assertIn('electric_system_tests.cpp', (ROOT/'tests/MathTests.vcxproj').read_text())
         self.assertIn('electricSystemTests();', (ROOT/'tests/math_tests.cpp').read_text())
+
+    def test_equipment_and_breaker_catalogues_match_and_are_packaged(self):
+        header = (ROOT/'Source/FlightModel/Systems/ElectricalLoads.h').read_text()
+        lua = (ROOT/'Cockpit/Scripts/Systems/ElectricalCatalogue.lua').read_text()
+        self.assertEqual(re.findall(r'\{"([A-Z0-9_]+)"', header),
+                         re.findall(r"'([A-Z0-9_]+)'", lua.split('local M=')[0]))
+        self.assertEqual(len(set(re.findall(r'\{"([A-Z0-9_]+)"', header))), 33)
+        for profile in ('keyboard', 'joystick'):
+            self.assertIn('Systems/ElectricalCatalogue.lua', (ROOT/'Input'/profile/'default.lua').read_text())
 
 
 if __name__ == '__main__':

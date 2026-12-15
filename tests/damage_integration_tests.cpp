@@ -352,9 +352,9 @@ void damageIntegrationTests() {
     {
         AircraftFixture fixture;
         Electrics->setGeneratorSw(0);Electrics->setStarterButton(1);Electrics->update(.01,0);
-        requireDamage(Electrics->getDCBusVoltage()>25&&Electrics->isStarterEngaged(),"Healthy battery powers starter");
+        requireDamage(Electrics->getDCBusVoltage()>18&&Electrics->getDCBusVoltage()<25&&Electrics->isStarterEngaged(),"Healthy battery supplies starter with load-dependent sag");
         ed_fm_on_damage(41,.001);Electrics->update(.01,0);
-        requireDamage(Electrics->batteryAvailable()&&Electrics->getDCBusVoltage()>25,
+        requireDamage(Electrics->batteryAvailable()&&Electrics->getDCBusVoltage()>18,
                       "Partial battery integrity does not invent voltage sag or a premature failure threshold");
         ed_fm_on_damage(41,0);ed_fm_on_damage(41,.8);Electrics->update(.01,0);
         requireDamage(!Electrics->batteryAvailable()&&Electrics->getDCBusVoltage()==0&&!Electrics->isStarterEngaged()

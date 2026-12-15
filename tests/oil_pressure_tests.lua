@@ -1,7 +1,8 @@
 -- Actual shared MFD systems logic, no DCS runtime or personal files.
 local root=AH6L_TEST_ROOT or'./'
 local params={FM_PHYSICS_REVISION=14,EFM_NR_RPM=100,MainFuelTank_lb=200,AftFuelTank_lb=0,
-    ENG_OIL_SCHEMA=1,ENG_OIL_VALID=1,ENG_OIL_PRESSURE_PSI=40,ENG_OIL_QUALIFIED=1,ENG_OIL_LOW=1}
+    ENG_OIL_SCHEMA=1,ENG_OIL_VALID=1,ENG_OIL_PRESSURE_PSI=40,ENG_OIL_QUALIFIED=1,ENG_OIL_LOW=1,
+    ELEC_SCHEMA=1,ELEC_VALID=1,ELEC_GENERATOR_ONLINE=1}
 local drawCalls={}
 local scratch=dofile(root..'Cockpit/Scripts/Modern/scratchpad.lua').new()
 local sys=dofile(root..'Cockpit/Scripts/Modern/systems.lua').new({scratch=scratch,

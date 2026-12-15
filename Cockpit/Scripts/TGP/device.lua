@@ -40,6 +40,15 @@ function AH6LMFD_DC_AVAILABLE()
     return ok and type(value)=='number'and value==value and value<math.huge and value>18
 end
 
+-- Independent supply gates; installation remains a physical loadout fact.
+local equipmentFeed=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')
+local equipmentSupplies={MFD_PILOT=equipmentFeed('MFD_PILOT'),
+    MFD_COPILOT=equipmentFeed('MFD_COPILOT'),SENSOR=equipmentFeed('SENSOR')}
+function AH6L_EQUIPMENT_POWER_AVAILABLE(name)
+    local feed=equipmentSupplies[name]
+    return feed~=nil and feed:get()>18
+end
+
 -- Called ONLY by the native sensor's simulation update, never its render thread.
 local slaveHandles={}
 function AH6LNAV_SLAVE_REQUEST()

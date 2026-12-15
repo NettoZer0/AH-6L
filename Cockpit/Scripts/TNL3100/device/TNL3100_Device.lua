@@ -7,7 +7,7 @@ local dev=GetSelf()
 local power=get_param_handle('TNL3100_Power')
 local ready=get_param_handle('TNL3100_Ready')
 local alive=get_param_handle('TNL3100_ReceiverTime')
-local dc=get_param_handle('DC_Bus_Voltage')
+local dc=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('GPS')
 local pwrKnob=0
 local powered=false
 local knobs={[device_commands.TNL_OutKnob]=0,[device_commands.TNL_InnKnob]=0}

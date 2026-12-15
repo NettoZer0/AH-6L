@@ -231,7 +231,7 @@ public:
         // regime. Losing power/fuel or rolling back throttle cancels held input,
         // but retains the last reference until a new aircraft initialization.
         governorTrim.advance(frameTime, engineState == ENG_Running && effectiveFuel &&
-            throttleInput > .95 && std::isfinite(throttleInput) && p_ElectricSystem->getDCBusVoltage() > 18.0);
+            throttleInput > .95 && std::isfinite(throttleInput) && p_ElectricSystem->getEquipmentVoltage(Electrical::Equipment::Governor) > 18.0);
         cockpitAPI.setParamNumber(N2_GOV_REFERENCE, getGovernorReference());
         cockpitAPI.setParamNumber(N2_GOV_TARGET, getGovernorTargetN2());
         r13RateDt=frameTime;
@@ -349,6 +349,9 @@ public:
             EnginePower_HP *= p_Damage->componentState().powerScale();
 #endif
         //EnginePower_HP -= engAntiIceO-n ? 15.0 : 0.0;//15 SHP loss from anti ice on
+        // Generator conversion load is on the gas-producer accessory drive.
+        // The separate N2/free-turbine passive loss is not this electrical load.
+        EnginePower_HP = std::max(0.0, EnginePower_HP-p_ElectricSystem->getGeneratorShaftWatts()/745.699872);
         engTorque_ftlb = EnginePower_HP * 550.0 / OmegaT;//engine torque conversion for HP, [lb-ft]
         
         Torque_PSI = std::min(ENG_TQ_LIMIT_PSIG, EnginePower_HP / EngineCalibration::HpPerPsi);

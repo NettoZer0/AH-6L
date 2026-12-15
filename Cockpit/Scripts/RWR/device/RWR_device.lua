@@ -13,7 +13,7 @@ local dev = GetSelf()
 
 rwrPower = get_param_handle("RWR_POWER")
 rwrBrightness = get_param_handle("RWR_BRIGHTNESS")
-DCbusVoltage  = get_param_handle("DC_Bus_Voltage")
+DCbusVoltage=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('RWR')
 rwrPower:set(0)
 rwrBrightness:set(1)
 
@@ -90,7 +90,7 @@ dev:listen_command(device_commands.RWRBrightness)
 function SetCommand(command,value)
     if command == device_commands.RWRpower then
 		RWR_Power = (value==1) and true or false
-		GetDevice(devices.RWR):set_power(RWR_Power) -- actives the RWR script internally	
+		GetDevice(devices.RWR):set_power(RWR_Power and DCbusVoltage:get()>=20)
 	elseif command == device_commands.RWRBrightness then
 		rwrBrightness:set(value)
 	end
@@ -98,6 +98,8 @@ end
 
 
 function update()
+    -- Remove power from the receiver, not just the visible symbols.
+    GetDevice(devices.RWR):set_power(DCbusVoltage:get()>=20 and RWR_Power==true)
 local tmp_type
 	for i = 1,10 do
 		if rwr[i].signal:get() == 2 then				-- 2 Lock

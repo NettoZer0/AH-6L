@@ -173,8 +173,9 @@ elements["PNT_121"]	= multiposition_switch(_("TACAN Channel Selector Tens"), dev
 elements["PNT_122"]	= multiposition_switch(_("TACAN Channel Selector Ones"), devices.TACAN, device_commands.TACAN1s, 122,10,0.1,false,0,3,true)
 elements["PNT_123"]	= default_axis_limited(_("TACAN Power/Volume Knob"), 	 devices.TACAN, device_commands.TACANPwrVol, 123, 1)
 
+-- Electrical heater load; icing effects are not modeled.
+elements["PNT_11"]	= default_2_position_tumb(_("Pitot Heat Switch, ON/OFF (electrical load only)"), devices.EFM_HELPER, device_commands.PitotHeatSw, 11)
 -- non functional
-elements["PNT_11"]	= default_2_position_tumb(_("Pitot Heat Switch, ON/OFF (No function)"),		devices.EFM_HELPER, device_commands.PitotHeatSw,	11)
 elements["PNT_14"]	= default_2_position_tumb(_("Auxilary Power Switch, ON/OFF (No function)"),	devices.EFM_HELPER, device_commands.AuxPowerSw,	14)
 elements["PNT_15"]	= default_2_position_tumb(_("Engine Anti-Ice Switch, ON/OFF (No function)"),	devices.EFM_HELPER, device_commands.AntiIceSw,	15)
 elements["PNT_10"]	= default_2_position_tumb(_("Scav Air Switch, ON/OFF (No function)"),			devices.EFM_HELPER, device_commands.ScavAirSw,	10)

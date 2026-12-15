@@ -9,7 +9,7 @@ dofile(LockOn_Options.script_path..'utilityFunctions.lua')
 local Band=dofile(LockOn_Options.script_path..'Radios/ARC186Band.lua')
 dev=GetSelf()
 make_default_activity(.5)
-RadioBusVoltage=get_param_handle('Radio_Bus_Voltage')
+RadioBusVoltage=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('ARC186','Radio_Bus_Voltage')
 local mission=get_aircraft_mission_data('Radio')or{}
 local radio=type(mission)=='table'and mission[1]or nil
 local channels=type(radio)=='table'and radio.channels or{}

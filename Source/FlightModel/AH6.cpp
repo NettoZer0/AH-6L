@@ -263,8 +263,9 @@ void ed_fm_simulate(double dt)
 // PROFILE_DISPATCH_BEGIN
 	// Evaluate electrical feed before the engine; fuel shutoff/pump commands
 	// must not leave a stale previous-frame supply enabled.
+	Electrics->setPumpRequested(Fuel->isPumpRequested());
 	Electrics->update(dt, Engine->getN1RPM());
-	Fuel->prepareFeed(Electrics->getDCBusVoltage());
+	Fuel->prepareFeed(Electrics->getEquipmentVoltage(Electrical::Equipment::Pump));
 	FlightModel::advance(*Engine,*Aero,dt,Fuel->isFuelFlow);
 // PROFILE_DISPATCH_END
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)

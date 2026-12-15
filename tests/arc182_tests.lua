@@ -60,6 +60,8 @@ local function scenario(birth)
     assert(dev.on == hot and param("ARC182_ON") == (hot and 1 or 0))
     env.SetCommand(c.ARC182_mode, .5)
     env.update(); assert(dev.on == true)
+    handles.ELEC_CB_ARC182_OPEN:set(1);env.update();assert(dev.on==false and handles.Radio_Bus_Voltage:get()==28)
+    handles.ELEC_CB_ARC182_OPEN:set(0);env.update();assert(dev.on==true)
     handles.Radio_Bus_Voltage:set(0)
     env.update(); assert(dev.on == false)
 

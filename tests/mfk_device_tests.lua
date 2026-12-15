@@ -141,6 +141,21 @@ typeText('1687');local before=#rootCalls;click(1,'L1')
 eq(#rootCalls,before+1);eq(rootCalls[#rootCalls][1],3991);eq(rootCalls[#rootCalls][2],1687)
 key('DEL');click(1,'L1');eq(#rootCalls,before+1);eq(params.AH6LMFK_DELETE,0)
 
+-- New monitoring pages are independently selected, with no flight/switch actions.
+for side,name in ipairs({'PILOT','COPILOT'})do
+    click(side,'B1');click(side,'B4');tick()
+    eq(params['AH6LMFDL_'..name..'_R2'],'ELEC')
+    for _,row in ipairs({{'R2',7}})do
+        click(side,'B4');click(side,row[1]);tick()
+        eq(params['AH6LSYS_'..name..'_PAGE'],row[2])
+        local calls=#rootCalls
+        for _,keyName in ipairs({'L1','L2','L3','L4','L5','L6','R1','R2','R3','R4','R5','R6'})do
+            click(side,keyName);eq(params['AH6LMFDL_'..name..'_'..keyName],'')
+        end
+        eq(#rootCalls,calls);eq(params['AH6LSYS_'..name..'_PAGE'],row[2])
+    end
+end
+
 -- Physical duplicate/packed press and independent release semantics stay intact.
 key('CLR');tick();local k=keys.A;local seq=params.AH6LMFK_KEY_SEQ
 producer.SetCommand(k.press,1);producer.SetCommand(k.press,1);eq(params.AH6LMFK_KEY_SEQ,seq+1)

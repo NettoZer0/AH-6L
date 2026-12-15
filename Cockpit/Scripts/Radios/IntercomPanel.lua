@@ -8,7 +8,7 @@ dev = GetSelf()
 local update_time_step = 0.5 --update will be called once per second
 make_default_activity(update_time_step)
 
-RadioBusVoltage  = get_param_handle("Radio_Bus_Voltage")
+RadioBusVoltage=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('INTERCOM','Radio_Bus_Voltage')
 -- MON 3 is ARC-210 receive volume. Weapon ARM gates Stinger audio separately.
 
 

@@ -30,7 +30,7 @@ local function availability()
     for _,id in ipairs(radios)do
         local ok,on=pcall(function()
             local radio=original_device(id)
-            if not radio:is_on()then return false end
+            if RadioBusVoltage:get()<=20 or not radio:is_on()then return false end
             if id==17 then local _,_,tx=arc186.channel(radio:get_frequency());return tx==true end
             return true
         end)
@@ -73,6 +73,7 @@ function post_initialize()
     availability();publish(true);state_record('initialized')
 end
 function update()
+    mixer:set_power(RadioBusVoltage:get()>20)
     original_update();ticks=ticks+1;availability();publish(true)
     if pending_menu then
         local id=pending_menu.id

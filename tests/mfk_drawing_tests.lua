@@ -95,6 +95,37 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     local gate=facilities.controllers[1];assert(gate[3]<7 and gate[4]>7)
     -- No old modal entry/other-head-focus overlay survives.
     assert(not byName[m..'NAV_ENTRY']);assert(not byName[m..'SYS_EDIT'])
+    for _,row in ipairs({{'ELEC_DC_V','ELEC_DC_V'},{'ELEC_GEN_ROW','ELEC_GEN_ROW'},
+        {'ELEC_BATT_A','ELEC_BATT_A'},{'ELEC_NOTE','ELEC_NOTE'}})do
+        local text=assert(byName[m..'SYS_'..row[1]])
+        assert(param(text,'AH6LSYS_'..row[2]))
+        assert(yPosition(text,byName)-text.stringdefs[1]/2>-.054,'Monitor overlaps scratchpad')
+    end
+    for _,key in ipairs({'GEN','BATT','EXT','DC','RADIO','AC115','AC26'})do
+        local volts=assert(byName[m..'SYS_ELEC_'..key..'_V'])
+        local amps=assert(byName[m..'SYS_ELEC_'..key..'_A'])
+        near(volts.init_pos[1],.012);near(amps.init_pos[1],.065)
+        near(volts.init_pos[2],amps.init_pos[2]);eq(volts.alignment,'RightCenter');eq(amps.alignment,'RightCenter')
+        assert(volts.stringdefs[1]>=.006 and amps.stringdefs[1]>=.006,'Numerics must remain legible')
+        local label=byName[m..'SYS_ELEC_'..key..'_ROW']
+        if key=='DC'or key=='RADIO'or key=='AC115'or key=='AC26'then
+            assert(not param(label,'AH6LSYS_ELEC_'..key..'_ROW')) -- The shared head DATA gate is allowed; no nonexistent text handle.
+            for _,c in ipairs(label.controllers or{})do assert(c[1]~='text_using_parameter')end
+        end
+        -- Conservative nominal glyph bounds: longest row label, voltage, signed current.
+        local labelRight=-.065+10*.0052*.84
+        local voltsLeft=.012-5*volts.stringdefs[1]*.84
+        local ampsLeft=.065-6*amps.stringdefs[1]*.84
+        assert(labelRight<voltsLeft and .012<ampsLeft,'Electrical columns overlap')
+    end
+    eq(byName[m..'SYS_ELEC_HEADER_A'].value,'A EST')
+    for _,row in ipairs({{'ELEC',7}})do
+        local node=assert(byName[m..'SYS_'..row[1]])
+        assert(param(node,'AH6LSYS_'..name..'_PAGE'))
+        local c=node.controllers[1];assert(c[3]<row[2]and c[4]>row[2])
+        local base=assert(byName[node.parent_element]);local controller=base.controllers[2]
+        assert(controller[3]<row[2]and controller[4]>row[2],'New page excluded by systems base gate')
+    end
 end
 
 -- Actual shared TGP composition emits both native head copies. Check footer

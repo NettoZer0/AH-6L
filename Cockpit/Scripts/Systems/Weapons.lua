@@ -13,7 +13,9 @@ local stingerSeeker = StingerSeeker.new(dev, update_rate)
 local weaponInterfaceDiagnostics = WeaponInterfaceDiagnostics.new(dev, update_rate)
 
 
-DCbusVoltage  = get_param_handle("DC_Bus_Voltage")
+local electrical=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')
+DCbusVoltage=electrical('WEAPONS')
+local leftGunFeed,rightGunFeed=electrical('LEFT_GUN'),electrical('RIGHT_GUN')
 
 local FireRocket = false
 local triggerOn = false
@@ -118,12 +120,24 @@ function post_initialize()
 end
 
 function updateGuns()
+	-- Independent requested motor state; no electric drive charge for recoil guns.
+	local function motor(stations,ready)
+		if not(ready and isArmed and PwrSwOn and triggerOn)then return 0 end
+		for _,station in ipairs(stations)do
+			local info=dev:get_station_info(station)
+			if info and info.count and info.count>0 and type(info.CLSID)=='string'
+				and(info.CLSID:find('M134',1,true)or info.CLSID:find('GAU',1,true))then return 1 end
+		end
+		return 0
+	end
+	get_param_handle('ELEC_GUN_LEFT_REQUEST'):set(motor({L_OB_Station,L_IB_Station},LeftStationPower and LeftGunNormal))
+	get_param_handle('ELEC_GUN_RIGHT_REQUEST'):set(motor({R_OB_Station,R_IB_Station},RightStationPower and RightGunNormal))
 	if isArmed and AMS_hasPower and triggerOn then
-		if LeftStationPower and LeftGunNormal then
+		if LeftStationPower and LeftGunNormal and leftGunFeed:get()>=20 then
 			launchGunStation(L_OB_Station)
 			launchGunStation(L_IB_Station)
 		end
-		if RightStationPower and RightGunNormal then
+		if RightStationPower and RightGunNormal and rightGunFeed:get()>=20 then
 			launchGunStation(R_OB_Station)
 			launchGunStation(R_IB_Station)
 		end

@@ -124,6 +124,7 @@ public:
 	void attachDamage(AH6LDamage& damage) { p_Damage=&damage; }
 #endif
 	bool isFuelFlow = false;
+	bool isPumpRequested() const { return pumpSwitchOn; }
 	std::vector<double> fuelMassDelta{};
 
 	FuelSystem(EFMData& ptr_EFMdata)

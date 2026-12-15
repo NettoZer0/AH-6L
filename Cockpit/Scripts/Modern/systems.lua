@@ -1,6 +1,6 @@
 -- Shared aircraft data/reserve/laser settings; independent view on each head.
 -- No fuel, engine or weapon controls. Native code write requires an explicit CODE field transfer.
-local M={pages={MAIN=0,SYSTEMS=1,ENG=2,FUEL=3,WPN=4,LSR=5,SETTINGS=6},LOW_FUEL_LB=80}
+local M={pages={MAIN=0,SYSTEMS=1,ENG=2,FUEL=3,WPN=4,LSR=5,SETTINGS=6,ELEC=7},LOW_FUEL_LB=80}
 local function finite(v)return type(v)=='number'and v==v and math.abs(v)<math.huge end
 local function bound(v,a,b)return finite(v)and v>=a and v<=b end
 local function reading(v,fmt)return finite(v)and string.format(fmt,v)or'---'end
@@ -150,6 +150,76 @@ function M.new(env)
         local oilOK=value('ENG_OIL_SCHEMA',1,1)==1 and value('ENG_OIL_VALID',1,1)==1 and oilP~=nil
             and(oilQualified==0 or oilQualified==1)and(oilLow==0 or oilLow==1)
             and(oilLow==0 or oilQualified==1)
+        local electricSequence=get('ELEC_SAMPLE_SEQ')
+        local model=get('ELEC_MODEL_SCHEMA')==1
+        local ev={};local eOK=value('ELEC_SCHEMA',1,1)==1 and value('ELEC_VALID',1,1)==1
+            and(not model or(finite(electricSequence)and electricSequence>0 and electricSequence%1==0))
+        for _,row in ipairs({{'DC_Bus_Voltage',0,40},{'AC_115_Bus_Voltage',0,150},
+            {'AC_26_Bus_Voltage',0,40},{'Radio_Bus_Voltage',0,40},{'ELEC_BATTERY_CHARGE_PCT',0,100},
+            {'ELEC_GENERATOR_SELECTED',0,1},{'ELEC_GENERATOR_ONLINE',0,1},{'ELEC_BATTERY_CONNECTED',0,1},
+            {'AH6L_DMG_BATTERY_AVAILABLE',0,1},{'ELEC_EXTERNAL_AVAILABLE',0,1},
+            {'ELEC_EXTERNAL_CONNECTED',0,1},{'ELEC_INVERTER_SELECTED',0,1}})do
+            local v=value(row[1],row[2],row[3]);ev[row[1]]=v
+            if v==nil or(row[3]==1 and v~=0 and v~=1)then eOK=false end
+        end
+        if model and get('ELEC_SAMPLE_SEQ')~=electricSequence then eOK=false end
+        local function eState(key,yes,no)return eOK and(ev[key]==1 and yes or no)or'---'end
+        set('AH6LSYS_ELEC_GEN_SEL',eState('ELEC_GENERATOR_SELECTED','SELECTED','OFF'))
+        set('AH6LSYS_ELEC_GEN_STATE',eState('ELEC_GENERATOR_ONLINE','SUPPLY','NO OUTPUT'))
+        set('AH6LSYS_ELEC_BATT_CONN',eState('ELEC_BATTERY_CONNECTED','CONNECTED','ISOLATED'))
+        set('AH6LSYS_ELEC_BATT_STATE',not eOK and'---'or ev.AH6L_DMG_BATTERY_AVAILABLE==0 and'FAILED'
+            or ev.ELEC_BATTERY_CHARGE_PCT==0 and'EMPTY'or'AVAILABLE')
+        set('AH6LSYS_ELEC_EXT_AVAIL',eState('ELEC_EXTERNAL_AVAILABLE','AVAILABLE','ABSENT'))
+        set('AH6LSYS_ELEC_EXT_CONN',eState('ELEC_EXTERNAL_CONNECTED','CONNECTED','ISOLATED'))
+        set('AH6LSYS_ELEC_INVERTER',eState('ELEC_INVERTER_SELECTED','INVERTER ON','INVERTER OFF'))
+        for _,row in ipairs({{'DC','DC_Bus_Voltage','DC BUS %.1f V'},
+            {'AC115','AC_115_Bus_Voltage','115 AC %.1f V'},{'AC26','AC_26_Bus_Voltage','26 AC %.1f V'},
+            {'RADIO','Radio_Bus_Voltage','RADIO %.1f V'},
+            {'CHARGE','ELEC_BATTERY_CHARGE_PCT','BATT EST %.0f %%'}})do
+            set('AH6LSYS_ELEC_'..row[1],reading(eOK and ev[row[2]]or nil,row[3]))
+        end
+        set('AH6LSYS_ELEC_DATA',eOK and''or'ELECTRICAL DATA INVALID')
+        -- Model currents have their own schema: an older FM must never turn
+        -- missing handles (usually zero) into apparently valid zero amperages.
+        local loads={};local loadOK=eOK and value('ELEC_LOAD_SCHEMA',1,1)==1 and value('ELEC_LOAD_VALID',1,1)==1
+        for _,row in ipairs({{'ELEC_GENERATOR_VOLTAGE',0,40},{'ELEC_BATTERY_VOLTAGE',0,40},
+            {'ELEC_EXTERNAL_VOLTAGE',0,40},{'ELEC_EST_GENERATOR_AMPS',0,400},
+            {'ELEC_EST_BATTERY_AMPS',-200,600},{'ELEC_EST_EXTERNAL_AMPS',0,400},
+            {'ELEC_EST_DC_AMPS',0,400},{'ELEC_EST_RADIO_AMPS',0,100},
+            {'ELEC_EST_AC115_AMPS',0,10},{'ELEC_EST_AC26_AMPS',0,10}})do
+            loads[row[1]]=value(row[1],row[2],row[3]);if loads[row[1]]==nil then loadOK=false end
+        end
+        if model and get('ELEC_SAMPLE_SEQ')~=electricSequence then loadOK=false end
+        for _,row in ipairs({{'GEN','ELEC_GENERATOR_VOLTAGE','ELEC_EST_GENERATOR_AMPS'},
+            {'BATT','ELEC_BATTERY_VOLTAGE','ELEC_EST_BATTERY_AMPS'},
+            {'EXT','ELEC_EXTERNAL_VOLTAGE','ELEC_EST_EXTERNAL_AMPS'},
+            {'DC','DC_Bus_Voltage','ELEC_EST_DC_AMPS'},
+            {'RADIO','Radio_Bus_Voltage','ELEC_EST_RADIO_AMPS'},
+            {'AC115','AC_115_Bus_Voltage','ELEC_EST_AC115_AMPS'},
+            {'AC26','AC_26_Bus_Voltage','ELEC_EST_AC26_AMPS'}})do
+            local volts=ev[row[2]]or(loadOK and loads[row[2]]or nil)
+            local amps=loadOK and loads[row[3]]or nil
+            if amps~=nil and math.abs(amps)<.05 then amps=0 end -- Do not display signed negative zero at idle.
+            set('AH6LSYS_ELEC_'..row[1]..'_V',reading(eOK and volts or nil,'%.1f'))
+            set('AH6LSYS_ELEC_'..row[1]..'_A',reading(amps,row[1]=='BATT'and'%+.1f'or'%.1f'))
+        end
+        set('AH6LSYS_ELEC_GEN_ROW',not eOK and'GEN ---'or ev.ELEC_GENERATOR_ONLINE==1 and'GEN ON'
+            or ev.ELEC_GENERATOR_SELECTED==1 and'GEN ARM'or'GEN OFF')
+        local batteryRow=not eOK and'BATT ---'or ev.AH6L_DMG_BATTERY_AVAILABLE==0 and'BATT FAIL'
+            or ev.ELEC_BATTERY_CONNECTED==0 and'BATT ISO'or ev.ELEC_BATTERY_CHARGE_PCT==0 and'BATT EMPTY'
+            or not loadOK and'BATT CONN'or loads.ELEC_EST_BATTERY_AMPS<-.05 and'BATT CHG'
+            or loads.ELEC_EST_BATTERY_AMPS>.05 and'BATT DIS'or'BATT IDLE'
+        set('AH6LSYS_ELEC_BATT_ROW',batteryRow)
+        set('AH6LSYS_ELEC_EXT_ROW',not eOK and'EXT ---'or ev.ELEC_EXTERNAL_CONNECTED==1 and'EXT CONN'
+            or ev.ELEC_EXTERNAL_AVAILABLE==1 and'EXT AVAIL'or'EXT ABSENT')
+        set('AH6LSYS_ELEC_NOTE',not eOK and'ELECTRICAL DATA INVALID'or not loadOK and'CURRENT DATA N/A'
+            or string.format('BATT %.0f%% EST / %s',ev.ELEC_BATTERY_CHARGE_PCT,
+                ev.ELEC_GENERATOR_ONLINE==1 and ev.ELEC_EXTERNAL_CONNECTED==1 and'GEN PRI EST'
+                or get('ELEC_MODEL_SCHEMA')==1 and'LOAD MODEL EST'or'LOADS EST'))
+        local open=value('ELEC_BREAKERS_OPEN',0,33)
+        if eOK and loadOK and get('ELEC_MODEL_SCHEMA')==1 and open and open>0 then
+            set('AH6LSYS_ELEC_NOTE',string.format('BATT %.0f%% EST / CB %.0f OPEN',ev.ELEC_BATTERY_CHARGE_PCT,open))
+        end
         if live then
             -- Display-only thresholds: 98..105% is acceptable, including endpoints.
             -- Do not change the EFM's LIM_NR_* publications or the VIDS indications.
@@ -164,6 +234,8 @@ function M.new(env)
             end
             if not oilOK then alerts[#alerts+1]='OIL DATA'
             elseif oilQualified==1 and oilLow==1 then alerts[#alerts+1]='ENG OIL PRESS'end
+            if not eOK then alerts[#alerts+1]='ELEC DATA'
+            elseif ev.ELEC_GENERATOR_ONLINE==0 then alerts[#alerts+1]='GEN OUT'end
             if lowFuel then alerts[#alerts+1]='LOW FUEL'end
             if atReserve then alerts[#alerts+1]='FUEL RESERVE'end
         else alerts[1]='ENG DATA'end

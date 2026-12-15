@@ -6,7 +6,7 @@ return function(prefix,parent)
     local side=prefix:find('COPILOT',1,true)and'COPILOT'or'PILOT'
     local p='AH6LSYS_'..side..'_'
     local base=D.root('ROOT',parent,{prefix..'PAGE',p..'PAGE'},
-        {{'parameter_in_range',0,1.9,2.1},{'parameter_in_range',1,.9,6.1}})
+        {{'parameter_in_range',0,1.9,2.1},{'parameter_in_range',1,.9,7.1}})
     D.rect('BG',base,-.1016,-.0762,.1016,.0762,'black',7,h_clip_relations.INCREASE_IF_LEVEL)
     local function gate(name,owner,param,a,b)return D.root(name,owner,{param},{{'parameter_in_range',0,a,b}})end
     local function text(name,owner,value,param,x,y,size,color,align,format)
@@ -24,6 +24,19 @@ return function(prefix,parent)
     for i,row in ipairs({{'N1','N2'},{'NR','TRQ'},{'TOT','OIL_PRESS'},{'OIL_TEMP'}})do
         for j,key in ipairs(row)do text('ENG_'..key,eng,nil,'AH6LSYS_'..key,j==1 and-.058 or .058,.035-(i-1)*.021,.0064,'white',j==1 and'LeftCenter'or'RightCenter')end
     end
+    local elec=panel('ELEC',7,'ELECTRICAL')
+    text('ELEC_HEADER_SYSTEM',elec,'SOURCE / BUS',nil,-.065,.039,.0048,'cyan','LeftCenter')
+    text('ELEC_HEADER_V',elec,'V',nil,.012,.039,.0054,'cyan','RightCenter')
+    text('ELEC_HEADER_A',elec,'A EST',nil,.065,.039,.0054,'cyan','RightCenter')
+    for i,row in ipairs({{'GEN',.027},{'BATT',.016},{'EXT',.005},
+        {'DC',-.009,'DC TOTAL'},{'RADIO',-.020,'RADIO'},{'AC115',-.031,'115 AC'},{'AC26',-.042,'26 AC'}})do
+        local key,y,label=row[1],row[2],row[3]
+        text('ELEC_'..key..'_ROW',elec,label,not label and('AH6LSYS_ELEC_'..key..'_ROW')or nil,-.065,y,.0052,'white','LeftCenter')
+        text('ELEC_'..key..'_V',elec,nil,'AH6LSYS_ELEC_'..key..'_V',.012,y,.0062,'white','RightCenter')
+        text('ELEC_'..key..'_A',elec,nil,'AH6LSYS_ELEC_'..key..'_A',.065,y,.0062,'white','RightCenter')
+    end
+    D.line('ELEC_DIVIDER',elec,{{-.065,-.0015},{.065,-.0015}},{0,1},'dim',.00035)
+    text('ELEC_NOTE',elec,nil,'AH6LSYS_ELEC_NOTE',0,-.051,.0040,'yellow')
     local fuel=panel('FUEL',3,'FUEL')
     for i,key in ipairs({'MAIN','AFT','TOTAL','FLOW','ENDUR','TO_RESERVE','RESERVE'})do
         text('FUEL_'..key,fuel,nil,'AH6LSYS_'..key,.013,.037-(i-1)*.012,.0060)

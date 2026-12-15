@@ -2,6 +2,7 @@ local cockpit = folder.."../../Cockpit/Scripts/"
 dofile(cockpit.."devices.lua")
 dofile(cockpit.."command_defs.lua")
 local res = external_profile("Config/Input/Aircrafts/common_keyboard_binding.lua")
+join(res.keyCommands,dofile(cockpit.."Systems/ElectricalCatalogue.lua").profile(_,devices.EFM_HELPER))
 
 -- down = single instance,  pressed = continuous input
 

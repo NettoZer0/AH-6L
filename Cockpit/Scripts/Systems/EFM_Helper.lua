@@ -6,6 +6,7 @@ dofile(LockOn_Options.script_path.."command_defs.lua")
 local update_rate = 0.1
 make_default_activity(update_rate)
 local dev = GetSelf()
+local electrical=dofile(LockOn_Options.script_path..'Systems/ElectricalRequests.lua')(dev)
 
 -- Shared, append-only cockpit bindings; no EFM/native command renumbering.
 dofile(LockOn_Options.script_path.."devices.lua")
@@ -52,6 +53,7 @@ local throttleInput = dofile(LockOn_Options.script_path.."Systems/ThrottleInput.
 
 
 function post_initialize()
+	electrical:reset()
 	pedalTrimOption:set(option_trimPedals)
 	trimModeOption:set(option_trimMode)
 	rotorVibrationOption:set(option_rotorVibration)
@@ -113,6 +115,7 @@ dev:listen_command(Keys.RotorBrakeToggle)
 dev:listen_command(Keys.iCommandPlane_ShowControls)
 
 function SetCommand(command,value)
+	if electrical:command(command,value)then return end
 	if cockpitInput(command,value) then return end
 	PwrSwpos = get_cockpit_draw_argument_value(17)
 	Throtpos = get_cockpit_draw_argument_value(154)
@@ -179,6 +182,7 @@ function CockpitEvent(event,val)
 end
 
 function update()
+	electrical:update()
 	-- Re-publish the saved startup option; no command/acknowledgment handshake.
 	pedalTrimOption:set(option_trimPedals)
 	trimModeOption:set(option_trimMode)

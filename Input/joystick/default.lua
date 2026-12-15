@@ -83,6 +83,7 @@ join(res.axisCommands, cockpitAxes)
 join(res.keyCommands,dofile(cockpit.."TGP/bindings.lua").profile(_,false))
 join(res.axisCommands,dofile(cockpit.."TGP/bindings.lua").axes(_))
 join(res.keyCommands,dofile(cockpit.."Radios/Stock/bindings.lua").profile(_,devices.P_INTERCOM_PANEL))
+join(res.keyCommands,dofile(cockpit.."Systems/ElectricalCatalogue.lua").profile(_,devices.EFM_HELPER))
 -- TEMPORARY skid-damage trial: deliberately unassigned; restart to restore.
 join(res.keyCommands, {
     {down=10090, up=10090, value_down=1.0, value_up=0.0,
