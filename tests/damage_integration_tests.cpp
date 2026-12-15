@@ -345,7 +345,91 @@ void finCruiseIncidenceTests() {
     std::cout << "PASS: actual-source cruise fin unloading, signed-incidence telemetry and restoring sideslip gradient\n";
 }
 
+void lubricationIntegrationTests() {
+    {
+        AircraftFixture fixture;
+        ed_fm_cold_start();
+        requireDamage(MockCockpit::parameters["XMSN_OIL_SCHEMA"]==1&&MockCockpit::parameters["XMSN_OIL_VALID"]==1
+            &&MockCockpit::parameters["XMSN_OIL_PRESSURE_PSI"]==0&&G_Params.cautionLight[CL_XmsnPress],"Cold gearbox publishes zero pressure and low-pressure lamp");
+        requireDamage(MockCockpit::parameters["XMSN_DRIVE_VALID"]==1&&MockCockpit::parameters["XMSN_DRIVE_STATE"]==0,"Cold drive monitor reports rotor stopped");
+        requireDamage(MockCockpit::parameters["ENG_OIL_TEMPERATURE_C"]==15
+            &&MockCockpit::parameters["XMSN_OIL_TEMPERATURE_C"]==15,"Cold circuits use actual ambient");
+        ed_fm_hot_start();
+        requireDamage(MockCockpit::parameters["XMSN_OIL_PRESSURE_PSI"]==40&&!G_Params.cautionLight[CL_XmsnPress],"Hot gearbox resets pressure and caution");
+        ed_fm_on_planned_failure("engine_core_failure");
+        for(int i=0;i<10000;++i){EFMdata->update(.01);Engine->update(.01,false,0);}
+        requireDamage(MockCockpit::parameters["ENG_OIL_PRESSURE_PSI"]<.01,"Stopped gas producer loses engine oil pressure");
+        // Engine callback and actual rotor solver are deliberately exercised
+        // separately: fixed initialized Nr here is not an autorotation trajectory.
+        brakeSteps(10);Aero->publishTransmissionOil();
+        requireDamage(MockCockpit::parameters["XMSN_DRIVE_STATE"]==2,"Spinning open freewheel publishes freewheel state");
+        requireDamage(Aero->getMRomega()>.9*OmegaT&&MockCockpit::parameters["DBG_CLUTCH_TRANSFER_TORQUE"]==0
+            &&MockCockpit::parameters["XMSN_OIL_PRESSURE_PSI"]>35&&!G_Params.cautionLight[CL_XmsnPress],"Freewheeling rotor retains main oil pressure independent of stopped N1");
+        ed_fm_on_planned_failure("main_transmission_oil_pump_failure");
+        brakeSteps(150);Aero->publishTransmissionOil();
+        requireDamage(G_Params.cautionLight[CL_XmsnPress]&&MockCockpit::parameters["XMSN_OIL_LOW"]==1
+            &&damageModel->transmissionOilState().mainQuantity==1,"Actual pump callback produces independent pressure caution without draining oil");
+        const double temperature=damageModel->transmissionOilState().mainTemperature;
+        ed_fm_repair();
+        requireDamage(!damageModel->transmissionOilState().pumpFailed&&damageModel->transmissionOilState().mainTemperature==temperature
+            &&MockCockpit::parameters["XMSN_OIL_TEMPERATURE_C"]==temperature,"Repair immediately publishes serviced state without cooling it");
+        ed_fm_set_immortal(true);
+        for(const char* id:{"main_transmission_oil_leak","tail_transmission_oil_leak","main_transmission_oil_pump_failure","oil_cooler_blower_failure"})ed_fm_on_planned_failure(id);
+        requireDamage(!damageModel->transmissionOilState().repairNeeded(),"Protection rejects all new oil faults");
+        ed_fm_set_immortal(false);ed_fm_on_planned_failure("main_transmission_oil_leak");
+        ed_fm_on_planned_failure("tail_transmission_oil_leak");ed_fm_on_planned_failure("oil_cooler_blower_failure");
+        Aero->updateExperimental(0);
+        requireDamage(MockCockpit::parameters["XMSN_OIL_QUANTITY"]<1&&MockCockpit::parameters["TAIL_OIL_QUANTITY"]<1
+            &&damageModel->transmissionOilState().blowerFailed,"Whole aero frame publishes both oil leaks and accepts blower fault");
+        requireDamage(damageModel->componentState().oilFraction()==1&&damageModel->tailDriveConnected(),"Gearbox faults do not invent engine leakage or tail disconnection");
+        const double mainQuantity=damageModel->transmissionOilState().mainQuantity;
+        ed_fm_set_immortal(true);Aero->updateExperimental(0);
+        requireDamage(damageModel->transmissionOilState().mainQuantity==mainQuantity,"Protection freezes existing gearbox leak progression");
+        ed_fm_repair();
+        requireDamage(MockCockpit::parameters["XMSN_OIL_QUANTITY"]==1&&MockCockpit::parameters["TAIL_OIL_QUANTITY"]==1
+            &&!damageModel->transmissionOilState().repairNeeded(),"Repair immediately publishes restored reservoirs");
+        ed_fm_set_immortal(false);ed_fm_on_planned_failure("main_drive_disconnect");Aero->publishTransmissionOil();
+        requireDamage(MockCockpit::parameters["XMSN_DRIVE_STATE"]==3,"Explicit drive disconnection is not mislabeled as normal freewheel");
+        EFMdata->ambientTemp_C=std::numeric_limits<double>::quiet_NaN();
+        Aero->RotorDegreeOfFreedom(0);Aero->publishTransmissionOil();Engine->update(.01,false,0);
+        requireDamage(MockCockpit::parameters["XMSN_OIL_VALID"]==0&&MockCockpit::parameters["ENG_OIL_VALID"]==0
+            &&MockCockpit::parameters["ENG_OIL_THERMAL_VALID"]==0,"Actual publishers reject invalid thermal inputs");
+        requireDamage(MockCockpit::parameters["XMSN_DRIVE_VALID"]==0,"Invalid gearbox data also invalidates drive readout");
+    }
+    std::vector<double> healthy;
+    for(bool failed:{false,true}) {
+        AircraftFixture fixture;
+        if(failed) {
+            ed_fm_on_planned_failure("main_transmission_oil_pump_failure");
+            ed_fm_on_planned_failure("oil_cooler_blower_failure");
+            ed_fm_on_planned_failure("main_transmission_oil_leak");
+            ed_fm_on_planned_failure("tail_transmission_oil_leak");
+        }
+        for(int i=0;i<100;++i) {
+            const double beforeOmega=Aero->getMRomega();
+            Aero->RotorDegreeOfFreedom(400);
+            if(!failed)healthy.push_back(Aero->getMRomega());
+            else requireDamage(Aero->getMRomega()==healthy[i],"Oil heat/faults do not subtract another shaft torque");
+            requireDamage(std::abs(MockCockpit::parameters["DBG_ROTOR_BALANCE_RESIDUAL"])<1e-6
+                &&std::abs(MockCockpit::parameters["DBG_ENGINE_BALANCE_RESIDUAL"])<1e-6,"Oil integration preserves shaft balance");
+            requireDamage(damageModel->transmissionOilState().mainHeatW+damageModel->transmissionOilState().tailHeatW
+                <=-MockCockpit::parameters["DBG_ROTOR_FRICTION_TORQUE"]*.5*(beforeOmega+Aero->getMRomega())*Convert::lbft_to_Nm+1e-8,"Actual heat stays within existing friction power");
+        }
+    }
+    double cooled=0;
+    for(bool failed:{false,true}) {
+        AircraftFixture fixture;
+        if(failed)ed_fm_on_planned_failure("oil_cooler_blower_failure");
+        Engine->setOilCoolingRotorFraction(1);
+        for(int i=0;i<6000;++i){EFMdata->update(.01);Engine->update(.01,true,100);}
+        if(!failed)cooled=MockCockpit::parameters["ENG_OIL_TEMPERATURE_C"];
+        else requireDamage(MockCockpit::parameters["ENG_OIL_TEMPERATURE_C"]>cooled+1,"Blower failure reaches actual engine thermal circuit");
+    }
+    std::cout<<"PASS: actual oil callbacks/publishers, freewheel pressure separation, repair/protection, shared cooler, invalid inputs and unchanged shaft balance (not flight acceptance)\n";
+}
+
 void damageIntegrationTests() {
+    lubricationIntegrationTests();
     finCruiseIncidenceTests();
     fuelFunctionalIntegrationTests();
     fuelLeakIntegrationTests();

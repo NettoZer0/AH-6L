@@ -1,6 +1,6 @@
 -- Shared aircraft data/reserve/laser settings; independent view on each head.
 -- No fuel, engine or weapon controls. Native code write requires an explicit CODE field transfer.
-local M={pages={MAIN=0,SYSTEMS=1,ENG=2,FUEL=3,WPN=4,LSR=5,SETTINGS=6,ELEC=7},LOW_FUEL_LB=80}
+local M={pages={MAIN=0,SYSTEMS=1,ENG=2,FUEL=3,WPN=4,LSR=5,SETTINGS=6,ELEC=7,XMSN=8},LOW_FUEL_LB=80}
 local function finite(v)return type(v)=='number'and v==v and math.abs(v)<math.huge end
 local function bound(v,a,b)return finite(v)and v>=a and v<=b end
 local function reading(v,fmt)return finite(v)and string.format(fmt,v)or'---'end
@@ -150,6 +150,14 @@ function M.new(env)
         local oilOK=value('ENG_OIL_SCHEMA',1,1)==1 and value('ENG_OIL_VALID',1,1)==1 and oilP~=nil
             and(oilQualified==0 or oilQualified==1)and(oilLow==0 or oilLow==1)
             and(oilLow==0 or oilQualified==1)
+        local oilT=value('ENG_OIL_SCHEMA',1,1)==1 and value('ENG_OIL_THERMAL_VALID',1,1)==1
+            and value('ENG_OIL_TEMPERATURE_C',-80,250)or nil
+        local xp=value('XMSN_OIL_PRESSURE_PSI',0,1000)
+        local xt=value('XMSN_OIL_TEMPERATURE_C',-80,250)
+        local tt=value('TAIL_OIL_TEMPERATURE_C',-80,250)
+        local xl=value('XMSN_OIL_LOW',0,1);local xh=value('XMSN_OIL_HOT',0,1)
+        local xOK=value('XMSN_OIL_SCHEMA',1,1)==1 and value('XMSN_OIL_VALID',1,1)==1
+            and xp~=nil and xt~=nil and tt~=nil and(xl==0 or xl==1)and(xh==0 or xh==1)
         local electricSequence=get('ELEC_SAMPLE_SEQ')
         local model=get('ELEC_MODEL_SCHEMA')==1
         local ev={};local eOK=value('ELEC_SCHEMA',1,1)==1 and value('ELEC_VALID',1,1)==1
@@ -232,8 +240,13 @@ function M.new(env)
                 if active==nil then active=bound(get(row[1]),.5,math.huge)end
                 if active then alerts[#alerts+1]=row[2]end
             end
-            if not oilOK then alerts[#alerts+1]='OIL DATA'
+            if not oilOK or oilT==nil then alerts[#alerts+1]='OIL DATA'
             elseif oilQualified==1 and oilLow==1 then alerts[#alerts+1]='ENG OIL PRESS'end
+            if not xOK then alerts[#alerts+1]='XMSN OIL DATA'
+            else
+                if xl==1 then alerts[#alerts+1]='XMSN OIL PRESS'end
+                if xh==1 then alerts[#alerts+1]='XMSN OIL TEMP'end
+            end
             if not eOK then alerts[#alerts+1]='ELEC DATA'
             elseif ev.ELEC_GENERATOR_ONLINE==0 then alerts[#alerts+1]='GEN OUT'end
             if lowFuel then alerts[#alerts+1]='LOW FUEL'end
@@ -253,9 +266,32 @@ function M.new(env)
         for _,row in ipairs({{'N1','DBG_N1','N1 %.1f %%',0,110},{'N2','EFM_N2_RPM','N2 %.1f %%',0,130},
             {'NR','EFM_NR_RPM','NR %.1f %%',0,130},{'TRQ','ENGINE_TRQ','Q %.1f PSI',0,200},
             {'TOT','ENGINE_TOT','TOT %.0f C',-100,1500}})do set('AH6LSYS_'..row[1],reading(value(row[2],row[4],row[5]),row[3]))end
-        local oilT=live and env.draw and env.draw(318)
         set('AH6LSYS_OIL_PRESS',reading(oilOK and oilP or nil,'OIL %.1f PSI'))
-        set('AH6LSYS_OIL_TEMP',reading(bound(oilT,0,1)and(15+oilT*110)or nil,'OIL %.1f C'))
+        set('AH6LSYS_OIL_TEMP',reading(live and oilT or nil,'OIL %.1f C'))
+        set('AH6LSYS_XMSN_PRESS',reading(live and xOK and xp or nil,'XMSN %.1f PSI'))
+        set('AH6LSYS_XMSN_TEMP',reading(live and xOK and xt or nil,'XMSN %.1f C'))
+        set('AH6LSYS_TAIL_TEMP',reading(live and xOK and tt or nil,'TAIL %.1f C'))
+        set('AH6LSYS_XMSN_LOW',xOK and xl==1 and'LOW OIL PRESS'or'')
+        set('AH6LSYS_XMSN_HOT',xOK and xh==1 and'HIGH OIL TEMP'or'')
+        set('AH6LSYS_XMSN_DATA',xOK and''or'TRANSMISSION DATA INVALID')
+        local xq=value('XMSN_OIL_QUANTITY',0,1);local tq=value('TAIL_OIL_QUANTITY',0,1)
+        set('AH6LSYS_XMSN_QTY',reading(xOK and xq and xq*100 or nil,'MAIN EST %.0f %%'))
+        set('AH6LSYS_TAIL_QTY',reading(xOK and tq and tq*100 or nil,'TAIL EST %.0f %%'))
+        local drive=value('XMSN_DRIVE_VALID',1,1)==1 and value('XMSN_DRIVE_STATE',0,3)or nil
+        set('AH6LSYS_XMSN_DRIVE',xOK and({[0]='ROTOR STOPPED',[1]='COUPLED',[2]='FREEWHEEL',[3]='DISCONNECTED'})[drive]or'DRIVE DATA INVALID')
+        local xChannels=value('XMSN_OIL_SCHEMA',1,1)==1 and value('XMSN_OIL_VALID',1,1)==1
+        for _,row in ipairs({{'ENGINE_P',oilOK and oilP or nil},{'ENGINE_T',oilT},
+            {'MAIN_P',xChannels and xp or nil},{'MAIN_T',xChannels and xt or nil},
+            {'TAIL_T',xChannels and tt or nil},
+            {'MAIN_Q',xChannels and xq and xq*100 or nil},{'TAIL_Q',xChannels and tq and tq*100 or nil}})do
+            set('AH6LSYS_OIL_TABLE_'..row[1],reading(row[2],row[1]:sub(-1)=='Q'and'%.0f'or'%.1f'))
+        end
+        -- Tail pressure is deliberately not a numeric zero: no pressurized
+        -- tail-oil circuit/sensor exists in this model. Engine quantity is not published.
+        set('AH6LSYS_OIL_TABLE_TAIL_P','N/A');set('AH6LSYS_OIL_TABLE_ENGINE_Q','N/A')
+        set('AH6LSYS_OIL_TABLE_NOTE',not(oilOK and oilT~=nil and xOK)and'OIL DATA INVALID'
+            or xl==1 and xh==1 and'LOW PRESS / HIGH TEMP'
+            or xl==1 and'LOW MAIN OIL PRESSURE'or xh==1 and'HIGH MAIN OIL TEMP'or'TAIL PRESSURE N/A')
         local code=get('AH6LCAMERA_LASER_CODE');local codeOK=get('AH6LTGP_INSTALLED')==1 and M.validCode(code)
         set('AH6LSYS_LASER_CODE',codeOK and string.format('CODE %04d',code)or'CODE UNAVAILABLE')
         if self.pendingCode and codeOK and code==self.pendingCode and get('AH6LCAMERA_LASER_STATE')~=1 then

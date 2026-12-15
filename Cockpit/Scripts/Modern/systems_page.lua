@@ -6,7 +6,7 @@ return function(prefix,parent)
     local side=prefix:find('COPILOT',1,true)and'COPILOT'or'PILOT'
     local p='AH6LSYS_'..side..'_'
     local base=D.root('ROOT',parent,{prefix..'PAGE',p..'PAGE'},
-        {{'parameter_in_range',0,1.9,2.1},{'parameter_in_range',1,.9,7.1}})
+        {{'parameter_in_range',0,1.9,2.1},{'parameter_in_range',1,.9,8.1}})
     D.rect('BG',base,-.1016,-.0762,.1016,.0762,'black',7,h_clip_relations.INCREASE_IF_LEVEL)
     local function gate(name,owner,param,a,b)return D.root(name,owner,{param},{{'parameter_in_range',0,a,b}})end
     local function text(name,owner,value,param,x,y,size,color,align,format)
@@ -37,6 +37,22 @@ return function(prefix,parent)
     end
     D.line('ELEC_DIVIDER',elec,{{-.065,-.0015},{.065,-.0015}},{0,1},'dim',.00035)
     text('ELEC_NOTE',elec,nil,'AH6LSYS_ELEC_NOTE',0,-.051,.0040,'yellow')
+    local xmsn=panel('XMSN',8,'TRANSMISSION')
+    text('OIL_HEADER_CIRCUIT',xmsn,'CIRCUIT',nil,-.065,.037,.0048,'cyan','LeftCenter')
+    for _,column in ipairs({{'P','PSI',0},{'T','TEMP C',.032},{'Q','QTY% EST',.065}})do
+        text('OIL_HEADER_'..column[1],xmsn,column[2],nil,column[3],.037,.0043,'cyan','RightCenter')
+    end
+    for i,key in ipairs({'ENGINE','MAIN','TAIL'})do
+        local y=.020-(i-1)*.018
+        text('OIL_'..key..'_LABEL',xmsn,key,nil,-.065,y,.0055,'white','LeftCenter')
+        for _,column in ipairs({{'P',0},{'T',.032},{'Q',.065}})do
+            text('OIL_'..key..'_'..column[1],xmsn,nil,'AH6LSYS_OIL_TABLE_'..key..'_'..column[1],column[2],y,.0064,'white','RightCenter')
+        end
+    end
+    text('XMSN_NR',xmsn,nil,'AH6LSYS_NR',-.065,-.033,.0054,'white','LeftCenter')
+    text('XMSN_N2',xmsn,nil,'AH6LSYS_N2',.065,-.033,.0054,'white','RightCenter')
+    text('XMSN_DRIVE',xmsn,nil,'AH6LSYS_XMSN_DRIVE',0,-.044,.0058,'cyan')
+    text('OIL_NOTE',xmsn,nil,'AH6LSYS_OIL_TABLE_NOTE',0,-.052,.0034,'yellow')
     local fuel=panel('FUEL',3,'FUEL')
     for i,key in ipairs({'MAIN','AFT','TOTAL','FLOW','ENDUR','TO_RESERVE','RESERVE'})do
         text('FUEL_'..key,fuel,nil,'AH6LSYS_'..key,.013,.037-(i-1)*.012,.0060)

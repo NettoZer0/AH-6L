@@ -6,6 +6,7 @@
 #include "Systems/GovernorTrim.h"
 #include "Systems/EngineOilWarning.h"
 #include "Systems/EngineCalibration.h"
+#include "Systems/Lubrication.h"
 
 
 // N1 gas producer rpm will be main measure of engine power
@@ -102,6 +103,8 @@ private:
     double oilPressure = 0.0; // [PSI]
     EngineOilWarning::State oilWarning;
     double oilTemp = 0.0; // [deg C]
+    Lubrication::EngineOil oilCircuit;
+    double oilCoolingRotorFraction=1;
     double TOTcmd = 15.0; // [deg C]
     double TOTrate = 10.0;
     double turbineOutletTemp = 15.0; // current TOT [deg C]
@@ -113,6 +116,9 @@ public:
     void attachDamage(AH6LDamage& damage) { p_Damage = &damage; }
 #endif
     double throttleInput = 0.0;	// Throttle input command
+    void setOilCoolingRotorFraction(double value) {
+        oilCoolingRotorFraction=std::isfinite(value)?std::clamp(value,0.0,1.2):0;
+    }
 
     TurboshaftEngine(EFMData& ptr_EFMdata, FlightControls& ptr_fltCntrl, ElectricSystem& ptr_elec)
         : p_EFMdata(&ptr_EFMdata)
@@ -132,8 +138,9 @@ public:
         fuelFlow = 0.0;
         Torque_PSI = 0.0;
         engTorque_ftlb = 0.0;
-        oilTemp = 15.0;
-        oilPressure = 0.0;
+        oilCircuit.reset(p_EFMdata->ambientTemp_C,false);
+        oilTemp=oilCircuit.temperature;oilPressure=oilCircuit.pressure;
+        oilCoolingRotorFraction=0;
         TOTcmd = 15.0;
         turbineOutletTemp = 15;
         oilWarning.reset();
@@ -150,8 +157,9 @@ public:
         fuelFlow = 0.0;
         Torque_PSI = 15.0;
         engTorque_ftlb = 1400.0;
-        oilTemp = 50.0;
-        oilPressure = 85.0;
+        oilCircuit.reset(p_EFMdata->ambientTemp_C,true);
+        oilTemp=oilCircuit.temperature;oilPressure=oilCircuit.pressure;
+        oilCoolingRotorFraction=1;
         TOTcmd = 600.0;
         turbineOutletTemp = 600;
         oilWarning.reset();
@@ -408,57 +416,23 @@ public:
 
     void updateEngineOil()
     {
-        //------- Oil temp ----------------------
-        double engOilTempCmd_degC = 0.0;
-        if (N1_PCT >= 20)
-        {
-            engOilTempCmd_degC = LinInterp(N1_PCT, 20.0, ENG_RPM_MAX_LIMIT_PCT, 5.0, 80.0);
-        }
-        engOilTempCmd_degC += p_EFMdata->ambientTemp_C;
+        double quantity=1,starvation=0,blower=oilCoolingRotorFraction;
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
-        if (p_Damage && N1_PCT > 20.0)
-            engOilTempCmd_degC += 60.0 * p_Damage->componentState().starvationLevel() * std::min(1.0, N1_PCT / 100.0); // estimated distress heating
+        if(p_Damage) {
+            quantity=p_Damage->componentState().oilFraction();
+            starvation=p_Damage->componentState().starvationLevel();
+            blower=p_Damage->transmissionOilState().blower(oilCoolingRotorFraction);
+        }
 #endif
-        #if R13_ENGINE_TIME
-        oilTemp = R13Physics::approach(oilTemp, engOilTempCmd_degC, 0.3, r13RateDt);
-#else
-        oilTemp = deltaLimit(oilTemp, engOilTempCmd_degC, 0.3);
-#endif      
+        oilCircuit.update(r13RateDt,N1_PCT,Torque_PSI/ENG_TQ_LIMIT_PSIG,
+            p_EFMdata->ambientTemp_C,p_EFMdata->totalVelocity_MPS,blower,quantity,starvation,
+            engineState==ENG_Running||engineState==ENG_Ignition);
+        oilTemp=oilCircuit.temperature;oilPressure=oilCircuit.pressure;
         cockpitAPI.setCockpitDrawArg(INT_OilTempNeedle, (float)LinInterp(oilTemp, 15.0, 125.0, 0.0, 1.0));
-
-        //------ Oil pressure ----------------------
-        double engOilPress_tempBias = LinInterp(oilTemp, 5, 50, 1.5, 1.0);//make oil press higher when oil temp is cold
-
-        double engOilPressCmd_psi = 0.0;
-        //Engine Oil Pressure as a function of engine RPM 
-        if (N1_PCT >= 94.0)
-        {
-            engOilPressCmd_psi = LinInterp(N1_PCT, 94.0, ENG_RPM_MAX_LIMIT_PCT, 115.0, 130.0);
-        }
-        else if (N1_PCT >= 79.0)
-        {
-            engOilPressCmd_psi = LinInterp(N1_PCT, 79.0, 94.0, 90.0, 115.0);
-        }
-        else
-        {
-            engOilPressCmd_psi = LinInterp(N1_PCT, 13.0, 79.0, 0.0, 90.0);
-        }
-
-        engOilPressCmd_psi *= engOilPress_tempBias;
-#if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
-        if (p_Damage && p_Damage->componentState().oilPressureScale() < 1.0)
-            engOilPressCmd_psi *= p_Damage->componentState().oilPressureScale();
-#endif
-        #if R13_ENGINE_TIME
-        oilPressure = R13Physics::approach(oilPressure, engOilPressCmd_psi, 5.0, r13RateDt);
-#else
-        oilPressure = deltaLimit(oilPressure, engOilPressCmd_psi, 5.0);
-#endif
         cockpitAPI.setCockpitDrawArg(INT_OilPressNeedle, (float)(oilPressure / 200.0));
         oilWarning.update(r13RateDt, N1_PCT, oilPressure, engineState == ENG_Running);
         publishEngineOil();
-        // XMSN OIL PRESS is a different oil circuit. There is no modeled
-        // transmission-pressure sensor here; never drive that lamp from engine PSI.
+        // Transmission warnings are owned by the independent gearbox circuit.
     }
     void publishEngineOil()
     {
@@ -466,8 +440,10 @@ public:
             cockpitAPI.getParamHandle("ENG_OIL_SCHEMA"), cockpitAPI.getParamHandle("ENG_OIL_VALID"),
             cockpitAPI.getParamHandle("ENG_OIL_PRESSURE_PSI"), cockpitAPI.getParamHandle("ENG_OIL_MINIMUM_PSI"),
             cockpitAPI.getParamHandle("ENG_OIL_QUALIFIED"), cockpitAPI.getParamHandle("ENG_OIL_LOW")};
-        const double values[] = {1, oilWarning.valid ? 1.0 : 0.0, oilPressure,
+        const double values[] = {1, oilWarning.valid && oilCircuit.valid ? 1.0 : 0.0, oilPressure,
             EngineOilWarning::minimumPsi(N1_PCT), oilWarning.qualified ? 1.0 : 0.0, oilWarning.low ? 1.0 : 0.0};
         for (int i = 0; i < 6; ++i) cockpitAPI.setParamNumber(handles[i], values[i]);
+        cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("ENG_OIL_TEMPERATURE_C"),oilTemp);
+        cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("ENG_OIL_THERMAL_VALID"),oilCircuit.valid?1.0:0.0);
     }
 };

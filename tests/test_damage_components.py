@@ -35,7 +35,10 @@ class DamageComponentChecks(unittest.TestCase):
         lua = (ROOT/'AH-6L.lua').read_text(encoding='utf-8')
         block = lua.split('Failures =', 1)[1].split('DamageParts =', 1)[0]
         ids = re.findall(r"id\s*=\s*'([^']+)'", block)
-        self.assertEqual(ids, ['engine_core_failure', 'engine_oil_leak', 'main_drive_disconnect'])
+        self.assertEqual(ids, ['engine_core_failure', 'engine_oil_leak', 'main_drive_disconnect',
+                               'main_transmission_oil_leak', 'main_transmission_oil_pump_failure',
+                               'oil_cooler_blower_failure', 'tail_transmission_oil_leak'])
+        self.assertEqual(len(re.findall(r'enable\s*=\s*false', block)), len(ids))
         dispatcher = (ROOT/'Source/FlightModel/Systems/Damage.h').read_text()
         for name in ids + ['engfail', 'rotor']:
             self.assertIn('std::strcmp(name, "'+name+'")', dispatcher)
@@ -48,7 +51,9 @@ class DamageComponentChecks(unittest.TestCase):
         runner = (ROOT/'tests/math_tests.cpp').read_text()
         for name, function in (('damage_state_tests.cpp', 'damageStateTests'),
                                ('damage_integration_tests.cpp', 'damageIntegrationTests'),
-                               ('impact_state_tests.cpp', 'impactStateTests'),
+                                ('impact_state_tests.cpp', 'impactStateTests'),
+                                ('lubrication_tests.cpp', 'lubricationTests'),
+                                ('electric_system_tests.cpp', 'electricSystemTests'),
                                ('ground_contact_observer_tests.cpp', 'groundContactObserverTests')):
             self.assertIn(name, selected)
             self.assertIn('tests/'+name, generator)

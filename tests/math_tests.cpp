@@ -11,6 +11,7 @@ static void require(bool condition) {
 void governorTests();
 void governorEngineTests();
 void electricSystemTests();
+void lubricationTests();
 void engineCalibrationTests();
 void abuseTests();
 void damagePolicyIntegrationTests();
@@ -24,6 +25,7 @@ static void runTests() {
     governorTests();
     governorEngineTests();
     electricSystemTests();
+    lubricationTests();
     engineCalibrationTests();
     abuseTests();
     damagePolicyIntegrationTests();

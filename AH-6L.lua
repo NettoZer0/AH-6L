@@ -342,6 +342,10 @@ AH6L = {
 		{ id = 'engine_core_failure', label = _('Engine core failure'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
 		{ id = 'engine_oil_leak', label = _('Engine oil leak'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
 		{ id = 'main_drive_disconnect', label = _('Main drive disconnection'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = 'main_transmission_oil_leak', label = _('Main transmission oil leak'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = 'main_transmission_oil_pump_failure', label = _('Main transmission oil pump failure'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = 'oil_cooler_blower_failure', label = _('Oil cooler blower failure'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = 'tail_transmission_oil_leak', label = _('Tail transmission oil leak'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
 	},
 
 	-- to drop custom parts,  use 1000+damage cell#   ex: to drop elevator use [1000+51]="_elevator"

@@ -266,6 +266,7 @@ void ed_fm_simulate(double dt)
 	Electrics->setPumpRequested(Fuel->isPumpRequested());
 	Electrics->update(dt, Engine->getN1RPM());
 	Fuel->prepareFeed(Electrics->getEquipmentVoltage(Electrical::Equipment::Pump));
+	Engine->setOilCoolingRotorFraction(Aero->getMRomega()/OmegaT);
 	FlightModel::advance(*Engine,*Aero,dt,Fuel->isFuelFlow);
 // PROFILE_DISPATCH_END
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
@@ -713,6 +714,7 @@ void ed_fm_on_damage(int Element, double element_integrity_factor)
 void ed_fm_repair()
 {
 	damageModel->onRepair();
+	Aero->publishTransmissionOil();
 	publishDamageCallbacks();
 	EFMdata->impactInput.reset();
 	EFMdata->groundContactObservation.reset();

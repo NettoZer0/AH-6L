@@ -144,8 +144,8 @@ key('DEL');click(1,'L1');eq(#rootCalls,before+1);eq(params.AH6LMFK_DELETE,0)
 -- New monitoring pages are independently selected, with no flight/switch actions.
 for side,name in ipairs({'PILOT','COPILOT'})do
     click(side,'B1');click(side,'B4');tick()
-    eq(params['AH6LMFDL_'..name..'_R2'],'ELEC')
-    for _,row in ipairs({{'R2',7}})do
+    eq(params['AH6LMFDL_'..name..'_R2'],'ELEC');eq(params['AH6LMFDL_'..name..'_R3'],'XMSN')
+    for _,row in ipairs({{'R2',7},{'R3',8}})do
         click(side,'B4');click(side,row[1]);tick()
         eq(params['AH6LSYS_'..name..'_PAGE'],row[2])
         local calls=#rootCalls

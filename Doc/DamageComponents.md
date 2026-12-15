@@ -66,6 +66,10 @@ Do not assign arbitrary new arguments without matching the model and Lua.
 
 ## Fuel perforation and observation
 
+The separate transmission oil faults and thermal/pressure model are described in
+[LubricationSystem.md](LubricationSystem.md). They do not add arbitrary collision
+zones, chip generation or automatic gearbox seizure/disconnection.
+
 Damage to main61 or auxiliary/aft62 latches minor/moderate/severe perforation at
 integrities below1, at/below0.70 and at/below0.30 respectively. The existing
 gravity-head/estimated-hole model drains only fuel actually in the hit tank.

@@ -95,8 +95,15 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     local gate=facilities.controllers[1];assert(gate[3]<7 and gate[4]>7)
     -- No old modal entry/other-head-focus overlay survives.
     assert(not byName[m..'NAV_ENTRY']);assert(not byName[m..'SYS_EDIT'])
+    assert(byName[m..'SYS_ENG_OIL_TEMP'])
+    assert(not byName[m..'SYS_ENG_XMSN_PRESS']and not byName[m..'SYS_ENG_TAIL_TEMP'])
     for _,row in ipairs({{'ELEC_DC_V','ELEC_DC_V'},{'ELEC_GEN_ROW','ELEC_GEN_ROW'},
-        {'ELEC_BATT_A','ELEC_BATT_A'},{'ELEC_NOTE','ELEC_NOTE'}})do
+        {'ELEC_BATT_A','ELEC_BATT_A'},{'ELEC_NOTE','ELEC_NOTE'},
+        {'OIL_ENGINE_P','OIL_TABLE_ENGINE_P'},{'OIL_ENGINE_T','OIL_TABLE_ENGINE_T'},
+        {'OIL_MAIN_P','OIL_TABLE_MAIN_P'},{'OIL_MAIN_T','OIL_TABLE_MAIN_T'},
+        {'OIL_TAIL_P','OIL_TABLE_TAIL_P'},{'OIL_TAIL_T','OIL_TABLE_TAIL_T'},
+        {'XMSN_DRIVE','XMSN_DRIVE'},{'OIL_MAIN_Q','OIL_TABLE_MAIN_Q'},
+        {'OIL_TAIL_Q','OIL_TABLE_TAIL_Q'},{'OIL_NOTE','OIL_TABLE_NOTE'}})do
         local text=assert(byName[m..'SYS_'..row[1]])
         assert(param(text,'AH6LSYS_'..row[2]))
         assert(yPosition(text,byName)-text.stringdefs[1]/2>-.054,'Monitor overlaps scratchpad')
@@ -118,8 +125,21 @@ for side,name in ipairs({'PILOT','COPILOT'})do
         local ampsLeft=.065-6*amps.stringdefs[1]*.84
         assert(labelRight<voltsLeft and .012<ampsLeft,'Electrical columns overlap')
     end
+    for _,key in ipairs({'ENGINE','MAIN','TAIL'})do
+        local pressure=byName[m..'SYS_OIL_'..key..'_P']
+        local temp=byName[m..'SYS_OIL_'..key..'_T']
+        local quantity=byName[m..'SYS_OIL_'..key..'_Q']
+        near(pressure.init_pos[1],0);near(temp.init_pos[1],.032);near(quantity.init_pos[1],.065)
+        near(pressure.init_pos[2],temp.init_pos[2]);near(temp.init_pos[2],quantity.init_pos[2])
+        assert(pressure.stringdefs[1]>=.006 and temp.stringdefs[1]>=.006)
+        local label=byName[m..'SYS_OIL_'..key..'_LABEL']
+        assert(-.065+6*label.stringdefs[1]*.84<0-6*pressure.stringdefs[1]*.84,'Oil label/pressure columns overlap')
+        assert(0<.032-5*temp.stringdefs[1]*.84 and .032<.065-3*quantity.stringdefs[1]*.84,'Oil numeric columns overlap')
+    end
     eq(byName[m..'SYS_ELEC_HEADER_A'].value,'A EST')
-    for _,row in ipairs({{'ELEC',7}})do
+    eq(byName[m..'SYS_OIL_HEADER_P'].value,'PSI');eq(byName[m..'SYS_OIL_HEADER_T'].value,'TEMP C')
+    eq(byName[m..'SYS_OIL_HEADER_Q'].value,'QTY% EST')
+    for _,row in ipairs({{'ELEC',7},{'XMSN',8}})do
         local node=assert(byName[m..'SYS_'..row[1]])
         assert(param(node,'AH6LSYS_'..name..'_PAGE'))
         local c=node.controllers[1];assert(c[3]<row[2]and c[4]>row[2])

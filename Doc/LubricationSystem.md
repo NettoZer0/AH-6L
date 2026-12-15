@@ -1,0 +1,81 @@
+# Lubrication and transmission — provisional model
+
+The custom FM has three independent oil states. These are first-order engineering
+estimates, not a measured engine/gearbox performance deck or approved flight limits.
+
+| Circuit | Pressure / drive | Temperature and supply |
+| --- | --- | --- |
+| Engine | Gas-producer N1; retains the existing N1 pressure schedule | Combustion/load heating, ambient/airspeed cooling and rotor-driven cooler airflow; existing engine oil reservoir/leak/starvation damage retained |
+| Main transmission | Rotor-side gearbox speed, not N1 or the free power-turbine shaft | Separate normalized reservoir, existing shaft-loss heat and shared cooler airflow |
+| Tail transmission | No pressure sensor or pump model invented | Independent normalized reservoir, small share of existing shaft-loss heat and ambient/airspeed cooling |
+
+The main-transmission pump and cooler blower continue with the rotor during
+freewheel/autorotation. Engine oil pressure can therefore decay after shutdown
+while main-transmission oil pressure remains. Low rotor speed eventually reduces
+main pressure. The blower failure removes forced cooling from both the engine and
+main transmission, but does not directly stop either oil pump.
+
+Temperatures warm and cool over time, starting at ambient when cold and at an
+estimated warm condition for hot/air starts. Pressure has a short first-order
+response; cold viscosity and depleted supplies affect it. Heat is allocated from
+the **existing** passive drivetrain friction power; no additional shaft-loss
+torque, efficiency penalty or autorotation retuning is applied.
+
+## Indications
+
+- Engine oil pressure and temperature needles remain. The MFD **FLT → MENU → ENG**
+  page reads raw engine oil temperature, including values outside the needle scale.
+- **FLT → MENU → XMSN (R3)** on either head uses an aligned **ENGINE / MAIN / TAIL**
+  table with **PSI / TEMP C / QTY% EST** columns. Engine and main pressure and all
+  three temperatures are visible together. Tail pressure is explicitly **N/A**,
+  not a misleading zero: no pressurized tail circuit/sensor is modeled. Engine
+  quantity is also **N/A**, because that reservoir is not published to the MFD.
+  These synthetic MFD readouts are module features, not a claim that
+  the original installation had those displays or a tail temperature sensor.
+- The read-only XMSN page also shows Nr/N2, modeled **COUPLED / FREEWHEEL** state
+  (or **ROTOR STOPPED / DISCONNECTED**) and normalized main/tail quantities marked
+  **EST**. These are model-state monitors, not additional aircraft sensors or a
+  calibrated mechanical-health assessment. No chip detector is invented.
+- Main low pressure lights **XMSN OIL PRESS** below 15 psi and clears at 17 psi.
+  Main high temperature lights **XMSN OIL TEMP** above 115 C and clears at 110 C.
+  The clear thresholds are estimated anti-chatter hysteresis, not new flight limits.
+  The independent engine-pressure caution retains its existing N1 qualification.
+- Both MFDs cycle the transmission cautions with the other aircraft alerts on
+  every page. Missing/invalid publications show `---` and a data warning rather
+  than a healthy invented reading. The table retains independent valid cells when
+  another channel is missing, while keeping the data warning; this never implies
+  the complete circuit is healthy. The physical caution panel retains its power
+  and lamp-test behaviour.
+
+## Explicit failures and servicing
+
+Four mission failures are declared, **disabled by default**:
+`main_transmission_oil_leak`, `main_transmission_oil_pump_failure`,
+`oil_cooler_blower_failure`, and `tail_transmission_oil_leak`.
+Their scheduling/delivery in DCS still requires native testing. They are not
+assigned to arbitrary airframe collision zones.
+
+The provisional full-reservoir leak times are 300 seconds main and 600 seconds
+tail, including when stopped. Quantities are normalized, with no invented oil
+mass/CG changes. A leak affects only its own supply; a main pump failure removes
+pressure without draining oil. Existing engine oil failure/damage remains separate.
+Invulnerability rejects new explicit faults and freezes existing leak progression;
+it does not heal existing faults or suppress their physical cooling/pressure effects.
+Repair services gearbox supplies/faults without resetting temperature or instantly
+repressurizing a stopped pump. Mission initialization resets the whole oil state.
+
+## Limits and verification
+
+Thermal capacities, heat partition, conductances, pressure-response times and leak
+rates remain estimates requiring flight evaluation. No gearbox seizure, chip
+production, temperature-based engine failure, oil-type selection or automatic
+shaft disconnection is added. The pre-existing engine starvation damage remains
+provisional and unchanged in its wear policy. A depleted tail reservoir currently
+has no calibrated mechanical failure consequence or new tail-oil caution.
+
+Pure numerical and actual-FM/mock-cockpit tests cover circuit separation, heating/
+cooling, pump drive, faults, repair/protection, invalid samples and unchanged shaft
+balance. Actual-Lua tests cover raw readouts, warnings, cycling and both display
+layouts. They do not establish native indication/VR legibility, mission-failure
+delivery, flight handling or autorotation acceptance. Recorder fields are unchanged;
+the new transmission state is not yet appended to the flight CSV schema.

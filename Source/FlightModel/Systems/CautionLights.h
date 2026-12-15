@@ -16,7 +16,7 @@ private:
 	//bool cautionLightPrevState[41]{ false };
 	//bool masterCautionTrigger{ false };
 
-	void* DC_Bus_Voltage = cockpitAPI.getParamHandle("DC_Bus_Voltage");
+	void* DC_Bus_Voltage = cockpitAPI.getParamHandle("ELEC_CAUTION_VOLTAGE");
 public:
 
 	LightSystem() {}

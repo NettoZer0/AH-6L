@@ -164,9 +164,9 @@ function M.new(layout,services)
         if s.page=='HSD'then services.nav(side,key=='L6'and'INIT'or key);return true end
         if s.page=='FLT'then
             if h.menu=='SYSTEMS'then
-                local menu=({L1='ENG',L2='FUEL',L3='WPN',L4='LSR',R1='SETTINGS',R2='ELEC'})[key]
+                local menu=({L1='ENG',L2='FUEL',L3='WPN',L4='LSR',R1='SETTINGS',R2='ELEC',R3='XMSN'})[key]
                 if menu then self:cancel(side);h.menu=menu end
-            elseif h.menu=='ENG'or h.menu=='FUEL'or h.menu=='WPN'or h.menu=='LSR'or h.menu=='ELEC'then
+            elseif h.menu=='ENG'or h.menu=='FUEL'or h.menu=='WPN'or h.menu=='LSR'or h.menu=='ELEC'or h.menu=='XMSN'then
                 if services.system then services.system(side,key)end
             elseif h.menu=='SETTINGS'then self:invoke(side,key,layout.display[key])
             elseif key=='L1'or(s.hover and(key=='L3'or key=='L4'))then self:invoke(side,key,layout.flt[key])
@@ -194,10 +194,10 @@ function M.new(layout,services)
             context=h.menu=='MAIN'and layout.tgp or h.menu=='SETTINGS'and layout.settings or layout.targets
         elseif s.page=='FLT'then
             if h.menu=='SYSTEMS'then
-                out.L1='ENG';out.L2='FUEL';out.L3='WPN';out.L4='LSR';out.R1='DISPLAY';out.R2='ELEC';return out
+                out.L1='ENG';out.L2='FUEL';out.L3='WPN';out.L4='LSR';out.R1='DISPLAY';out.R2='ELEC';out.R3='XMSN';return out
             elseif h.menu=='FUEL'then out.L1='RSV LB';out.L2='RSV MIN';out.L3='RSV RESET';return out
             elseif h.menu=='LSR'then out.L1='CODE';return out
-            elseif h.menu=='ENG'or h.menu=='WPN'or h.menu=='ELEC'then return out end
+            elseif h.menu=='ENG'or h.menu=='WPN'or h.menu=='ELEC'or h.menu=='XMSN'then return out end
             context=h.menu=='SETTINGS'and layout.display or layout.flt
         elseif s.page=='HSD'then
             for _,row in ipairs(layout.controls)do if row.key:match('^[LR]')then out[row.key]=services.navLabel(side,row.key)or''end end

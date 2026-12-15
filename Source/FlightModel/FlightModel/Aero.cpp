@@ -95,6 +95,10 @@ void AH6LAero::InitializeOff()
 	CTA = 0.00001;
 	DWMR = 0.0008;
 	shadowWake.reset(DWMR);
+#if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
+	p_Damage->resetTransmissionOil(p_EFMdata->ambientTemp_C,false);
+	publishTransmissionOil();
+#endif
 }
 
 void AH6LAero::InitializeOn()
@@ -120,6 +124,10 @@ void AH6LAero::InitializeOn()
 	CTA = -0.0005;
 	DWMR = -0.022;
 	shadowWake.reset(DWMR);
+#if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
+	p_Damage->resetTransmissionOil(p_EFMdata->ambientTemp_C,true);
+	publishTransmissionOil();
+#endif
 }
 
 
@@ -1134,6 +1142,15 @@ void AH6LAero::RotorDegreeOfFreedom(double engtorque)
 	cockpitAPI.setParamNumber(DBG_DRIVETRAIN_SPEED_GUARD, speedGuard ? 1.0 : 0.0);
 	cockpitAPI.setParamNumber(DBG_ROTOR_BRAKE_TORQUE, -rotorBrakeTorque);
 	OmegaTR = OmegaTR_T * Omega / OmegaT;
+#if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
+	// Rotor-side accessories continue in freewheel/autorotation. Allocate heat
+	// from the EXISTING passive loss; no second gearbox load is applied.
+	const double meanOmega=.5*(oldRotorSpeed+Omega);
+	p_Damage->updateTransmissionOil(dt,meanOmega/OmegaT,
+		std::abs(mainRotorDriveTorque*meanOmega)*Convert::lbft_to_Nm,
+		std::max(0.0,rotorFriction*meanOmega)*Convert::lbft_to_Nm,
+		p_EFMdata->ambientTemp_C,p_EFMdata->totalVelocity_MPS,p_Damage->tailDriveConnected());
+#endif
 // SHADOW_LAB_BEGIN
 #if AH6LENABLE_SHADOW_LAB
 	labInput.drive.engineSpeed=oldEngineSpeed;labInput.drive.rotorSpeed=oldRotorSpeed;
@@ -1148,4 +1165,29 @@ void AH6LAero::RotorDegreeOfFreedom(double engtorque)
 	//----- Outputs for lua indicator script -----
 	cockpitAPI.setParamNumber(EFM_N2_RPM, OmegaE / OmegaT * 100.0);
 	cockpitAPI.setParamNumber(EFM_NR_RPM, Omega / OmegaT * 100.0);
+}
+
+void AH6LAero::publishTransmissionOil()
+{
+#if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
+	const auto& oil=p_Damage->transmissionOilState();
+	static void* handles[]={cockpitAPI.getParamHandle("XMSN_OIL_SCHEMA"),cockpitAPI.getParamHandle("XMSN_OIL_VALID"),
+		cockpitAPI.getParamHandle("XMSN_OIL_PRESSURE_PSI"),cockpitAPI.getParamHandle("XMSN_OIL_TEMPERATURE_C"),
+		cockpitAPI.getParamHandle("XMSN_OIL_QUANTITY"),cockpitAPI.getParamHandle("XMSN_OIL_LOW"),
+		cockpitAPI.getParamHandle("XMSN_OIL_HOT"),cockpitAPI.getParamHandle("TAIL_OIL_TEMPERATURE_C"),
+		cockpitAPI.getParamHandle("TAIL_OIL_QUANTITY"),cockpitAPI.getParamHandle("XMSN_OIL_HEAT_W"),
+		cockpitAPI.getParamHandle("TAIL_OIL_HEAT_W")};
+	const double values[]={1,oil.valid?1.0:0.0,oil.mainPressure,oil.mainTemperature,oil.mainQuantity,
+		oil.lowPressure?1.0:0.0,oil.highTemperature?1.0:0.0,oil.tailTemperature,oil.tailQuantity,oil.mainHeatW,oil.tailHeatW};
+	static_assert(sizeof(values)/sizeof(values[0])==sizeof(handles)/sizeof(handles[0]));
+	for(int i=0;i<11;++i)cockpitAPI.setParamNumber(handles[i],values[i]);
+	// Model state, not an inferred mechanical-health or chip-detector sensor.
+	const int driveState=p_Damage->componentState().driveDisconnected()?3:
+		Omega<OmegaT*.001?0:isClutchEngaged?1:2; // rotor stopped / coupled / freewheel / disconnected
+	cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("XMSN_DRIVE_STATE"),driveState);
+	cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("XMSN_DRIVE_VALID"),
+		oil.valid&&std::isfinite(Omega)&&std::isfinite(OmegaE)?1.0:0.0);
+	G_Params.cautionLight[CL_XmsnPress]=oil.valid&&oil.lowPressure;
+	G_Params.cautionLight[CL_XmsnTemp]=oil.valid&&oil.highTemperature;
+#endif
 }

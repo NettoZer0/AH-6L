@@ -12,6 +12,7 @@
 #include "FuelLeaks.h"
 #include "EngineAbuse.h"
 #include "RotorOverspeed.h"
+#include "Lubrication.h"
 #include "../Diagnostics/DamageCallbacks.h"
 #include <cstring>
 #endif
@@ -42,6 +43,7 @@ private:
 	FuelLeaks::State fuelLeaks;
 	EngineAbuse::State engineAbuse;
 	RotorOverspeed::State rotorOverspeed;
+	Lubrication::TransmissionOil transmissionOil;
 	DamageCallbacks::State hostCallbacks;
 	static_assert(maxElem == DamageCallbacks::CellCount, "Host callback accounting must match cell admission bounds");
 #endif
@@ -67,6 +69,7 @@ public:
 		fuelLeaks.reset();
 		engineAbuse.reset();
 		rotorOverspeed.reset();
+		transmissionOil.reset(15,false);
 		hostCallbacks.reset();
 #endif
 		for (int i = 0; i < maxElem; i++)
@@ -117,6 +120,7 @@ public:
 		fuelLeaks.reset();
 		engineAbuse.reset();
 		rotorOverspeed.reset();
+		transmissionOil.repair();
 		hostCallbacks.reset();
 #endif
 		for (int i = 0; i < maxElem; i++)
@@ -131,6 +135,7 @@ public:
 		if (rotorBrake.repairNeeded()) return true;
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
 		if (components.repairNeeded()) return true;
+		if (transmissionOil.repairNeeded()) return true;
 		if (fuelLeaks.active()) return true;
 		if (rotorOverspeed.wear > 0.0) return true;
 #endif
@@ -258,6 +263,11 @@ public:
 	bool componentProgressProtected() const { return isImmortal; }
 	const EngineAbuse::State& engineAbuseState() const { return engineAbuse; }
 	const RotorOverspeed::State& rotorOverspeedState() const { return rotorOverspeed; }
+	const Lubrication::TransmissionOil& transmissionOilState() const { return transmissionOil; }
+	void resetTransmissionOil(double ambient,bool hot) { transmissionOil.reset(ambient,hot); }
+	void updateTransmissionOil(double dt,double nr,double shaftW,double lossW,double ambient,double airspeed,bool tailConnected) {
+		transmissionOil.update(dt,nr,shaftW,lossW,ambient,airspeed,tailConnected,isImmortal);
+	}
 	void updateRotorOverspeed(double dt, double nrPct)
 	{
 #if defined(AH6L_DAMAGE_CAUSES_CANDIDATE)
@@ -293,6 +303,10 @@ public:
 			components.forceOilLeak();
 			elementIntegrity[12] = 0.0;
 		}
+		else if (std::strcmp(name, "main_transmission_oil_leak") == 0) transmissionOil.mainLeak=true;
+		else if (std::strcmp(name, "main_transmission_oil_pump_failure") == 0) transmissionOil.pumpFailed=true;
+		else if (std::strcmp(name, "oil_cooler_blower_failure") == 0) transmissionOil.blowerFailed=true;
+		else if (std::strcmp(name, "tail_transmission_oil_leak") == 0) transmissionOil.tailLeak=true;
 		// Historical mission-editor IDs remain accepted. "rotor" means loss of
 		// engine coupling, not a rotor seizure or invented physical separation.
 		else if (std::strcmp(name, "main_drive_disconnect") == 0 || std::strcmp(name, "rotor") == 0) components.forceDriveDisconnect();

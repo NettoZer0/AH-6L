@@ -161,3 +161,4 @@ lifecycle and actual engine/fuel integration. Actual-Lua tests cover request
 ownership, manual latching, equipment gates and indicator definitions. These are
 mocked/offline tests, not native input/rendering/audio/flight qualification.
 Ordinary builds/tests do not install anything or alter personal controls/settings.
+The separate XMSN table is described in [LubricationSystem.md](LubricationSystem.md).

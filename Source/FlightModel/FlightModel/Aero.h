@@ -224,6 +224,7 @@ public:
     void FuselageModule();
     void TailRotorModule();
     void RotorDegreeOfFreedom(double engtorque);
+    void publishTransmissionOil();
     void publishYawObservation(const YawDiagnostics::Frame& observation,
         const FlightModelProfiles::SubstepFrame& frame);
 
