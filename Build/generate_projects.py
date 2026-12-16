@@ -10,7 +10,7 @@ PROJECTS = {
              [p.relative_to(ROOT).as_posix() for p in sorted((ROOT/'Source/FlightModel').rglob('*.cpp'))], []),
     'MathTests': ('tests/MathTests.vcxproj', 'Application',
                   ['tests/math_tests.cpp', 'tests/governor_tests.cpp', 'tests/governor_engine_tests.cpp',
-                    'tests/electric_system_tests.cpp', 'tests/lubrication_tests.cpp',
+                    'tests/electric_system_tests.cpp', 'tests/lubrication_tests.cpp', 'tests/engine_thermal_tests.cpp',
                     'tests/abuse_tests.cpp', 'tests/damage_state_tests.cpp',
                     'tests/damage_integration_tests.cpp', 'tests/impact_state_tests.cpp',
                     'tests/ground_contact_observer_tests.cpp'], []),
@@ -54,7 +54,7 @@ def main():
             command = '$(PythonCommand) -B "$(RepoRoot)Build\\assemble.py" --binaries "$(OutDir)." --native-bundle "$(NativeBundle)" --native-bundle-sha256 "$(NativeBundleSHA256)" --configuration "$(Configuration)" --output "$(AH6LBuildRoot)stage\\$(Configuration)"'
             xml += ['<Target Name="AssembleModule" AfterTargets="Build"><Error Condition="\'$(NativeBundle)\'==\'\' Or \'$(NativeBundleSHA256)\'==\'\'" Text="Select NativeBundle and NativeBundleSHA256 explicitly; build AH6L/MathTests alone without a bundle." /><Exec Command="'+escape(command, {'"': '&quot;'})+'" /></Target>']
         xml += ['</Project>']
-        (ROOT/path).write_text('\n'.join(xml)+'\n', encoding='utf-8')
+        (ROOT/path).write_text('\n'.join(xml)+'\n', encoding='utf-8', newline='\n')
     solution = ['Microsoft Visual Studio Solution File, Format Version 12.00', '# Visual Studio Version 17']
     for name, (path, _, _, _) in PROJECTS.items():
         solution += ['Project("'+TYPE+'") = "'+name+'", "'+path.replace('/', '\\')+'", "'+guid(name)+'"', 'EndProject']
@@ -64,7 +64,7 @@ def main():
             for key in ('ActiveCfg', 'Build.0'):
                 solution.append('\t\t'+guid(name)+'.'+config+'|x64.'+key+' = '+config+'|x64')
     solution += ['\tEndGlobalSection', 'EndGlobal']
-    (ROOT/'AH6L.sln').write_text('\n'.join(solution)+'\n', encoding='utf-8')
+    (ROOT/'AH6L.sln').write_text('\n'.join(solution)+'\n', encoding='utf-8', newline='\r\n')
 
 
 if __name__ == '__main__':

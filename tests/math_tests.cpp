@@ -12,6 +12,8 @@ void governorTests();
 void governorEngineTests();
 void electricSystemTests();
 void lubricationTests();
+void engineThermalTests();
+void engineThermalIntegrationTests();
 void engineCalibrationTests();
 void abuseTests();
 void damagePolicyIntegrationTests();
@@ -26,6 +28,8 @@ static void runTests() {
     governorEngineTests();
     electricSystemTests();
     lubricationTests();
+    engineThermalTests();
+    engineThermalIntegrationTests();
     engineCalibrationTests();
     abuseTests();
     damagePolicyIntegrationTests();

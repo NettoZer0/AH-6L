@@ -98,6 +98,17 @@ class EngineStatusChecks(unittest.TestCase):
         self.assertIn('std::string("AH6L_FUEL_")+fuelNames[i]', cpp)
         self.assertIn('publishFuelObservation(dt,true)', cpp)
 
+    def test_thermal_transaction_fields_match_actual_engine_publisher(self):
+        lua = (ROOT/MODULE).read_text()
+        cpp = (ROOT/'Source/FlightModel/Systems/Engine.h').read_text()
+        names = re.findall(r'"([a-z_]+)"', re.search(r'local thermalFields=\{(.*?)\n\}', lua, re.S)[1])
+        publisher = cpp.split('void publishThermal(bool valid)', 1)[1]
+        cpp_names = re.findall(r'"([A-Z_]+)"', publisher.split('const double values[]', 1)[0])
+        self.assertEqual(set(n.upper() for n in names), set(cpp_names) | {'SEQ'})
+        self.assertEqual(len(names), 25)
+        self.assertIn('"ENG_THERMAL_SEQ"),-++thermalSequence', cpp)
+        self.assertIn('thermalBefore==v(\'thermal_seq\')', lua)
+
 
 if __name__ == '__main__':
     unittest.main()

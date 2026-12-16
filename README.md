@@ -151,6 +151,8 @@ blade-torsion/control-compliance research is not part of this model.
 - [Electrical supply and equipment requirements](Doc/ElectricalSystem.md): N1-driven
   generation at modelled idle, independent GEN/source selection, inverter-fed AC
   and radio-master gating. Battery timing and current indications remain provisional.
+  [Between-seat breaker click targets](Doc/BreakerPanel.md) reuse supported electrical
+  groups without pull animations; native picking acceptance remains pending.
 - **Damage model (very early WIP):** component and skid damage, engine failures
   and abuse effects, fuel/oil leaks, drivetrain disconnection and separation logic.
   Native collision/debris behavior remains subject to the limitations below.
@@ -332,6 +334,10 @@ does not claim to possess missing original authoring files.
   Configure its idle detent in Special Options (default 37.5% from fully closed,
   matching the grip animation; existing saved settings are retained); see
   [throttle controls](Doc/ThrottleControls.md).
+- Engine oil and turbine indications use compact heat-storage/response models,
+  calibrated against reference data rather than a running TOT interpolation.
+  Oil quantity is available as an estimate on XMSN; recorder 9 includes thermal
+  and gearbox observations. See [engine thermal model](Doc/EngineThermal.md).
 - Use the collective **N2** switch with the engine running, full throttle and DC
   power. Hold to adjust and release to stop; watch actual RPM, torque and
   temperature. The [governor trim range](Doc/GovernorControl.md) is a reference

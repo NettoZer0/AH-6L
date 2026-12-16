@@ -7,6 +7,7 @@ local gettext = require("i_18n")
 _ = gettext.translate
 
 elements = {}
+use_pointer_name = true -- Exact model connector names, including AH6L_CB_*.
 -- Electric system
 elements["PNT_17"]	= default_3_position_tumb(_("Power Selector Switch, BATT/OFF/EXT"),	devices.EFM_HELPER, device_commands.batterySwitch,		17)
 elements["PNT_18"]	= default_2_position_tumb(_("Generator Switch, ON/OFF"),			devices.EFM_HELPER, device_commands.generatorSwitch,	18)
@@ -179,3 +180,6 @@ elements["PNT_11"]	= default_2_position_tumb(_("Pitot Heat Switch, ON/OFF (elect
 elements["PNT_14"]	= default_2_position_tumb(_("Auxilary Power Switch, ON/OFF (No function)"),	devices.EFM_HELPER, device_commands.AuxPowerSw,	14)
 elements["PNT_15"]	= default_2_position_tumb(_("Engine Anti-Ice Switch, ON/OFF (No function)"),	devices.EFM_HELPER, device_commands.AntiIceSw,	15)
 elements["PNT_10"]	= default_2_position_tumb(_("Scav Air Switch, ON/OFF (No function)"),			devices.EFM_HELPER, device_commands.ScavAirSw,	10)
+
+-- Measured static breaker heads; existing cockpit geometry/animations stay intact.
+dofile(LockOn_Options.script_path..'Systems/BreakerPanel.lua').bind(elements,devices.EFM_HELPER,_)

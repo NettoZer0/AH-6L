@@ -3,6 +3,9 @@
 -- Mechanical arguments/local requests are independent of delivered ON states.
 local base=LockOn_Options.script_path
 local catalogue=dofile(base..'Systems/ElectricalCatalogue.lua')
+local panel=dofile(base..'Systems/BreakerPanel.lua')
+local groupIndex={}
+for i,name in ipairs(catalogue.names)do groupIndex[name]=i end
 local installed=dofile(base..'Modern/installation.lua')
 local sensor=dofile(base..'TGP/loadout.lua')
 dofile(base..'devices.lua')
@@ -20,11 +23,35 @@ return function(dev)
     local function on(n)return arg(n)>.01 and 1 or 0 end
     local function dim(n)return math.max(0,math.min(1,arg(n)))end
     for i in ipairs(catalogue.names)do dev:listen_command(3400+i);dev:listen_command(3500+i)end
+    for i in ipairs(panel.rows)do
+        dev:listen_command(panel.commandBase+i);dev:listen_command(panel.closeCommandBase+i)
+    end
+    local function feedback(message,command,value,seconds)
+        if type(print_message_to_user)=='function'then print_message_to_user(message,seconds)end
+        -- User-action diagnostics only; no frame-rate logging or settings changes.
+        if log and type(log.write)=='function'and log.INFO then
+            pcall(log.write,'AH6L_BREAKER',log.INFO,string.format('command=%d value=%g %s',command,value,message))
+        end
+    end
     function M:reset()
         sequence=0;pressed={};set('ELEC_REQUEST_SCHEMA',0);set('ELEC_REQUEST_SEQ',0)
         for _,name in ipairs(catalogue.names)do set('ELEC_CB_'..name..'_OPEN',0);set('ELEC_REQUEST_'..name,0)end
     end
     function M:command(command,value)
+        local originalCommand,originalValue=command,value
+        local target,open=panel.lookup(command)
+        if target then
+            -- Both mouse buttons send positive press pulses. Zero is release,
+            -- never CLOSE: keyboard/HOTAS state must survive mouse release too.
+            if value~=1 then return true end
+            local group=target.group and groupIndex[target.group]
+            if not group then
+                feedback(target.label..': not independently modeled; no electrical effect',originalCommand,originalValue,3)
+                return true
+            end
+            command=3500+group -- Same state owner and semantics as keyboard/HOTAS.
+            value=open
+        end
         local i=command-3400;local toggle=i>=1 and i<=#catalogue.names and i%1==0
         if not toggle then i=command-3500 end
         if i<1 or i>#catalogue.names or i%1~=0 then return false end
@@ -35,9 +62,7 @@ return function(dev)
             if pressed[i]then return true end
             pressed[i]=true;set(key,get(key)==1 and 0 or 1)
         else set(key,value)end
-        if type(print_message_to_user)=='function'then
-            print_message_to_user(catalogue.names[i]..' breaker '..(get(key)==1 and'OPEN'or'CLOSED'),2)
-        end
+        feedback(catalogue.names[i]..' breaker '..(get(key)==1 and'OPEN'or'CLOSED'),originalCommand,originalValue,2)
         return true
     end
     function M:update()

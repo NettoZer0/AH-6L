@@ -74,6 +74,7 @@ void AH6LAero::Initialize()
 	
 void AH6LAero::InitializeOff()
 {
+    transmissionPublication=0;
 // PROFILE_META_BEGIN
 	resetExperimentalWakeTransport();
 	sharedWakeCurvature.reset();
@@ -103,6 +104,7 @@ void AH6LAero::InitializeOff()
 
 void AH6LAero::InitializeOn()
 {
+    transmissionPublication=0;
 // PROFILE_META_BEGIN
 	resetExperimentalWakeTransport();
 	sharedWakeCurvature.reset();
@@ -1170,6 +1172,8 @@ void AH6LAero::RotorDegreeOfFreedom(double engtorque)
 void AH6LAero::publishTransmissionOil()
 {
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
+	static void* sequence=cockpitAPI.getParamHandle("XMSN_SAMPLE_SEQ");
+	cockpitAPI.setParamNumber(sequence,-++transmissionPublication);
 	const auto& oil=p_Damage->transmissionOilState();
 	static void* handles[]={cockpitAPI.getParamHandle("XMSN_OIL_SCHEMA"),cockpitAPI.getParamHandle("XMSN_OIL_VALID"),
 		cockpitAPI.getParamHandle("XMSN_OIL_PRESSURE_PSI"),cockpitAPI.getParamHandle("XMSN_OIL_TEMPERATURE_C"),
@@ -1189,5 +1193,10 @@ void AH6LAero::publishTransmissionOil()
 		oil.valid&&std::isfinite(Omega)&&std::isfinite(OmegaE)?1.0:0.0);
 	G_Params.cautionLight[CL_XmsnPress]=oil.valid&&oil.lowPressure;
 	G_Params.cautionLight[CL_XmsnTemp]=oil.valid&&oil.highTemperature;
+	cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("XMSN_PUMP_FAILED"),oil.pumpFailed?1.0:0.0);
+	cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("XMSN_BLOWER_FAILED"),oil.blowerFailed?1.0:0.0);
+	cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("XMSN_MAIN_LEAK"),oil.mainLeak?1.0:0.0);
+	cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("XMSN_TAIL_LEAK"),oil.tailLeak?1.0:0.0);
+	cockpitAPI.setParamNumber(sequence,transmissionPublication);
 #endif
 }

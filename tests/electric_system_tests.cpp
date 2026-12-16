@@ -111,6 +111,18 @@ void electricSystemTests() {
     e.setPowerSw(1);e.setGeneratorSw(1);e.update(120,.64);check(e.getBatteryChargePercent()>depleted);
     packet();p["ELEC_CB_PUMP_OPEN"]=1;e.update(.01,.64);check(e.getEquipmentVoltage(Equipment::Pump)==0&&e.getDCBusVoltage()==28);
     p["ELEC_CB_PUMP_OPEN"]=0;e.update(.01,.64);check(e.getEquipmentVoltage(Equipment::Pump)==28);
+    // GEN breaker is independent of the selected mechanical switch. Reclosing
+    // must restore generation without cycling that switch or inventing a latch.
+    for(int i=0;i<3;++i) {
+        p["ELEC_CB_GENERATOR_OPEN"]=1;e.update(.01,.79);
+        check(!e.isGeneratorOnline()&&p["ELEC_GENERATOR_SELECTED"]==1&&G_Params.cautionLight[CL_GenOut]);
+        p["ELEC_CB_GENERATOR_OPEN"]=0;e.update(.01,.79);
+        check(e.isGeneratorOnline()&&p["ELEC_GENERATOR_SELECTED"]==1&&!G_Params.cautionLight[CL_GenOut]);
+    }
+    e.setGeneratorSw(0);p["ELEC_CB_GENERATOR_OPEN"]=1;e.update(.01,.79);
+    p["ELEC_CB_GENERATOR_OPEN"]=0;e.update(.01,.79);
+    check(!e.isGeneratorOnline()&&p["ELEC_GENERATOR_SELECTED"]==0);
+    e.setGeneratorSw(1);e.update(.01,.79);check(e.isGeneratorOnline());
     check(p["ELEC_SAMPLE_SEQ"]>0&&std::floor(p["ELEC_SAMPLE_SEQ"])==p["ELEC_SAMPLE_SEQ"]);
     e.update(1,.64);check(p["ELEC_LOAD_VALID"]==0&&p["ELEC_VALID"]==1); // stale requests do not invent valid amps
     packet();e.update(.01,.64);check(p["ELEC_LOAD_VALID"]==1);

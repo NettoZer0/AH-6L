@@ -18,16 +18,22 @@ constexpr double MaximumHp = MaximumPsi * HpPerPsi;
 // Independent low-order fuel model in lb/hr: compressor/spool overhead plus
 // shaft-load cost. Atmospheric correction acts on overhead, not on all fuel.
 // Coefficients are provisional; high-load/altitude flight acceptance is pending.
-inline double fuelFlow(double n1Pct, double torquePsi, double pressurePa, double oatC) {
+inline double fuelFlow(double n1Pct, double torquePsi, double pressurePa, double oatC,
+                       double generatorShaftW=350) {
     if (!std::isfinite(n1Pct) || !std::isfinite(torquePsi) || !std::isfinite(pressurePa)
-        || !std::isfinite(oatC) || n1Pct < 0 || torquePsi < 0) return 0;
+        || !std::isfinite(oatC) || !std::isfinite(generatorShaftW)
+        || generatorShaftW<0 || n1Pct < 0 || torquePsi < 0) return 0;
     const double delta = pressurePa > 0 ? std::clamp(pressurePa / 101325.0, .1, 1.2) : 1.0;
     const double theta = std::clamp((oatC + 273.15) / 288.15, .7, 1.3);
     const double spool = std::clamp((n1Pct - 64.0) / 11.0, 0.0, 1.0);
     const double overhead = (78.0 + 27.0 * spool) * std::pow(delta, .35) * std::sqrt(theta);
     const double governed = overhead + 2.75 * torquePsi;
     const double idle = 78.0 * std::pow(delta, .35) * std::sqrt(theta);
-    return idle + spool * (governed - idle);
+    // Reference check includes 10A @28V at estimated80% conversion=350W.
+    // GP extraction has its own fuel cost, not negative fuel via reduced net
+    // torque. Estimated25% incremental conversion efficiency, NO second shaft loss.
+    const double accessory=(generatorShaftW-350)*3600/(.25*43e6*.45359237);
+    return std::max(0.0,idle+spool*(governed-idle)+accessory);
 }
 
 // Consecutive exposure, not cumulative physical wear and not an automatic

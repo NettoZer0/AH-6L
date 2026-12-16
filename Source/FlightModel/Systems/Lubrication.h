@@ -20,34 +20,111 @@ inline double viscosity(double temperature) {
     if(temperature<50) return std::clamp(1+(50-temperature)*.011,1.0,1.5);
     return 1-.35*unit((temperature-110)/120);
 }
+inline double oilViscosity(double temperature) {
+    // Representative Mobil Jet II kinematic viscosity, cSt. Warm Walther fit
+    // retains 27.6 @40C /5.1 @100C; cold-only curvature adds 11000 @-40C.
+    // C1 at 40C; no change to the warm curve. See Doc/EngineThermal.md.
+    const double t=std::clamp(temperature,-50.0,200.0)+273.15;
+    const double x1=std::log10(313.15),x2=std::log10(373.15);
+    const double y1=std::log10(std::log10(27.6+.7)),y2=std::log10(std::log10(5.1+.7));
+    const double slope=(y2-y1)/(x2-x1),x=std::log10(t);
+    const double xc=std::log10(233.15),yc=std::log10(std::log10(11000+.7));
+    const double curvature=(yc-y1-slope*(xc-x1))/((xc-x1)*(xc-x1));
+    const double cold=std::min(0.0,x-x1);
+    const double y=y1+slope*(x-x1)+curvature*cold*cold;
+    // Broad numerical guards, NOT a fluid approval or freezing/flow cutoff.
+    return std::clamp(std::pow(10.0,std::pow(10.0,y))-.7,.5,200000.0);
+}
+struct EnginePressure {
+    double pressure=0,pumpFlow=0,feedFlow=0,leakFlow=0,reliefFlow=0,pumpMargin=0;
+    bool valid=false;
+};
+inline double quadraticFlow(double demand,double linear,double quadratic) {
+    // Positive root without subtractive cancellation; coefficients are positive.
+    return 2*demand/(linear+std::sqrt(linear*linear+4*quadratic*demand));
+}
+inline EnginePressure enginePressure(double n1,double temperature,double quantity) {
+    EnginePressure out;
+    if(!std::isfinite(n1)||n1<0||n1>120||!std::isfinite(temperature)
+        ||!std::isfinite(quantity)||quantity<0||quantity>1) return out;
+    // Normalized displacement flow, NOT litres/s or a measured C30 pump deck.
+    // Coefficients are provisional installation estimates; see EngineThermal.md.
+    constexpr double ViscousResistance=5,JetResistance=250,LeakConductance=.0007;
+    constexpr double ReliefCrackingPsi=120,ReliefConductance=.12,ReliefColdLoss=.01;
+    const double ratio=oilViscosity(temperature)/oilViscosity(70);
+    const double resistance=ViscousResistance*ratio,leak=LeakConductance/ratio;
+    const double relief=ReliefConductance/std::sqrt(1+ReliefColdLoss*std::max(0.0,ratio-1));
+    out.pumpFlow=n1/100*unit(quantity/.35);
+    // P = Rvisc*q + Rjet*q^2; pump = feed + leakage + relief bypass.
+    // Solve once with valve shut; if it cracks, solve the open-valve branch.
+    auto solve=[&](double conductance,double demand) {
+        return quadraticFlow(demand,1+conductance*resistance,conductance*JetResistance);
+    };
+    out.feedFlow=solve(leak,out.pumpFlow);
+    out.pressure=resistance*out.feedFlow+JetResistance*out.feedFlow*out.feedFlow;
+    if(out.pressure>ReliefCrackingPsi) {
+        out.feedFlow=solve(leak+relief,out.pumpFlow+relief*ReliefCrackingPsi);
+        out.pressure=resistance*out.feedFlow+JetResistance*out.feedFlow*out.feedFlow;
+    }
+    out.leakFlow=leak*out.pressure;
+    out.reliefFlow=relief*std::max(0.0,out.pressure-ReliefCrackingPsi);
+    const double required=quadraticFlow(ReliefCrackingPsi,resistance,JetResistance);
+    // Available/required feed flow at valve cracking, including pickup/leakage.
+    // A bounded diagnostic ratio, not an independently measured supply margin.
+    out.pumpMargin=std::clamp((out.pumpFlow-leak*ReliefCrackingPsi)/required,0.0,2.0);
+    out.valid=std::isfinite(out.pressure)&&std::isfinite(out.pumpMargin);
+    return out;
+}
 inline double enginePressureTarget(double n1,double temperature,double quantity) {
-    double base=0;
-    if(n1>=94) base=115+(std::clamp(n1,94.0,106.0)-94)*15/12;
-    else if(n1>=79) base=90+(n1-79)*25/15;
-    else base=90*unit((n1-13)/66);
-    return std::min(200.0,base*viscosity(temperature)*unit(quantity/.30));
+    return enginePressure(n1,temperature,quantity).pressure;
 }
 
 struct EngineOil {
     double temperature=15,pressure=0;
+    double metalTemperature=15,heatInW=0,coolerHeatW=0,ambientHeatW=0;
+    double pressureTarget=0,pumpMargin=0,energyResidualW=0;
     bool valid=true;
     void reset(double ambient,bool hot) {
         const double a=std::isfinite(ambient)?std::clamp(ambient,-60.0,60.0):15.0;
-        temperature=hot?a+35:a;pressure=hot?85:0;valid=true;
+        *this=EngineOil{};
+        temperature=hot?a+45:a;metalTemperature=hot?a+65:a;
+        pressure=hot?enginePressureTarget(75,temperature,1):0;valid=std::isfinite(ambient);
     }
     void update(double dt,double n1,double load,double ambient,double airspeed,
-                double blower,double quantity,double starvation,bool burning) {
+                double blower,double quantity,double starvation,bool burning,
+                double density=1.225,double housingHeat=0) {
         if(!stepValid(dt)||!std::isfinite(n1)||n1<0||n1>120||!std::isfinite(load)||load<0
             ||!std::isfinite(ambient)||ambient<-80||ambient>80||!std::isfinite(airspeed)||airspeed<0
             ||!std::isfinite(blower)||blower<0||!std::isfinite(quantity)||quantity<0||quantity>1
-            ||!std::isfinite(starvation)||starvation<0||starvation>1) { valid=false;return; }
+            ||!std::isfinite(starvation)||starvation<0||starvation>1
+            ||!std::isfinite(density)||density<=0||density>3
+            ||!std::isfinite(housingHeat)||std::abs(housingHeat)>20000) { valid=false;return; }
         valid=true;
         const double speed=std::clamp(n1/100,0.0,1.2);
-        const double heat=(burning?speed*(800+2400*unit(load)):0)+200*speed*speed
-            +1500*speed*starvation;
-        const double cooling=3+32*std::clamp(blower,0.0,1.2)+.25*std::min(airspeed,150.0);
-        temperature=thermal(temperature,ambient,heat,cooling,24000*(.3+.7*quantity),dt);
-        pressure=lag(pressure,enginePressureTarget(n1,temperature,quantity),dt,.7);
+        // Heat allocated from already represented bearing/accessory losses;
+        // never subtract another shaft torque for this thermal accounting.
+        heatInW=(burning?speed*(500+2200*unit(load)):0)+200*speed*speed
+            +1500*speed*starvation+housingHeat;
+        const double mu=oilViscosity(temperature)/oilViscosity(70);
+        const double circulation=unit(speed/.64)*unit(quantity/.35)/(1+.015*std::max(0.0,mu-1));
+        const double cooling=2+circulation*(32*std::clamp(blower,0.0,1.2)
+            +.12*std::min(airspeed,150.0))*std::pow(density/1.225,.7);
+        const double oilCapacity=6000*(.1+.9*quantity),metalCapacity=18000;
+        const double exchange=8+100*circulation,metalAir=3;
+        const double oldOil=temperature,oldMetal=metalTemperature;
+        const double a=oilCapacity/dt+cooling+exchange,d=metalCapacity/dt+exchange+metalAir;
+        const double b=oilCapacity/dt*oldOil+cooling*ambient;
+        const double e=metalCapacity/dt*oldMetal+metalAir*ambient+heatInW;
+        const double determinant=a*d-exchange*exchange;
+        temperature=(b*d+exchange*e)/determinant;
+        metalTemperature=(a*e+exchange*b)/determinant;
+        coolerHeatW=cooling*(temperature-ambient);ambientHeatW=metalAir*(metalTemperature-ambient);
+        energyResidualW=heatInW-coolerHeatW-ambientHeatW
+            -(oilCapacity*(temperature-oldOil)+metalCapacity*(metalTemperature-oldMetal))/dt;
+        const auto supply=enginePressure(n1,temperature,quantity);
+        pressureTarget=supply.pressure;pumpMargin=supply.pumpMargin;
+        valid=supply.valid;
+        pressure=lag(pressure,pressureTarget,dt,.3+.08*std::min(mu,8.0));
     }
 };
 

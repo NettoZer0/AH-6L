@@ -127,6 +127,8 @@
     "Cockpit/Scripts/Systems/BuffetCue.lua",
     "Cockpit/Scripts/Systems/CockpitInput.lua",
     "Cockpit/Scripts/Systems/EFM_Helper.lua",
+    "Cockpit/Scripts/Systems/BreakerPanel.lua",
+    "Cockpit/Scripts/Systems/BreakerPanelData.lua",
     "Cockpit/Scripts/Systems/ElectricalCatalogue.lua",
     "Cockpit/Scripts/Systems/ElectricalPower.lua",
     "Cockpit/Scripts/Systems/ElectricalRequests.lua",

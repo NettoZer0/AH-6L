@@ -134,6 +134,26 @@ local fuelFields = {
 for _, name in ipairs(fuelFields) do
     M.fields[#M.fields+1] = {"fuel_"..name, "AH6L_FUEL_"..name:upper()}
 end
+-- Revision9: independent compact engine-thermal and gearbox transactions.
+-- Every original448column retains its index, including legacy pristine scope.
+local thermalFields={
+    "schema","seq","valid","state","gas_c","metal_c","indicated_c","air_kg_s","fuel_lb_hr",
+    "fuel_heat_w","housing_heat_w","exhaust_heat_w","ambient_heat_w","gas_residual_w",
+    "oil_c","oil_metal_c","oil_quantity","oil_heat_in_w","cooler_heat_w","oil_ambient_heat_w",
+    "oil_residual_w","oil_pressure_target_psi","pump_margin","generator_shaft_w","starter_v"
+}
+for _,name in ipairs(thermalFields)do M.fields[#M.fields+1]={"thermal_"..name,"ENG_THERMAL_"..name:upper()}end
+local gearboxFields={
+    {"schema","XMSN_OIL_SCHEMA"},{"seq","XMSN_SAMPLE_SEQ"},{"valid","XMSN_OIL_VALID"},
+    {"main_pressure_psi","XMSN_OIL_PRESSURE_PSI"},{"main_temp_c","XMSN_OIL_TEMPERATURE_C"},
+    {"tail_temp_c","TAIL_OIL_TEMPERATURE_C"},{"main_quantity","XMSN_OIL_QUANTITY"},{"tail_quantity","TAIL_OIL_QUANTITY"},
+    {"low_pressure","XMSN_OIL_LOW"},{"high_temperature","XMSN_OIL_HOT"},
+    {"drive_state","XMSN_DRIVE_STATE"},{"drive_valid","XMSN_DRIVE_VALID"},
+    {"pump_failed","XMSN_PUMP_FAILED"},{"blower_failed","XMSN_BLOWER_FAILED"},
+    {"main_leak","XMSN_MAIN_LEAK"},{"tail_leak","XMSN_TAIL_LEAK"},
+    {"main_heat_w","XMSN_OIL_HEAT_W"},{"tail_heat_w","TAIL_OIL_HEAT_W"}
+}
+for _,row in ipairs(gearboxFields)do M.fields[#M.fields+1]={"gearbox_"..row[1],row[2]}end
 M.headers = {}
 for i, field in ipairs(M.fields) do M.headers[i] = "engine_status_" .. field[1] end
 
@@ -150,6 +170,9 @@ function M.new(getHandle)
     local reader = {}
     function reader:read(now)
         local values, valid, groundFinite, callbackFinite, fuelFinite = {}, finite(now) and now >= 0, true, true, true
+        local thermalFinite,gearboxFinite=true,true
+        local thermalBefore=handles[indices.thermal_seq]:get()
+        local gearboxBefore=handles[indices.gearbox_seq]:get()
         local sequenceHandle = handles[indices.ground_seq]
         local sequenceBefore = sequenceHandle and sequenceHandle:get() or nil
         local callbackSequenceHandle = handles[indices.callback_seq]
@@ -163,7 +186,9 @@ function M.new(getHandle)
                 value = handle and handle:get() or nil
                 if not finite(value) then
                     value = 0
-                    if i > 433 then fuelFinite = false
+                    if i > 448+#thermalFields then gearboxFinite=false
+                    elseif i > 448 then thermalFinite=false
+                    elseif i > 433 then fuelFinite = false
                     elseif i > 291 then callbackFinite = false
                     elseif i > 82 then groundFinite = false else valid = false end
                 end
@@ -311,7 +336,36 @@ function M.new(getHandle)
         local fuelAfter = fuelSequenceHandle and fuelSequenceHandle:get() or nil
         fuelValid = fuelValid and fuelBefore == v("fuel_seq") and fuelAfter == fuelBefore
         set("fuel_snapshot_valid", fuelValid and 1 or 0)
-        set("schema_revision", 8)
+        local thermalValid=thermalFinite and finite(now)and now>=0 and v('thermal_schema')==1
+            and v('thermal_valid')==1 and integer(v('thermal_seq'),1)and integer(v('thermal_state'),0,3)
+        local function range(name,a,b)return v(name)>=a and v(name)<=b end
+        for _,name in ipairs({'gas_c','metal_c','indicated_c'})do
+            thermalValid=thermalValid and range('thermal_'..name,-100,2200)
+        end
+        for _,name in ipairs({'oil_c','oil_metal_c'})do thermalValid=thermalValid and range('thermal_'..name,-80,500)end
+        thermalValid=thermalValid and range('thermal_oil_quantity',0,1)and range('thermal_air_kg_s',0,10)
+            and range('thermal_fuel_lb_hr',0,2000)and range('thermal_oil_pressure_target_psi',0,200)
+            and range('thermal_pump_margin',0,2)and range('thermal_generator_shaft_w',0,25000)
+            and range('thermal_starter_v',0,40)
+        for _,name in ipairs({'fuel_heat_w','housing_heat_w','exhaust_heat_w','ambient_heat_w','gas_residual_w',
+            'oil_heat_in_w','cooler_heat_w','oil_ambient_heat_w','oil_residual_w'})do
+            thermalValid=thermalValid and range('thermal_'..name,-5e7,5e7)
+        end
+        thermalValid=thermalValid and thermalBefore==v('thermal_seq')
+            and handles[indices.thermal_seq]:get()==thermalBefore
+        set('thermal_valid',thermalValid and 1 or 0)
+        local gearboxValid=gearboxFinite and finite(now)and now>=0 and v('gearbox_schema')==1
+            and v('gearbox_valid')==1 and integer(v('gearbox_seq'),1)
+            and range('gearbox_main_pressure_psi',0,1000)and range('gearbox_main_temp_c',-80,250)
+            and range('gearbox_tail_temp_c',-80,250)and range('gearbox_main_quantity',0,1)
+            and range('gearbox_tail_quantity',0,1)and integer(v('gearbox_drive_state'),0,3)
+            and range('gearbox_main_heat_w',0,1e7)and range('gearbox_tail_heat_w',0,1e7)
+        for _,name in ipairs({'low_pressure','high_temperature','drive_valid','pump_failed','blower_failed','main_leak','tail_leak'})do
+            gearboxValid=gearboxValid and(v('gearbox_'..name)==0 or v('gearbox_'..name)==1)
+        end
+        gearboxValid=gearboxValid and gearboxBefore==v('gearbox_seq')and handles[indices.gearbox_seq]:get()==gearboxBefore
+        set('gearbox_valid',gearboxValid and 1 or 0)
+        set("schema_revision", 9)
         set("sample_time_s", finite(now) and now or 0)
         set("valid", valid and 1 or 0)
         set("effective_power_available_pct", valid and

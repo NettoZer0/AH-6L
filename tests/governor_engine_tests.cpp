@@ -179,7 +179,7 @@ void engineCalibrationTests() {
     for(int i=0;i<1000;++i){data.update(.01);engine.update(.01,true,90);}
     check(near(engine.getN1PCT(),106));
     check(engine.getTorquePSI()>63 && engine.getTorquePSI()<=80+1e-9);
-    check(near(engine.getFuelFlowLbHr(),fuelFlow(engine.getN1PCT(),engine.getTorquePSI(),101325,15)));
+    check(std::abs(engine.getFuelFlowLbHr()-fuelFlow(engine.getN1PCT(),engine.getTorquePSI(),101325,15,electric.getGeneratorShaftWatts()))<1e-6);
     const double peak=engine.getTorquePSI();
     // Engine loss stops combustion torque immediately, not rotating inertia.
     engine.update(.01,false,90);
@@ -241,4 +241,66 @@ void oilPressureTests() {
     check(parameters["ENG_OIL_QUALIFIED"]==0&&parameters["ENG_OIL_LOW"]==0);
     engine.initCold();check(parameters["ENG_OIL_PRESSURE_PSI"]==0&&parameters["ENG_OIL_LOW"]==0);
     std::cout << "PASS: engine-oil limits/qualification/debounce/recovery, actual leak warning before starvation and XMSN separation\n";
+}
+
+void engineThermalIntegrationTests() {
+    auto resetElectricalInputs=[] {
+        for(const auto& load:Electrical::Loads) {
+            parameters[std::string("ELEC_CB_")+load.name+"_OPEN"]=0;
+            parameters[std::string("ELEC_REQUEST_")+load.name]=0;
+        }
+        parameters["ELEC_REQUEST_SCHEMA"]=0;parameters["ELEC_REQUEST_SEQ"]=0;
+    };
+    struct Start { double seconds=0,peak=0;bool sustained=false; };
+    auto start=[&](bool gpu,double throttle,double oat=15) {
+        resetElectricalInputs();
+        const double temperatureK=oat+273.15;
+        EFMData data;data.setAtmosphere(0,temperatureK,340,101325/(287.05*temperatureK),101325);
+        FlightControls controls;ElectricSystem electric;electric.initCold();
+        electric.setPowerSw(gpu?-1.f:1.f);parameters["EXTERNAL_POWER"]=gpu?1:0;
+        electric.setStarterButton(1);
+        TurboshaftEngine engine(data,controls,electric);engine.initCold();engine.throttleInput=-1;
+        Start result;
+        for(int i=0;i<10000;++i) {
+            electric.update(.01,engine.getN1RPM());
+            if(engine.getN1PCT()>=15)engine.throttleInput=throttle;
+            data.update(.01);engine.update(.01,electric.getDCBusVoltage()>=18,0);
+            result.seconds+=.01;result.peak=std::max(result.peak,engine.getTOT());
+            if(engine.getN1PCT()>=58){result.sustained=true;break;}
+        }
+        check(parameters["ENG_THERMAL_SCHEMA"]==1&&parameters["ENG_THERMAL_SEQ"]>0
+            &&parameters["ENG_THERMAL_VALID"]==1&&parameters["ENG_THERMAL_INDICATED_C"]==engine.getTOT());
+        return result;
+    };
+    auto battery=start(false,0),gpu=start(true,0),overfuel=start(false,1);
+    check(battery.sustained&&gpu.sustained&&battery.seconds>gpu.seconds);
+    check(battery.peak>740&&battery.peak<850&&gpu.peak>740&&gpu.peak<850);
+    check(overfuel.peak>battery.peak+100); // same source engine, not a prescribed TOT target
+    for(double oat:{-12.,40.,50.}) {
+        const auto coldOrHot=start(false,0,oat);
+        check(coldOrHot.sustained&&std::isfinite(coldOrHot.peak));
+        check(parameters["ENG_OIL_THERMAL_VALID"]==1&&parameters["ENG_OIL_PRESSURE_PSI"]>0
+            &&parameters["ENG_THERMAL_PUMP_MARGIN"]>=0&&parameters["ENG_THERMAL_PUMP_MARGIN"]<=2);
+    }
+    EFMData data;data.setAtmosphere(0,288.15,340,1.225,101325);
+    FlightControls controls;controls.CollectiveInput=.6;ElectricSystem electric;
+    auto demand=[&](double motors) {
+        resetElectricalInputs();
+        electric.initHot();TurboshaftEngine engine(data,controls,electric);engine.initHot();
+        for(int i=0;i<20000;++i) {
+            parameters["ELEC_REQUEST_SCHEMA"]=1;parameters["ELEC_REQUEST_SEQ"]=i+1;
+            parameters["ELEC_REQUEST_LEFT_GUN"]=parameters["ELEC_REQUEST_RIGHT_GUN"]=motors;
+            electric.update(.01,engine.getN1RPM());data.update(.01);engine.update(.01,true,100);
+        }
+        check(parameters["ENG_THERMAL_VALID"]==1&&std::abs(parameters["ENG_THERMAL_GAS_RESIDUAL_W"])<1e-4
+            &&std::abs(parameters["ENG_THERMAL_OIL_RESIDUAL_W"])<1e-4);
+        return std::array<double,3>{engine.getFuelFlowLbHr(),engine.getTOT(),engine.getTorquePSI()};
+    };
+    const auto base=demand(0),loaded=demand(1);
+    check(loaded[0]>base[0]&&loaded[1]>base[1]&&loaded[2]<base[2]);
+    // No second shaft subtraction: existing net output still follows exactly
+    // the unchanged N1 schedule minus generator extraction at this fixed N2.
+    check((base[2]-loaded[2])*EngineCalibration::HpPerPsi*745.699872>1400);
+    parameters["EXTERNAL_POWER"]=0;
+    std::cout<<"PASS: actual-engine battery/GPU startup, metered hot start, thermal publication and positive generator fuel/heat coupling (mock cockpit, not native acceptance)\n";
 }

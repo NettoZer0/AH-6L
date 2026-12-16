@@ -12,18 +12,19 @@ Use the normal/default DCS profile unless another profile is explicitly requeste
 
 ## Appended engine-status block
 
-Both CSVs preserve their existing columns and append the same 448-column block,
+Both CSVs preserve their existing columns and append the same 491-column block,
 with prefix `engine_status_`. Existing yaw observation schema 1 is unchanged;
-`engine_status_schema_revision` separately identifies this Lua block as revision 8.
+`engine_status_schema_revision` separately identifies this Lua block as revision 9.
 The original 27 columns retain their positions; five rotor-overspeed fields are
 appended after `pristine`. Six oil-pressure and ten contact-impact fields follow
 those original 32 fields. Revision 4 adds 24 persistent impact diagnostics after
 all original 48 fields. Revision 5 appends ten elastic/yield-response diagnostics
 after the original 72 fields. Revision 6 appends 209 observation-only ground-contact
 fields after all original 82. Revision 7 appends 142 damage-callback/zone-health
-fields after all original 291. Revision 8 appends15 fuel fields after all original
-433 (803 debug / 524 yaw columns overall); see
-[BattleDamage.md](BattleDamage.md). Historical schema-1/2/3/4/5/6/7 recordings remain evidence
+fields after all original 291. Revision 8 appends 15 fuel fields after all original
+433. Revision 9 appends 25 engine-thermal and 18 gearbox fields after all original 448,
+for 846 debug / 567 yaw columns overall; see
+[BattleDamage.md](BattleDamage.md). Historical schema-1/2/3/4/5/6/7/8 recordings remain evidence
 of their original build; missing new columns are not healthy/zero-wear measurements.
 Ground-observer schema1 has its own sequence/freshness/validity flags and always
 reports native qualification0. It does **not** change the damage policy. See
@@ -142,6 +143,58 @@ cell callbacks or the other blocks. The FM timestamp exposes sample age; sequenc
 coherence alone does not prove freshness. Historical `pristine` is unchanged and
 still does **not** certify fuel or all-airframe health. No leak-strength, native
 visual effect or damage-routing claim follows from adding these observations.
+
+### Recorder 9 thermal and gearbox transactions
+
+Every original 448 engine-status column retains its position. The appended
+`engine_status_thermal_` group has 25 fields, in this order:
+
+```text
+schema, seq, valid, state, gas_c, metal_c, indicated_c, air_kg_s, fuel_lb_hr,
+fuel_heat_w, housing_heat_w, exhaust_heat_w, ambient_heat_w, gas_residual_w,
+oil_c, oil_metal_c, oil_quantity, oil_heat_in_w, cooler_heat_w, oil_ambient_heat_w,
+oil_residual_w, oil_pressure_target_psi, pump_margin, generator_shaft_w, starter_v
+```
+
+Schema 1 and a positive stable sequence identify an accepted thermal publication.
+`valid` is independently range/finite/sequence checked by the recorder. State is
+0 OFF, 1 MOTOR, 2 IGNITION, 3 RUNNING. Temperatures are °C, fuel is lb/h, effective breathing
+is kg/s and heat/power is W. The breathing estimate is calibrated, not measured air
+mass flow. Oil quantity is 0–1; pump margin is a bounded 0–2 model ratio of
+available feed flow (after pickup/leakage) to required feed flow at regulator
+cracking. A stopped/dry pump has zero margin. It is not a flow meter or a guarantee
+of lubrication; its normalization is implementation-dependent, so compare only
+matched FM versions rather than reinterpreting historical capability indices.
+Pressure target is psi; actual indicated engine pressure
+remains in the older `oil_pressure_psi` field. Generator demand is the same modeled
+shaft extraction already used by the electrical/FM coupling; starter supply is V.
+
+Heat signs describe each block's energy balance. Positive housing heat leaves
+hot gas-path metal and enters oil-system metal. Oil residual uses that step's
+provided quantity; it does not claim a complete leaked-oil enthalpy inventory.
+Residuals check numerical bookkeeping, **not accuracy of physical calibration**.
+
+The next 18 fields have prefix `engine_status_gearbox_`:
+
+```text
+schema, seq, valid, main_pressure_psi, main_temp_c, tail_temp_c,
+main_quantity, tail_quantity, low_pressure, high_temperature, drive_state,
+drive_valid, pump_failed, blower_failed, main_leak, tail_leak, main_heat_w, tail_heat_w
+```
+
+Quantities are 0–1; pressures psi, temperatures °C and heat W. Warnings/faults are 0/1.
+Drive state is 0 stopped, 1 coupled, 2 freewheel, 3 disconnected; `drive_valid` qualifies
+that indication independently. There is no numerical tail-pressure channel or
+new pressure sensor. Gearbox sequence brackets the publisher's full update,
+including initialization/repair. This adds observation, not new gearbox physics.
+
+Missing/old/invalid/torn thermal or gearbox data marks only that group's `valid=0`;
+zeros in such a block must not be interpreted as cold/empty/healthy. Legacy health,
+ground, callback and fuel validation retain their independent scope, and `pristine`
+is not silently expanded into a whole-aircraft/thermal-health certificate.
+Sequences give transaction coherence, not a guaranteed common timestamp across
+engine, gearbox, electrical, damage and aerodynamic samples. The enclosing Lua
+sample time remains explicit. See [EngineThermal.md](EngineThermal.md).
 
 The engine fields are read-only cockpit samples. Their timestamp is explicit;
 the high-rate recorder's native force/flow columns retain their existing frame

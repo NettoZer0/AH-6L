@@ -352,6 +352,8 @@ void lubricationIntegrationTests() {
         requireDamage(MockCockpit::parameters["XMSN_OIL_SCHEMA"]==1&&MockCockpit::parameters["XMSN_OIL_VALID"]==1
             &&MockCockpit::parameters["XMSN_OIL_PRESSURE_PSI"]==0&&G_Params.cautionLight[CL_XmsnPress],"Cold gearbox publishes zero pressure and low-pressure lamp");
         requireDamage(MockCockpit::parameters["XMSN_DRIVE_VALID"]==1&&MockCockpit::parameters["XMSN_DRIVE_STATE"]==0,"Cold drive monitor reports rotor stopped");
+        requireDamage(MockCockpit::parameters["XMSN_SAMPLE_SEQ"]>0
+            &&MockCockpit::parameters["XMSN_PUMP_FAILED"]==0,"Gearbox recorder transaction initializes coherently");
         requireDamage(MockCockpit::parameters["ENG_OIL_TEMPERATURE_C"]==15
             &&MockCockpit::parameters["XMSN_OIL_TEMPERATURE_C"]==15,"Cold circuits use actual ambient");
         ed_fm_hot_start();

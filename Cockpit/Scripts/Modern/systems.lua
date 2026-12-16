@@ -280,18 +280,25 @@ function M.new(env)
         local drive=value('XMSN_DRIVE_VALID',1,1)==1 and value('XMSN_DRIVE_STATE',0,3)or nil
         set('AH6LSYS_XMSN_DRIVE',xOK and({[0]='ROTOR STOPPED',[1]='COUPLED',[2]='FREEWHEEL',[3]='DISCONNECTED'})[drive]or'DRIVE DATA INVALID')
         local xChannels=value('XMSN_OIL_SCHEMA',1,1)==1 and value('XMSN_OIL_VALID',1,1)==1
+        local quantitySequence=get('ENG_THERMAL_SEQ')
+        local engineQ=finite(quantitySequence)and quantitySequence>0 and quantitySequence%1==0
+            and get('ENG_THERMAL_SCHEMA')==1 and get('ENG_THERMAL_VALID')==1
+            and value('ENG_THERMAL_OIL_QUANTITY',0,1)or nil
+        if get('ENG_THERMAL_SEQ')~=quantitySequence then engineQ=nil end
         for _,row in ipairs({{'ENGINE_P',oilOK and oilP or nil},{'ENGINE_T',oilT},
+            {'ENGINE_Q',engineQ and engineQ*100 or nil},
             {'MAIN_P',xChannels and xp or nil},{'MAIN_T',xChannels and xt or nil},
             {'TAIL_T',xChannels and tt or nil},
             {'MAIN_Q',xChannels and xq and xq*100 or nil},{'TAIL_Q',xChannels and tq and tq*100 or nil}})do
             set('AH6LSYS_OIL_TABLE_'..row[1],reading(row[2],row[1]:sub(-1)=='Q'and'%.0f'or'%.1f'))
         end
-        -- Tail pressure is deliberately not a numeric zero: no pressurized
-        -- tail-oil circuit/sensor exists in this model. Engine quantity is not published.
-        set('AH6LSYS_OIL_TABLE_TAIL_P','N/A');set('AH6LSYS_OIL_TABLE_ENGINE_Q','N/A')
+        -- A model-state oil estimate is not a new physical quantity transducer.
+        -- Tail pressure remains inapplicable, rather than fictitious zero PSI.
+        set('AH6LSYS_OIL_TABLE_TAIL_P','N/A')
         set('AH6LSYS_OIL_TABLE_NOTE',not(oilOK and oilT~=nil and xOK)and'OIL DATA INVALID'
             or xl==1 and xh==1 and'LOW PRESS / HIGH TEMP'
-            or xl==1 and'LOW MAIN OIL PRESSURE'or xh==1 and'HIGH MAIN OIL TEMP'or'TAIL PRESSURE N/A')
+            or xl==1 and'LOW MAIN OIL PRESSURE'or xh==1 and'HIGH MAIN OIL TEMP'
+            or engineQ==nil and'ENGINE QTY DATA N/A'or'TAIL PRESSURE N/A')
         local code=get('AH6LCAMERA_LASER_CODE');local codeOK=get('AH6LTGP_INSTALLED')==1 and M.validCode(code)
         set('AH6LSYS_LASER_CODE',codeOK and string.format('CODE %04d',code)or'CODE UNAVAILABLE')
         if self.pendingCode and codeOK and code==self.pendingCode and get('AH6LCAMERA_LASER_STATE')~=1 then

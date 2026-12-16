@@ -70,6 +70,7 @@ public:
     MatrixFunction fn_lagDamp{ _lagDamp_data, _LagDamp_Points, _DeltDot };
 
     EDPARAM cockpitAPI;
+    double transmissionPublication=0;
     void* EFM_N2_RPM = cockpitAPI.getParamHandle("EFM_N2_RPM"); // for use in digital gauge
     void* EFM_NR_RPM = cockpitAPI.getParamHandle("EFM_NR_RPM"); // for use in digital gauge
     void* DBG_MR_THRUST_LB = cockpitAPI.getParamHandle("DBG_MR_THRUST_LB");

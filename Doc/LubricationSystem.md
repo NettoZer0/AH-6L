@@ -1,11 +1,13 @@
 # Lubrication and transmission — provisional model
 
-The custom FM has three independent oil states. These are first-order engineering
-estimates, not a measured engine/gearbox performance deck or approved flight limits.
+The custom FM has three independent oil circuits. Engine oil now uses separate
+oil/metal heat storage and black-box regulated pump capability; see
+[EngineThermal.md](EngineThermal.md). Transmission circuits retain their first-order
+states. These are engineering estimates, not an OEM deck or approved flight limits.
 
 | Circuit | Pressure / drive | Temperature and supply |
 | --- | --- | --- |
-| Engine | Gas-producer N1; retains the existing N1 pressure schedule | Combustion/load heating, ambient/airspeed cooling and rotor-driven cooler airflow; existing engine oil reservoir/leak/starvation damage retained |
+| Engine | Gas-producer N1-driven normalized displacement flow, viscous/jet resistance, internal leakage and finite regulator bypass | Separate oil/metal heat storage, gas-housing heat exchange, ambient/density/airspeed and rotor-driven cooler airflow; existing reservoir/leak/starvation damage retained |
 | Main transmission | Rotor-side gearbox speed, not N1 or the free power-turbine shaft | Separate normalized reservoir, existing shaft-loss heat and shared cooler airflow |
 | Tail transmission | No pressure sensor or pump model invented | Independent normalized reservoir, small share of existing shaft-loss heat and ambient/airspeed cooling |
 
@@ -21,6 +23,15 @@ response; cold viscosity and depleted supplies affect it. Heat is allocated from
 the **existing** passive drivetrain friction power; no additional shaft-loss
 torque, efficiency penalty or autorotation retuning is applied.
 
+Engine viscosity uses three typical example-fluid property constraints, including
+−40°C, while retaining the warm curve above 40°C. The aggregate pressure model
+balances normalized pump delivery against feed, internal leakage and regulator
+bypass using closed-form quadratic roots. It does not force oil hotter to attain
+normal pressure, impose a timed cold-start pressure reset or claim a measured pump
+deck. Coefficients and cold/hot flight behavior remain provisional. Cooler and
+gearbox coefficients are unchanged; changed cold viscosity can still affect
+engine warm-up, circulation and starting. See [EngineThermal.md](EngineThermal.md).
+
 ## Indications
 
 - Engine oil pressure and temperature needles remain. The MFD **FLT → MENU → ENG**
@@ -29,7 +40,8 @@ torque, efficiency penalty or autorotation retuning is applied.
   table with **PSI / TEMP C / QTY% EST** columns. Engine and main pressure and all
   three temperatures are visible together. Tail pressure is explicitly **N/A**,
   not a misleading zero: no pressurized tail circuit/sensor is modeled. Engine
-  quantity is also **N/A**, because that reservoir is not published to the MFD.
+  quantity is shown as a normalized **EST** percentage; invalid/missing versioned
+  quantity data shows `---`, not a fictitious empty or full tank.
   These synthetic MFD readouts are module features, not a claim that
   the original installation had those displays or a tail temperature sensor.
 - The read-only XMSN page also shows Nr/N2, modeled **COUPLED / FREEWHEEL** state
@@ -77,5 +89,6 @@ Pure numerical and actual-FM/mock-cockpit tests cover circuit separation, heatin
 cooling, pump drive, faults, repair/protection, invalid samples and unchanged shaft
 balance. Actual-Lua tests cover raw readouts, warnings, cycling and both display
 layouts. They do not establish native indication/VR legibility, mission-failure
-delivery, flight handling or autorotation acceptance. Recorder fields are unchanged;
-the new transmission state is not yet appended to the flight CSV schema.
+delivery, flight handling or autorotation acceptance. Recorder 9 appends engine
+thermal and main/tail gearbox pressure/temperature/quantity/fault telemetry while
+retaining every older column position; see [FlightRecording.md](FlightRecording.md).

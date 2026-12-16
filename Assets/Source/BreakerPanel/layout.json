@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "baseline_edm_sha256": "8ce595f9f7525aa8ef5deac399d23cfc376c3901f869b0906fd8bfef52bfeaf5",
+  "label_texture": "Cockpit/Textures/AH6L_CockpitTextures/AH6L_CPT_2.dds",
+  "label_texture_sha256": "12897eb1eb84e29ced4def6c70cad7bee0ebe63a01243c6fab9df5c8822d96b2",
+  "label_basis": "Existing texture labels mapped through EDM render record 50 UVs; not an aircraft wiring diagram",
+  "label_uv_landmarks_px": [
+    {"connector":"AH6L_CB_MAIN_R1_C1","pixel":[1160,3435]},
+    {"connector":"AH6L_CB_MAIN_R2_C1","pixel":[1160,3540]},
+    {"connector":"AH6L_CB_MAIN_R3_C10","pixel":[1745,3635]},
+    {"connector":"AH6L_CB_RADIO_R1_C1","pixel":[1925,2270]},
+    {"connector":"AH6L_CB_RADIO_R2_C5","pixel":[2185,2390]},
+    {"connector":"AH6L_CB_RADIO_R3_C1","pixel":[1925,2500]},
+    {"connector":"AH6L_CB_RADIO_R5_C1","pixel":[1925,2700]}
+  ],
+  "hit_half_extents_m": [0.006, 0.003, 0.006],
+  "normal_standoff_m": 0.001,
+  "panels": {
+    "MAIN": [
+      [{"label":"GEN","group":"GENERATOR"},{"label":"AUTO REIGN"},{"label":"N2 GOV","group":"GOVERNOR"},{"label":"TRIM"},{"label":"TOT"},{"label":"TRG"},{"label":"N2"},{"label":"NR"},{"label":"#1 VDS","group":"VIDS","shared":true},{"label":"#2 VDS","group":"VIDS","shared":true}],
+      [{"label":"CLOCK","group":"CLOCK","shared":true},{"label":"WARN LTS","group":"CAUTION"},{"label":"LDG LTS","group":"LANDING"},{"label":"MAP LTS"},{"label":"POS LTS","group":"POSITION"},{"label":"STROBE LTS"},{"label":"INST LTS","group":"PANEL_LIGHTS"},{"label":"RADIO LTS","group":"RADIO_LIGHTS"},{"label":"AMS LTS","group":"AMS_LIGHTS"},{"label":"HOWELL MON"}],
+      [{"label":"ANTI ICE"},{"label":"BLEED AIR"},{"label":"ENG OUT"},{"label":"FUEL QTY","group":"FQI"},{"label":"OIL TEMP"},{"label":"INV PWR","group":"INVERTER"},{"label":"PLT ICS","group":"INTERCOM","shared":true},{"label":"COPLT ICS","group":"INTERCOM","shared":true},{"label":"APR-39","group":"RWR"},{"label":"AMS","group":"WEAPONS"}]
+    ],
+    "RADIO": [
+      [{"label":"ARC-186 VHF/FM","group":"ARC186"},{"label":"ARC-182 V/UHF","group":"ARC182"},{"label":"ARC-210 V/UHF","group":"ARC210"},{"label":"SABER"},{"label":"SATCOM"}],
+      [{"label":"1KY-"},{"label":"2KY-"},{"label":"IFF XPNDR"},{"label":"ENC ALT"},{"label":"RAD ALT","group":"RADALT"}],
+      [{"label":"TACAN","group":"TACAN"},{"label":"TRIMBL","group":"GPS"},{"label":"ARINC"},{"label":"LASER"},{"label":"CLOCK","group":"CLOCK","shared":true}],
+      [{"label":"ARGUS","group":"ARGUS"},{"label":"ARGUS 26VAC"},{"label":"DIR GYRO 26VAC (1)"},{"label":"DIR GYRO 26VAC (2)"},{"label":"DIR GYRO 115VAC"}],
+      [{"label":"DHI 26VAC"},{"label":"AIR SPEED XDUCER"}]
+    ]
+  }
+}

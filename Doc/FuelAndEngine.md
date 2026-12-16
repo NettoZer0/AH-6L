@@ -45,12 +45,20 @@ boundary resets that band's timer. Exceeding maximum torque or either allowance
 sets the combined warning. Mission initialization resets these timers. The old
 five-minute torque channel is retired to zero, not silently repurposed.
 
-The attributed temperature lookup in `C30Data.h` is retained. Environmental power
-headroom now uses the existing **905°C transient** reference rather than imposing
-the five-minute temperature ceiling on every demand. High-load extrapolation,
-the N1 schedule and atmospheric fuel correction remain provisional. Retained
-continuous/five-minute temperature warnings and physical thermal wear still
-apply; there is no automatic timer-based power cut or new damage threshold.
+Running temperature is simulated from fuel energy, effective breathing, shaft
+extraction and retained metal heat, with a separate instrument response; see
+[EngineThermal.md](EngineThermal.md). Reference data calibrates a few coefficients,
+not a runtime TOT interpolation table. Starter voltage, metered starting fuel and
+motoring airflow influence startup/restart temperatures. Running fuel includes
+generator demand relative to the reference 10 A load; the electrical model and
+existing generator shaft subtraction are unchanged.
+
+The attributed lookup in `C30Data.h` is retained for environmental **power
+headroom/torque allowance**, using the existing 905°C transient reference, not
+running temperature. High-load extrapolation, N1/power scheduling and atmospheric
+fuel correction remain provisional. Continuous/five-minute temperature warnings
+and physical thermal wear still apply; no automatic timer-based power cut or
+new damage threshold is added.
 High torque held too long can still cause existing thermal damage. Engine-off
 gas-producer spin-down supplies no combustion torque; rotor/freewheel inertia
 remains in the drivetrain model.
@@ -60,9 +68,11 @@ remains in the drivetrain model.
 Actual-source numerical regressions cover feed controls, invalid input, lifecycle,
 burn/transfer/overflow/leak conservation, torque exposure and retained thermal
 consequences. Mocked Lua checks exercise packed pump/selector dispatch, appended
-bindings and MFD transfer recognition. Recorder revision 8 and the existing
-448-field engine-status block/fuel observation schema 1 are unchanged; feed
-availability is not independently validated recorder telemetry.
+bindings and MFD transfer recognition. The original recorder 8
+448-field engine-status prefix/fuel observation schema 1 retain their
+positions. Recorder 9 appends independent thermal and gearbox transactions; see
+[FlightRecording.md](FlightRecording.md). Feed availability is not independently
+validated recorder telemetry.
 
 These checks do not establish native input delivery, start reliability, fuel
 endurance, hover/cruise performance, thermal accuracy, handling or runtime cost.

@@ -36,6 +36,10 @@ local function healthy()
     state.AH6L_DCB_BATTERY_AVAILABLE=1;state.AH6L_DCB_DC_BUS_V=28
     state.AH6L_FUEL_SCHEMA=1;state.AH6L_FUEL_SEQ=1;state.AH6L_FUEL_SNAPSHOT_VALID=1
     state.AH6L_FUEL_DT_S=.006;state.AH6L_FUEL_MAIN_KG=100;state.AH6L_FUEL_AFT_KG=80
+    state.ENG_THERMAL_SCHEMA=1;state.ENG_THERMAL_SEQ=1;state.ENG_THERMAL_VALID=1
+    state.ENG_THERMAL_STATE=3;state.ENG_THERMAL_OIL_QUANTITY=1;state.ENG_THERMAL_STARTER_V=28
+    state.XMSN_OIL_SCHEMA=1;state.XMSN_SAMPLE_SEQ=1;state.XMSN_OIL_VALID=1
+    state.XMSN_DRIVE_VALID=1;state.XMSN_OIL_QUANTITY=1;state.TAIL_OIL_QUANTITY=1
     for _, f in ipairs(module.fields) do
         if f[1]:match('^callback_c%d+_integrity$') then state[f[2]]=1 end
     end
@@ -47,7 +51,7 @@ local function check(values, name, expected)
     assert(get(values, name) == expected, name..": "..tostring(get(values, name)))
 end
 local reader = module.new(handle)
-assert(#module.headers == 448 and #module.fields == 448)
+assert(#module.headers == 491 and #module.fields == 491)
 local legacyNames={'schema_revision','valid','sample_time_s','n1_pct','n2_pct','torque_psi','tot_c',
     'throttle_pct','gross_torque_ftlb','atmospheric_power_available_pct','ambient_temp_c','core_integrity',
     'compartment_integrity','power_scale','oil_fraction','oil_pressure_scale','engine_out','drive_disconnected',
@@ -59,7 +63,7 @@ assert(module.headers[27]=='engine_status_pristine')
 assert(module.headers[28]=='engine_status_rotor_overspeed_schema')
 healthy()
 local v = reader:read(12)
-check(v, "schema_revision", 8); check(v, "valid", 1); check(v, "pristine", 1)
+check(v, "schema_revision", 9); check(v, "valid", 1); check(v, "pristine", 1)
 check(v, "fuel_snapshot_valid", 1);check(v, "fuel_main_kg", 100);check(v, "fuel_aft_kg", 80)
 check(v, "callback_snapshot_valid", 1);check(v, "callback_c41_integrity", 1)
 check(v, "ground_snapshot_valid", 1);check(v, "ground_qualified", 0)
@@ -209,6 +213,35 @@ v=reader:read(20);check(v,'fuel_snapshot_valid',0);check(v,'callback_snapshot_va
 healthy();for name in pairs(state) do if name:match('^AH6L_FUEL_') then state[name]=0 end end
 v=reader:read(20);check(v,'fuel_snapshot_valid',0);check(v,'valid',1) -- Older publisher missing, not a genuine empty tank.
 assert(next(writes)==nil,'Fuel sampler wrote parameters')
+
+assert(module.headers[449]=='engine_status_thermal_schema')
+assert(module.headers[474]=='engine_status_gearbox_schema')
+healthy();v=reader:read(20);check(v,'thermal_valid',1);check(v,'gearbox_valid',1)
+state.ENG_THERMAL_OIL_QUANTITY=0;check(reader:read(20),'thermal_valid',1)
+for name,value in pairs({ENG_THERMAL_SCHEMA=0,ENG_THERMAL_SEQ=0,ENG_THERMAL_VALID=0,
+    ENG_THERMAL_STATE=4,ENG_THERMAL_GAS_C=math.huge,ENG_THERMAL_OIL_QUANTITY=1.1,
+    ENG_THERMAL_PUMP_MARGIN=-1,ENG_THERMAL_STARTER_V=41})do
+    healthy();state[name]=value;v=reader:read(20)
+    check(v,'thermal_valid',0);check(v,'gearbox_valid',1);check(v,'valid',1)
+end
+healthy();hook=function(name)
+    if name=='ENG_THERMAL_GAS_C'then state.ENG_THERMAL_SEQ=2;hook=nil end
+end
+v=reader:read(20);check(v,'thermal_valid',0);check(v,'gearbox_valid',1);check(v,'valid',1)
+for name,value in pairs({XMSN_OIL_SCHEMA=0,XMSN_SAMPLE_SEQ=-1,XMSN_OIL_VALID=0,
+    XMSN_OIL_QUANTITY=-.1,TAIL_OIL_TEMPERATURE_C=math.huge,XMSN_PUMP_FAILED=.5})do
+    healthy();state[name]=value;v=reader:read(20)
+    check(v,'gearbox_valid',0);check(v,'thermal_valid',1);check(v,'valid',1)
+end
+healthy();hook=function(name)
+    if name=='XMSN_OIL_PRESSURE_PSI'then state.XMSN_SAMPLE_SEQ=2;hook=nil end
+end
+v=reader:read(20);check(v,'gearbox_valid',0);check(v,'thermal_valid',1);check(v,'valid',1)
+healthy();for name in pairs(state)do
+    if name:match('^ENG_THERMAL_')then state[name]=0 end
+end
+v=reader:read(20);check(v,'thermal_valid',0);check(v,'valid',1)
+assert(next(writes)==nil,'Thermal/gearbox sampler wrote parameters')
 
 -- Execute the actual main CSV header builder and row writer, without unrelated
 -- avionics/controllers or any DCS file/configuration access.

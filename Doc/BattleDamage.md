@@ -96,8 +96,10 @@ guarantee for undocumented native callback scheduling. Runtime cost needs testin
 
 ## Recorder revision8 — fuel observation follow-up
 
-Both CSVs retain all433existing block columns and append15fuel fields:448block
-fields,803debug /524yaw columns overall. Fuel schema1 has independent sequence,
+Revision 8 retained all 433 existing block columns and appended 15 fuel fields,
+forming the original 448-field prefix. Revision 9 preserves it and adds thermal
+and gearbox transactions: 491 block fields, 846 debug / 567 yaw columns overall.
+Fuel schema 1 has independent sequence,
 finite/range validity, actual tank quantities, perforation levels, current rates,
 integrated leaked mass and protection flags. Empty damaged tanks are distinguishable
 from loaded leaking tanks and unavailable publishers. Leak strengths are unchanged.

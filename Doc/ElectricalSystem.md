@@ -113,11 +113,17 @@ mixer/routing; this is not a claim of control over an unavailable simulator
 microphone/VOIP API. A running engine's mechanical fuel supply is not an electrical
 wire network, and opening pump power does not invent a new mechanical failure.
 
-The inherited cockpit model has no identified separately animated breaker nodes
-or breaker click connectors. **3D mouse-clickable breaker pulls are not bound**:
-unused existing arguments are other cockpit controls, not safe placeholders.
-These are explicit module integration groups, not a claim that the real panel has
-this exact circuit layout. Verified geometry/connectors are needed for 3D binding.
+The inherited model has no separate breaker-pull animations. Its static mesh does,
+however, contain identifiable heads: **30 main-panel and 22 raised radio-panel
+breakers**. The click-only candidate adds 52 small measured connector boxes without
+re-exporting or moving the original cockpit geometry. See [BreakerPanel.md](BreakerPanel.md).
+
+**Left-click OPEN; right-click CLOSED**, with text feedback and no pull/push motion.
+25 heads control 22 existing integration groups; 27 unsupported/independently
+unmodeled circuits only report that limitation and have no electrical effect.
+Shared clock, VDS and ICS labels explicitly operate shared modeled groups, not
+independent feeds. Native picking/occlusion/VR acceptance remains pending. This
+does not change the electrical solver or claim a real-aircraft wiring diagram.
 
 ## ELEC page and power boundaries
 

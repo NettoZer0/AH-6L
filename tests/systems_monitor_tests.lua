@@ -1,6 +1,7 @@
 -- Actual shared monitor logic; no simulator, native code or personal files.
 local root=AH6L_TEST_ROOT or'./'
 local p={FM_PHYSICS_REVISION=23,EFM_NR_RPM=100,EFM_N2_RPM=100,MainFuelTank_lb=200,AftFuelTank_lb=0,
+    ENG_THERMAL_SCHEMA=1,ENG_THERMAL_SEQ=1,ENG_THERMAL_VALID=1,ENG_THERMAL_OIL_QUANTITY=1,
     ENG_OIL_SCHEMA=1,ENG_OIL_VALID=1,ENG_OIL_THERMAL_VALID=1,ENG_OIL_TEMPERATURE_C=65,
     ENG_OIL_PRESSURE_PSI=120,ENG_OIL_QUALIFIED=1,ENG_OIL_LOW=0,
     XMSN_OIL_SCHEMA=1,XMSN_OIL_VALID=1,XMSN_OIL_PRESSURE_PSI=40,XMSN_OIL_TEMPERATURE_C=65,
@@ -13,9 +14,10 @@ local p={FM_PHYSICS_REVISION=23,EFM_NR_RPM=100,EFM_N2_RPM=100,MainFuelTank_lb=20
     ELEC_LOAD_SCHEMA=1,ELEC_LOAD_VALID=1,ELEC_GENERATOR_VOLTAGE=28,ELEC_BATTERY_VOLTAGE=25.5,ELEC_EXTERNAL_VOLTAGE=0,
     ELEC_EST_GENERATOR_AMPS=25,ELEC_EST_BATTERY_AMPS=-5,ELEC_EST_EXTERNAL_AMPS=0,
     ELEC_EST_DC_AMPS=20,ELEC_EST_RADIO_AMPS=6,ELEC_EST_AC115_AMPS=.65,ELEC_EST_AC26_AMPS=1.5}
+local readHook
 local sys=dofile(root..'Cockpit/Scripts/Modern/systems.lua').new({
     scratch=dofile(root..'Cockpit/Scripts/Modern/scratchpad.lua').new(),
-    get=function(k)return p[k]or 0 end,set=function(k,v)p[k]=v end})
+    get=function(k)if readHook then readHook(k)end;return p[k]or 0 end,set=function(k,v)p[k]=v end})
 local now=0
 local function tick()now=now+.1;sys:update(now)end
 local function eq(a,b)assert(a==b,tostring(a)..' ~= '..tostring(b))end
@@ -37,7 +39,27 @@ eq(p.AH6LSYS_OIL_TABLE_ENGINE_P,'120.0');eq(p.AH6LSYS_OIL_TABLE_ENGINE_T,'65.0')
 eq(p.AH6LSYS_OIL_TABLE_MAIN_P,'40.0');eq(p.AH6LSYS_OIL_TABLE_MAIN_T,'65.0')
 eq(p.AH6LSYS_OIL_TABLE_TAIL_P,'N/A');eq(p.AH6LSYS_OIL_TABLE_TAIL_T,'45.0')
 eq(p.AH6LSYS_OIL_TABLE_MAIN_Q,'100');eq(p.AH6LSYS_OIL_TABLE_TAIL_Q,'50')
-eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'N/A');eq(p.AH6LSYS_OIL_TABLE_NOTE,'TAIL PRESSURE N/A')
+eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'100');eq(p.AH6LSYS_OIL_TABLE_NOTE,'TAIL PRESSURE N/A')
+p.ENG_THERMAL_OIL_QUANTITY=.37;tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'37')
+p.ENG_THERMAL_OIL_QUANTITY=0;tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'0')
+p.ENG_THERMAL_VALID=0;tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'---');eq(p.AH6LSYS_OIL_TABLE_TAIL_P,'N/A')
+p.ENG_THERMAL_VALID=1;p.ENG_THERMAL_OIL_QUANTITY=1
+for _,row in ipairs({{'ENG_THERMAL_SCHEMA',0},{'ENG_THERMAL_SEQ',0},
+    {'ENG_THERMAL_SEQ',-1},{'ENG_THERMAL_SEQ',1.5},{'ENG_THERMAL_SEQ',0/0},
+    {'ENG_THERMAL_VALID',.5},{'ENG_THERMAL_OIL_QUANTITY',-.1},
+    {'ENG_THERMAL_OIL_QUANTITY',1.1},{'ENG_THERMAL_OIL_QUANTITY',0/0}})do
+    local key,bad=row[1],row[2];local old=p[key];p[key]=bad;tick()
+    eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'---');eq(p.AH6LSYS_OIL_TABLE_NOTE,'ENGINE QTY DATA N/A')
+    eq(p.AH6LSYS_OIL_TABLE_ENGINE_P,'120.0');eq(p.AH6LSYS_OIL_TABLE_TAIL_P,'N/A')
+    eq(p.AH6LSYS_ALERT,'');p[key]=old
+end
+p.ENG_THERMAL_SCHEMA=nil;tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'---')
+p.ENG_THERMAL_SCHEMA=1
+readHook=function(k)
+    if k=='ENG_THERMAL_OIL_QUANTITY'then p.ENG_THERMAL_SEQ=2;readHook=nil end
+end
+tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'---');eq(p.AH6LSYS_OIL_TABLE_NOTE,'ENGINE QTY DATA N/A')
+tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'100')
 p.ELEC_MODEL_SCHEMA=1;p.ELEC_SAMPLE_SEQ=1;tick()
 eq(p.AH6LSYS_ELEC_NOTE,'BATT 90% EST / LOAD MODEL EST')
 p.ELEC_BREAKERS_OPEN=2;tick();eq(p.AH6LSYS_ELEC_NOTE,'BATT 90% EST / CB 2 OPEN')
