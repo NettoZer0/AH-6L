@@ -9,7 +9,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ReleaseCandidateChecks(unittest.TestCase):
     def test_version_and_release_notes_agree(self):
-        self.assertIn('version         = "0.2.1-ah6l"', (ROOT/'entry.lua').read_text())
+        self.assertIn('version         = "0.3.0-ah6l"', (ROOT/'entry.lua').read_text())
+        notes = (ROOT/'Doc/ReleaseNotes-v0.3.0.md').read_text()
+        self.assertIn('v0.3.0 beta', notes)
+        self.assertIn('not a published release', notes)
+        self.assertIn('Both-skid loss', notes)
+        self.assertIn('ElectricalConsumption.md', notes)
+        self.assertIn('Throttle Idle Stop - Hold', notes)
+        self.assertIn('ATC/AI Radio Menu - Selected ICS Radio', notes)
+        self.assertIn('distribution-rights solution', notes)
+
+    def test_previous_release_notes_retain_their_historical_scope(self):
         notes = (ROOT/'Doc/ReleaseNotes-v0.2.1.md').read_text()
         self.assertIn('v0.2.1 beta', notes)
         self.assertIn('251.000 MHz AM', notes)

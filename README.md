@@ -13,9 +13,13 @@ complex projects like a DCS module are built.
 
 Official forums thread: https://forum.dcs.world/topic/394576-new-opensource-ah-6l-helicopter-mod/
 
-**v0.2.1 beta:** revised tail-fin unloading and a 251.000 MHz AM ARC-182 startup default.
-See the [release notes](Doc/ReleaseNotes-v0.2.1.md) for changes and known limitations;
-the release page identifies the available delivery and its actual tested scope.
+**v0.3.0 update:** equipment-level electrical consumption, independent
+oil circuits and thermal response, ELEC/XMSN monitors, manual breakers, optional
+cutoff-axis/idle-stop controls and corrected selected-ICS communication menus when
+easy communication is not enabled.
+See the [draft release notes](Doc/ReleaseNotes-v0.3.0.md) and
+[per-device electrical consumption reference](Doc/ElectricalConsumption.md).
+
 
 ## Download and install
 
@@ -39,7 +43,7 @@ There were known issues on multiplayer servers with the following mods:
   - AH-6-Weapon-Pack
 
 Losing both skids can cause rapid fuselage damage and fire when the belly hits
-the ground, particularly at heavy weight. This remains unresolved in v0.2.1;
+the ground, particularly at heavy weight. This remains unresolved in the current model;
 the updated damage model is not a claim of realistic crash survivability.
 
 ## Features and specifications
@@ -99,10 +103,11 @@ rotor blades, wake flow, tail aerodynamics and engine/drivetrain loads.
   losses increase with speed. These loss estimates are not measured coast-down
   or turbine calibration data.
 - **Chart-informed turboshaft performance:** the Rolls-Royce 250-C30-inspired
-  engine uses MD 530F power-check chart data to relate pressure altitude, ambient
-  temperature, torque and turbine outlet temperature. Matching forward/inverse
-  chart interpolation governs temperature and available torque, including
-  hot/high power derating, without increasing the engine rating.
+  engine retains MD 530F power-check chart interpolation for environmental power
+  headroom and continuous torque allowance, including hot/high derating, without
+  increasing the engine rating. Running turbine outlet temperature instead uses
+  a reduced-order gas/metal/thermocouple model with fuel, load and thermal history;
+  see [engine temperatures and oil pressure](Doc/EngineThermal.md).
 - **Load-dependent fuel flow:** fuel burn follows engine load, with a low-load
   altitude correction, main/auxiliary tank transfer and fuel-mass accounting.
 - **Time-based engine response:** N1 spool-up/down, turbine outlet temperature
@@ -149,10 +154,22 @@ blade-torsion/control-compliance research is not part of this model.
   transfer and mass-conserving burn/overflow/leakage, caution indications and
   low-rotor/engine warnings.
 - [Electrical supply and equipment requirements](Doc/ElectricalSystem.md): N1-driven
-  generation at modelled idle, independent GEN/source selection, inverter-fed AC
-  and radio-master gating. Battery timing and current indications remain provisional.
-  [Between-seat breaker click targets](Doc/BreakerPanel.md) reuse supported electrical
-  groups without pull animations; native picking acceptance remains pending.
+  generation at modelled idle, independent GEN/source selection, finite source
+  capacity, cranking sag, signed battery charge/discharge and inverter losses.
+  Equipment demand changes battery endurance and generator shaft load; ratings
+  and source curves remain partly estimated. The [consumption reference](Doc/ElectricalConsumption.md)
+  lists every device/group, operating modes and approximate current at 28 V.
+- **Manual electrical isolation:** keyboard/HOTAS breakers cover 33 integration
+  groups. [Between-seat breaker click targets](Doc/BreakerPanel.md) provide
+  left-click OPEN/right-click CLOSED on supported heads, sharing those latched
+  states. No pull animations or automatic overload trips; native picking/VR
+  acceptance remains pending.
+- **Independent engine, main-transmission and tail-transmission oil circuits:**
+  separate quantities and temperatures, engine/main pressure and rotor-driven
+  main pump/cooler operation during freewheel. Engine oil includes heat storage,
+  viscosity-dependent pressure and shutdown heat soak. The
+  [lubrication reference](Doc/LubricationSystem.md) describes cautions, optional
+  mission faults and provisional failure limits.
 - **Damage model (very early WIP):** component and skid damage, engine failures
   and abuse effects, fuel/oil leaks, drivetrain disconnection and separation logic.
   Native collision/debris behavior remains subject to the limitations below.
@@ -183,7 +200,11 @@ blade-torsion/control-compliance research is not part of this model.
   bezels, keyboard/HOTAS bindings, independent display controls and a clickable
   MFK keypad.
 - Modern flight/HSI, navigation/map and vertical-situation presentations, plus
-  engine, fuel, weapons, laser-setup and display-settings pages.
+  engine, fuel, weapons, laser-setup and display-settings pages. **FLT → MENU →
+  ELEC (R2)** shows source/bus volts, amps and estimated battery charge;
+  **XMSN (R3)** shows the three oil circuits, Nr/N2 and drive state. Missing data
+  is marked unavailable rather than shown as a healthy zero. Engine/transmission
+  cautions remain visible across pages.
 - Mission-local flight-plan and target management, coordinate entry and optional
   clipboard entry for the MFK/Trimble (disabled by default).
 - Shared bottom-centred MFK scratchpad, hidden when empty and omitted from TGP
@@ -330,9 +351,12 @@ does not claim to possess missing original authoring files.
   admission can cause a hot start; use the kneeboard checklist.
 - The original **Throttle** axis remains idle-to-full. The optional **Throttle
   including cutoff** axis adds a cutoff range guarded by the existing **End** idle
-  stop; there is no separate hold-to-release button. A released stop stays open
-  during the downward approach and re-engages when advancing from cutoff to idle.
-  Bind only one throttle axis.
+  stop toggle. Optional **Throttle Idle Stop - Hold** (unassigned) keeps the stop
+  open while pressed; release locks it at/above idle, or on the next upward idle
+  crossing if below. Without Hold, an explicit release stays open during the
+  downward approach and re-engages when advancing from cutoff to idle. Bind only
+  one throttle axis. Pressing Hold with a cached lever position below idle can
+  immediately reduce fuel or shut down the engine.
   Configure its idle detent in Special Options (default 37.5% from fully closed,
   matching the grip animation; existing saved settings are retained); see
   [throttle controls](Doc/ThrottleControls.md).

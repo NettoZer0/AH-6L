@@ -45,6 +45,9 @@ show zero amps while energized. MASTER RADIO gates radio/intercom loads only.
 
 ## Equipment configuration
 
+For a complete player-facing table of all 33 groups, operating modes and
+approximate 28 V currents, see [Electrical consumption](ElectricalConsumption.md).
+
 `Source/FlightModel/Systems/ElectricalLoads.h` is the auditable load catalogue.
 **SOURCED** identifies a public component rating, **PROXY** related equipment or a
 maximum used as a modeling budget, and **EST** an explicit engineering estimate.
