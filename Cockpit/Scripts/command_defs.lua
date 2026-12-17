@@ -39,7 +39,8 @@ Keys =
 	RotorBrakeToggle	= counter(),	-- Rotor brake handle on/off
 	-- Append-only Lua input IDs; existing saved bindings/native IDs stay unchanged.
 	throttleCutoffAxis = counter(),
-	ThrottleCutoffHold = counter(), -- retired; reserve ID 10029, no listener/profile action
+	ThrottleCutoffHold = counter(), -- optional hold-to-release, original ID 10029
+	ThrottleCutoffBypass = counter(), -- retired bypass toggle; reserve ID 10030, ignored
 
 	iCommandPlane_ShowControls = 851;--need this bc show controls is in common_keyboard_binding
 }

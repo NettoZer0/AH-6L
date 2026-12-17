@@ -9,6 +9,7 @@ return function(dev, commands, idlePercent)
     if not finite(idlePercent) or idlePercent<1 or idlePercent>90 then idlePercent=37.5 end
     local idle=idlePercent/100
     local released, applying=false, false
+    local held=false
     local throttle, lastAxis=0, nil
     local control={}
 
@@ -29,14 +30,14 @@ return function(dev, commands, idlePercent)
     local function bounded(value)
         value=clamp(value, -1, 1)
         if math.abs(value)<1e-9 then value=0 end -- numerical detent, not a deadzone
-        if value<0 and not released then value=0 end
+        if value<0 and not (released or held) then value=0 end
         return value
     end
     local function remember(value)
         -- Re-engage only after advancing FROM the cutoff section TO idle.
         -- Replaying an above-idle sample after an explicit release must not
         -- immediately cancel that release or block the downward crossing.
-        if throttle<0 and value>=0 then stop(false) end
+        if not held and throttle<0 and value>=0 then stop(false) end
         throttle=value
     end
     local function apply(value)
@@ -55,6 +56,7 @@ return function(dev, commands, idlePercent)
 
     function control.reset(cold)
         released, applying=cold==true, false
+        held=false
         throttle, lastAxis=cold and -1 or 1, nil
         -- Initialization owns its existing clickable writes; do not dispatch
         -- controls or replay a previous mission's axis here.
@@ -77,14 +79,27 @@ return function(dev, commands, idlePercent)
     end
     function control.toggleStop()
         local open=not released
-        if throttle<0 then open=true end
+        if held or throttle<0 then open=true end
         stop(open)
         refreshAxis()
+    end
+    function control.hold(value)
+        -- Optional momentary release alongside the existing End/mouse toggle.
+        -- Repeated or malformed events must not move controls or spam feedback.
+        if not finite(value) or (value~=0 and value~=1) then return end
+        local pressed=value==1
+        if pressed==held then return end
+        held=pressed
+        -- Never close through a below-idle lever or force it back up to idle.
+        -- After release below idle, the ordinary upward crossing re-locks it.
+        stop(held or throttle<0)
+        refreshAxis()
+        return held
     end
     function control.observeStop(value)
         if applying or not finite(value) then return end
         local requested=value>.5
-        local open=requested or throttle<0
+        local open=requested or held or throttle<0
         released=open
         if open~=requested then stop(open, true) end
         refreshAxis()

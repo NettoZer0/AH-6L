@@ -33,11 +33,14 @@ class ThrottleInputChecks(unittest.TestCase):
         lua = (ROOT/'Cockpit/Scripts/command_defs.lua').read_text()
         keys = re.findall(r'^\s*(\w+)\s*=\s*counter\(\)', lua.split('count = 3020')[0], re.M)
         self.assertEqual(keys[19], 'throttleAxis')
-        self.assertEqual(keys[26:], ['RotorBrakeToggle', 'throttleCutoffAxis', 'ThrottleCutoffHold'])
-        # The removed hold action retains its numeric slot, not a live handler.
+        self.assertEqual(keys[26:], ['RotorBrakeToggle', 'throttleCutoffAxis', 'ThrottleCutoffHold',
+                                    'ThrottleCutoffBypass'])
+        # Restore hold at its original slot; retire bypass without reusing its ID.
         helper = (ROOT/'Cockpit/Scripts/Systems/EFM_Helper.lua').read_text()
-        self.assertNotIn('Keys.ThrottleCutoffHold', helper)
-        self.assertNotIn('function control.hold', (ROOT/'Cockpit/Scripts/Systems/ThrottleInput.lua').read_text())
+        self.assertIn('Keys.ThrottleCutoffHold', helper)
+        self.assertNotIn('Keys.ThrottleCutoffBypass', helper)
+        self.assertIn('function control.hold', (ROOT/'Cockpit/Scripts/Systems/ThrottleInput.lua').read_text())
+        self.assertNotIn('function control.toggleBypass', (ROOT/'Cockpit/Scripts/Systems/ThrottleInput.lua').read_text())
         commands = re.findall(r'^\s*(\w+)\s*=\s*counter\(\)', lua.split('count = 3020')[1], re.M)
         self.assertEqual(commands[:3], ['starterButton', 'throttleIdleCutoff', 'throttle'])
         self.assertEqual(commands[-3:], ['ARC210_squelch', 'P_N2GovTrim', 'CP_N2GovTrim'])

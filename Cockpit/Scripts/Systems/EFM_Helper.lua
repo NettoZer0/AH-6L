@@ -110,6 +110,7 @@ dev:listen_command(Keys.ThrottleDecrease)
 dev:listen_command(Keys.ThrottleCutoff)
 dev:listen_command(Keys.throttleAxis)
 dev:listen_command(Keys.throttleCutoffAxis)
+dev:listen_command(Keys.ThrottleCutoffHold)
 dev:listen_command(Keys.RotorBrakeToggle)
 dev:listen_command(Keys.iCommandPlane_ShowControls)
 
@@ -149,6 +150,11 @@ function SetCommand(command,value)
 		throttleInput.manual(Throtpos - 0.005)
 	elseif command==Keys.ThrottleCutoff then
 		throttleInput.toggleStop()
+	elseif command==Keys.ThrottleCutoffHold then
+		local held=throttleInput.hold(value)
+		if held~=nil then
+			print_message_to_user('Throttle idle-stop hold '..(held and 'OPEN' or 'RELEASED'),3)
+		end
 	elseif command == Keys.RotorBrakeToggle then
 		local brakePos = 1 - get_cockpit_draw_argument_value(151)-- toggle the handle (arg 151)
 		dev:performClickableAction(device_commands.rotorBrake,brakePos)
