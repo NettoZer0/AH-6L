@@ -76,7 +76,8 @@ join(res.keyCommands,{
 local cockpitKeys = dofile(cockpit.."CockpitBindings.lua").profile(_)
 join(res.keyCommands, cockpitKeys)
 join(res.keyCommands,dofile(cockpit.."TGP/bindings.lua").profile(_))
-join(res.keyCommands,dofile(cockpit.."Radios/Stock/bindings.lua").profile(_,devices.P_INTERCOM_PANEL))
+-- Aircraft-specific AI menu; preserve the common profile's generic '\' action.
+join(res.keyCommands,dofile(cockpit.."Radios/Stock/bindings.lua").profile(_,devices.P_INTERCOM_PANEL,true))
 -- TEMPORARY skid-damage trial: deliberately unassigned; restart to restore.
 join(res.keyCommands, {
     {down=10090, up=10090, value_down=1.0, value_up=0.0,

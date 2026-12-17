@@ -176,7 +176,9 @@ blade-torsion/control-compliance research is not part of this model.
   support, direct-to navigation, user waypoints and flight-plan editing.
 - Airfield/navaid catalogues, route sequencing and navigation guidance.
 - Stock-DCS radio/intercom integration for ARC-182, ARC-186 and ARC-210, with
-  radio selection, tuning, volume, squelch and PTT controls; optional SRS support.
+  radio selection, tuning, volume, squelch and optional SRS support.
+  **RAlt + `\`** defaults to the [selected-ICS AI radio menu](Doc/Communications.md),
+  not microphone/VOIP/SRS PTT. The generic DCS `\` action is unchanged.
 - **Modern MFDs (very early WIP):** pilot and copilot folding MFDs with clickable
   bezels, keyboard/HOTAS bindings, independent display controls and a clickable
   MFK keypad.
