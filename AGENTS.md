@@ -7,6 +7,10 @@
 - Generated output goes to the external directory in `development-workdir.json`,
   resolved relative to the repository root, under its `build/` subdirectory.
   Local overrides must stay untracked. See `Doc/DevelopmentStorageCleanup.md`.
+- Keep the combined external workdir below 70 GB (decimal), with headroom before
+  large builds/copies. Avoid full source snapshots when hashes and focused evidence
+  suffice. Never discard recordings, historical evidence or rollback backups merely
+  to meet the budget; use reviewed, reversible preservation if space is needed.
 - Keep proprietary DCS binaries and the official EDM exporter outside this tree.
   Preserve licences, copyright attribution and dependency compatibility gates.
 - Never install or change personal DCS profiles as a build/test side effect.
