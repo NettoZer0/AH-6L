@@ -34,14 +34,50 @@ eq(p.AH6LSYS_XMSN_DRIVE,'COUPLED');eq(p.AH6LSYS_XMSN_QTY,'MAIN EST 100 %')
 eq(p.AH6LSYS_TAIL_QTY,'TAIL EST 50 %');eq(p.AH6LSYS_ALERT,'')
 eq(p.AH6LSYS_ELEC_GEN_V,'28.0');eq(p.AH6LSYS_ELEC_GEN_A,'25.0')
 eq(p.AH6LSYS_ELEC_BATT_A,'-5.0');eq(p.AH6LSYS_ELEC_BATT_ROW,'BATT CHG')
-eq(p.AH6LSYS_ELEC_AC115_A,'0.7');eq(p.AH6LSYS_ELEC_NOTE,'BATT 90% EST / LOADS EST')
+eq(p.AH6LSYS_ELEC_AC115_A,'0.7');eq(p.AH6LSYS_ELEC_NOTE,'BATT 90% EST')
+eq(p.AH6LSYS_ELEC_GEN_V_NUM,28);eq(p.AH6LSYS_ELEC_GEN_A_NUM,25)
+eq(p.AH6LSYS_ELEC_BATT_A_NUM,-5);eq(p.AH6LSYS_ELEC_AC115_A_NUM,.65)
+for _,key in ipairs({'GEN','BATT','EXT','DC','RADIO','AC115','AC26'})do
+    for _,column in ipairs({'V','A'})do
+        local name='AH6LSYS_ELEC_'..key..'_'..column
+        eq(p[name..'_VALID'],1);eq(type(p[name..'_NUM']),'number')
+    end
+end
 eq(p.AH6LSYS_OIL_TABLE_ENGINE_P,'120.0');eq(p.AH6LSYS_OIL_TABLE_ENGINE_T,'65.0')
 eq(p.AH6LSYS_OIL_TABLE_MAIN_P,'40.0');eq(p.AH6LSYS_OIL_TABLE_MAIN_T,'65.0')
 eq(p.AH6LSYS_OIL_TABLE_TAIL_P,'N/A');eq(p.AH6LSYS_OIL_TABLE_TAIL_T,'45.0')
 eq(p.AH6LSYS_OIL_TABLE_MAIN_Q,'100');eq(p.AH6LSYS_OIL_TABLE_TAIL_Q,'50')
-eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'100');eq(p.AH6LSYS_OIL_TABLE_NOTE,'TAIL PRESSURE N/A')
+eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'100');eq(p.AH6LSYS_OIL_TABLE_NOTE,'')
+for _,row in ipairs({{'ENGINE_P',120},{'ENGINE_T',65},{'ENGINE_Q',100},
+    {'MAIN_P',40},{'MAIN_T',65},{'MAIN_Q',100},{'TAIL_T',45},{'TAIL_Q',50}})do
+    local key='AH6LSYS_OIL_TABLE_'..row[1]
+    eq(p[key..'_NUM'],row[2]);eq(p[key..'_VALID'],1);eq(type(p[key..'_NUM']),'number')
+end
+eq(p.AH6LSYS_OIL_TABLE_TAIL_P_NUM,nil) -- No fake tail pressure measurement.
+-- Preserve precision until native formatting, including cold/zero temperatures.
+p.ENG_OIL_PRESSURE_PSI=120.125;p.ENG_OIL_TEMPERATURE_C=-40;p.XMSN_OIL_QUANTITY=.3745;tick()
+eq(p.AH6LSYS_OIL_TABLE_ENGINE_P_NUM,120.125);eq(p.AH6LSYS_OIL_TABLE_ENGINE_P,'120.1')
+eq(p.AH6LSYS_OIL_TABLE_ENGINE_T_NUM,-40);eq(p.AH6LSYS_OIL_TABLE_ENGINE_T_VALID,1)
+eq(p.AH6LSYS_OIL_TABLE_MAIN_Q_NUM,.3745*100);eq(p.AH6LSYS_OIL_TABLE_MAIN_Q,'37')
+p.ENG_OIL_TEMPERATURE_C=0;tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_T_NUM,0);eq(p.AH6LSYS_OIL_TABLE_ENGINE_T_VALID,1)
+p.ENG_OIL_PRESSURE_PSI=120;p.ENG_OIL_TEMPERATURE_C=65;p.XMSN_OIL_QUANTITY=1;tick()
+eq(p.AH6LSYS_XMSN_NR_CAUTION,0);eq(p.AH6LSYS_XMSN_N2_CAUTION,0)
+-- Raw readouts use the inclusive display-only nominal band independently.
+for _,key in ipairs({'NR','N2'})do
+    local input='EFM_'..key..'_RPM';local caution='AH6LSYS_XMSN_'..key..'_CAUTION'
+    for _,row in ipairs({{0,1},{97.999,1},{98,0},{100,0},{105,0},{105.001,1},{130,1}})do
+        p[input]=row[1];tick();eq(p[caution],row[2])
+        eq(p['AH6LSYS_'..key],string.format(key..' %.1f %%',row[1]))
+        eq(p['AH6LSYS_XMSN_'..(key=='NR'and'N2'or'NR')..'_CAUTION'],0)
+    end
+    for _,bad in ipairs({-1,131,0/0,math.huge,'100'})do
+        p[input]=bad;tick();eq(p['AH6LSYS_'..key],'---');eq(p[caution],0)
+    end
+    p[input]=100;tick()
+end
 p.ENG_THERMAL_OIL_QUANTITY=.37;tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'37')
 p.ENG_THERMAL_OIL_QUANTITY=0;tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'0')
+eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q_NUM,0);eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q_VALID,1)
 p.ENG_THERMAL_VALID=0;tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'---');eq(p.AH6LSYS_OIL_TABLE_TAIL_P,'N/A')
 p.ENG_THERMAL_VALID=1;p.ENG_THERMAL_OIL_QUANTITY=1
 for _,row in ipairs({{'ENG_THERMAL_SCHEMA',0},{'ENG_THERMAL_SEQ',0},
@@ -50,6 +86,8 @@ for _,row in ipairs({{'ENG_THERMAL_SCHEMA',0},{'ENG_THERMAL_SEQ',0},
     {'ENG_THERMAL_OIL_QUANTITY',1.1},{'ENG_THERMAL_OIL_QUANTITY',0/0}})do
     local key,bad=row[1],row[2];local old=p[key];p[key]=bad;tick()
     eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'---');eq(p.AH6LSYS_OIL_TABLE_NOTE,'ENGINE QTY DATA N/A')
+    eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q_NUM,0);eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q_VALID,0)
+    eq(p.AH6LSYS_OIL_TABLE_ENGINE_P_VALID,1);eq(p.AH6LSYS_OIL_TABLE_TAIL_Q_VALID,1)
     eq(p.AH6LSYS_OIL_TABLE_ENGINE_P,'120.0');eq(p.AH6LSYS_OIL_TABLE_TAIL_P,'N/A')
     eq(p.AH6LSYS_ALERT,'');p[key]=old
 end
@@ -59,10 +97,11 @@ readHook=function(k)
     if k=='ENG_THERMAL_OIL_QUANTITY'then p.ENG_THERMAL_SEQ=2;readHook=nil end
 end
 tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'---');eq(p.AH6LSYS_OIL_TABLE_NOTE,'ENGINE QTY DATA N/A')
+eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q_VALID,0);eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q_NUM,0)
 tick();eq(p.AH6LSYS_OIL_TABLE_ENGINE_Q,'100')
 p.ELEC_MODEL_SCHEMA=1;p.ELEC_SAMPLE_SEQ=1;tick()
-eq(p.AH6LSYS_ELEC_NOTE,'BATT 90% EST / LOAD MODEL EST')
-p.ELEC_BREAKERS_OPEN=2;tick();eq(p.AH6LSYS_ELEC_NOTE,'BATT 90% EST / CB 2 OPEN')
+eq(p.AH6LSYS_ELEC_NOTE,'BATT 90% EST')
+p.ELEC_BREAKERS_OPEN=2;tick();eq(p.AH6LSYS_ELEC_NOTE,'BATT 90% EST')
 p.ELEC_EST_BATTERY_AMPS=300;tick();eq(p.AH6LSYS_ELEC_BATT_A,'+300.0')
 p.ELEC_EST_BATTERY_AMPS=-5
 for _,seq in ipairs({0,-1,1.5,0/0})do
@@ -76,18 +115,21 @@ for _,key in ipairs({'ELEC_LOAD_SCHEMA','ELEC_LOAD_VALID','ELEC_GENERATOR_VOLTAG
     local old=p[key];p[key]=0/0;tick()
     eq(p.AH6LSYS_ELEC_DC_V,'28.0');eq(p.AH6LSYS_ELEC_DC_A,'---')
     eq(p.AH6LSYS_ELEC_GEN_A,'---');eq(p.AH6LSYS_ELEC_NOTE,'CURRENT DATA N/A')
+    eq(p.AH6LSYS_ELEC_DC_V_NUM,28);eq(p.AH6LSYS_ELEC_DC_V_VALID,1)
+    eq(p.AH6LSYS_ELEC_DC_A_VALID,0);eq(p.AH6LSYS_ELEC_DC_A_NUM,0)
+    eq(p.AH6LSYS_ELEC_GEN_A_VALID,0)
     eq(p.AH6LSYS_ALERT,'');p[key]=old
 end
 p.ELEC_LOAD_SCHEMA=0;tick();eq(p.AH6LSYS_ELEC_GEN_V,'---');eq(p.AH6LSYS_ELEC_DC_A,'---')
 p.ELEC_LOAD_SCHEMA=1;p.ELEC_EST_BATTERY_AMPS=20;tick()
-eq(p.AH6LSYS_ELEC_BATT_A,'+20.0');eq(p.AH6LSYS_ELEC_BATT_ROW,'BATT DIS')
-p.ELEC_EST_BATTERY_AMPS=-.001;tick();eq(p.AH6LSYS_ELEC_BATT_A,'+0.0');eq(p.AH6LSYS_ELEC_BATT_ROW,'BATT IDLE')
+eq(p.AH6LSYS_ELEC_BATT_A,'+20.0');eq(p.AH6LSYS_ELEC_BATT_A_NUM,20);eq(p.AH6LSYS_ELEC_BATT_ROW,'BATT DIS')
+p.ELEC_EST_BATTERY_AMPS=-.001;tick();eq(p.AH6LSYS_ELEC_BATT_A,'+0.0');eq(p.AH6LSYS_ELEC_BATT_A_NUM,0);eq(p.AH6LSYS_ELEC_BATT_ROW,'BATT IDLE')
 p.ELEC_EST_BATTERY_AMPS=-5
 -- Simultaneously connected sources are not guessed from the same 28 V bus.
 p.ELEC_EXTERNAL_AVAILABLE=1;p.ELEC_EXTERNAL_CONNECTED=1;p.ELEC_BATTERY_CONNECTED=0;tick()
 eq(p.AH6LSYS_ELEC_EXT_AVAIL,'AVAILABLE');eq(p.AH6LSYS_ELEC_EXT_CONN,'CONNECTED')
 eq(p.AH6LSYS_ELEC_GEN_STATE,'SUPPLY');eq(p.AH6LSYS_ELEC_BATT_CONN,'ISOLATED')
-eq(p.AH6LSYS_ELEC_NOTE,'BATT 90% EST / GEN PRI EST');eq(p.AH6LSYS_ELEC_BATT_ROW,'BATT ISO')
+eq(p.AH6LSYS_ELEC_NOTE,'BATT 90% EST');eq(p.AH6LSYS_ELEC_BATT_ROW,'BATT ISO')
 p.ELEC_INVERTER_SELECTED=0;p.AC_115_Bus_Voltage=0;p.AC_26_Bus_Voltage=0;tick()
 eq(p.AH6LSYS_ELEC_INVERTER,'INVERTER OFF');eq(p.AH6LSYS_ELEC_AC115,'115 AC 0.0 V')
 eq(p.AH6LSYS_ELEC_DC,'DC BUS 28.0 V')
@@ -99,6 +141,8 @@ for _,key in ipairs({'ELEC_SCHEMA','ELEC_VALID','DC_Bus_Voltage','AC_115_Bus_Vol
     'ELEC_EXTERNAL_CONNECTED','ELEC_INVERTER_SELECTED'})do
     local old=p[key];p[key]=0/0;tick()
     eq(p.AH6LSYS_ELEC_DC,'---');eq(p.AH6LSYS_ELEC_GEN_STATE,'---')
+    eq(p.AH6LSYS_ELEC_DC_V_VALID,0);eq(p.AH6LSYS_ELEC_DC_V_NUM,0)
+    eq(p.AH6LSYS_ELEC_BATT_A_VALID,0);eq(p.AH6LSYS_ELEC_BATT_A_NUM,0)
     eq(p.AH6LSYS_ALERT,'ELEC DATA');eq(p.AH6LSYS_ELEC_DATA,'ELECTRICAL DATA INVALID')
     p[key]=old;tick();eq(p.AH6LSYS_ELEC_DATA,'')
 end
@@ -114,14 +158,24 @@ end
 p.XMSN_DRIVE_STATE=1.5;tick();eq(p.AH6LSYS_XMSN_DRIVE,'DRIVE DATA INVALID')
 p.XMSN_DRIVE_STATE=1;p.XMSN_DRIVE_VALID=0;tick();eq(p.AH6LSYS_XMSN_DRIVE,'DRIVE DATA INVALID')
 p.XMSN_OIL_QUANTITY=-1;p.TAIL_OIL_QUANTITY=0/0;tick();eq(p.AH6LSYS_XMSN_QTY,'---');eq(p.AH6LSYS_TAIL_QTY,'---')
+eq(p.AH6LSYS_OIL_TABLE_MAIN_Q_VALID,0);eq(p.AH6LSYS_OIL_TABLE_TAIL_Q_VALID,0)
+eq(p.AH6LSYS_OIL_TABLE_MAIN_Q_NUM,0);eq(p.AH6LSYS_OIL_TABLE_TAIL_Q_NUM,0)
 p.XMSN_OIL_LOW=1;p.XMSN_OIL_HOT=1;tick()
 eq(p.AH6LSYS_XMSN_LOW,'LOW OIL PRESS');eq(p.AH6LSYS_XMSN_HOT,'HIGH OIL TEMP')
 eq(p.AH6LSYS_OIL_TABLE_NOTE,'LOW PRESS / HIGH TEMP')
 p.XMSN_OIL_PRESSURE_PSI=0/0;tick()
 eq(p.AH6LSYS_OIL_TABLE_MAIN_P,'---');eq(p.AH6LSYS_OIL_TABLE_MAIN_T,'65.0')
+eq(p.AH6LSYS_OIL_TABLE_MAIN_P_VALID,0);eq(p.AH6LSYS_OIL_TABLE_MAIN_P_NUM,0)
+eq(p.AH6LSYS_OIL_TABLE_MAIN_T_VALID,1);eq(p.AH6LSYS_OIL_TABLE_MAIN_T_NUM,65)
 eq(p.AH6LSYS_OIL_TABLE_TAIL_T,'45.0');eq(p.AH6LSYS_OIL_TABLE_ENGINE_P,'120.0')
 eq(p.AH6LSYS_OIL_TABLE_NOTE,'OIL DATA INVALID');p.XMSN_OIL_PRESSURE_PSI=40
 p.XMSN_OIL_VALID=0;tick();eq(p.AH6LSYS_XMSN_LOW,'');eq(p.AH6LSYS_XMSN_HOT,'')
+for _,cell in ipairs({'MAIN_P','MAIN_T','MAIN_Q','TAIL_T','TAIL_Q'})do
+    eq(p['AH6LSYS_OIL_TABLE_'..cell..'_VALID'],0);eq(p['AH6LSYS_OIL_TABLE_'..cell..'_NUM'],0)
+end
+eq(p.AH6LSYS_OIL_TABLE_ENGINE_P_VALID,1);eq(p.AH6LSYS_OIL_TABLE_ENGINE_T_VALID,1)
 eq(p.AH6LSYS_XMSN_DATA,'TRANSMISSION DATA INVALID');eq(p.AH6LSYS_XMSN_DRIVE,'DRIVE DATA INVALID')
 p.FM_PHYSICS_REVISION=0;tick();eq(p.AH6LSYS_ELEC_DC,'---');eq(p.AH6LSYS_ALERT,'ENG DATA')
-print('PASS: aligned source/bus volts and signed estimated amps, all oil circuits, unavailable sensors, independent channels and all-page cautions')
+eq(p.AH6LSYS_XMSN_NR_CAUTION,0);eq(p.AH6LSYS_XMSN_N2_CAUTION,0)
+eq(p.AH6LSYS_NR,'---');eq(p.AH6LSYS_N2,'---')
+print('PASS: numeric-safe electrical cells/simple battery footer, signed estimated amps, independent XMSN RPM advisory bands, oil/data warnings and all-page cautions')

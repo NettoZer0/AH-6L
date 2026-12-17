@@ -128,14 +128,18 @@ does not change the electrical solver or claim a real-aircraft wiring diagram.
 ## ELEC page and power boundaries
 
 On either modern head select **FLT → MENU → ELEC (R2)**. GEN/BATT/EXT/DC TOTAL/
-RADIO/115 AC/26 AC rows show separate volts and **A EST**. Currents now come from
+RADIO/115 AC/26 AC rows show separate **V** and **A** columns. Currents come from
 the same solver that changes battery energy and bus voltage, not a second read-only
 budget. **Positive battery amps mean discharge; negative mean charge.** Ratings
-are still partly estimated, so EST remains intentional. The analog needle shows
+are still partly estimated; the shorter **A** heading does not make them measured
+aircraft currents. The analog needle shows
 negative starter current / positive generator current, not signed battery current.
 An isolated source can show available voltage and zero delivered current.
 
-The footer identifies the load model and any OPEN breaker count. Valid voltages
+The yellow footer normally shows only **BATT <percent>% EST**, without model/source
+qualifiers or a breaker count. Numeric table cells use native numeric formats,
+without a visible `=` text marker, while keeping the battery current's sign.
+Valid voltages
 survive unavailable current data, with `---` amps and CURRENT DATA N/A. Old FM or
 old modern-component interfaces do not become apparently valid zero head loads.
 GEN OUT follows generator availability even when deliberately switched off.

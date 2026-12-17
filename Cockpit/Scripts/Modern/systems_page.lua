@@ -27,13 +27,19 @@ return function(prefix,parent)
     local elec=panel('ELEC',7,'ELECTRICAL')
     text('ELEC_HEADER_SYSTEM',elec,'SOURCE / BUS',nil,-.065,.039,.0048,'cyan','LeftCenter')
     text('ELEC_HEADER_V',elec,'V',nil,.012,.039,.0054,'cyan','RightCenter')
-    text('ELEC_HEADER_A',elec,'A EST',nil,.065,.039,.0054,'cyan','RightCenter')
+    text('ELEC_HEADER_A',elec,'A',nil,.065,.039,.0054,'cyan','RightCenter')
     for i,row in ipairs({{'GEN',.027},{'BATT',.016},{'EXT',.005},
         {'DC',-.009,'DC TOTAL'},{'RADIO',-.020,'RADIO'},{'AC115',-.031,'115 AC'},{'AC26',-.042,'26 AC'}})do
         local key,y,label=row[1],row[2],row[3]
         text('ELEC_'..key..'_ROW',elec,label,not label and('AH6LSYS_ELEC_'..key..'_ROW')or nil,-.065,y,.0052,'white','LeftCenter')
-        text('ELEC_'..key..'_V',elec,nil,'AH6LSYS_ELEC_'..key..'_V',.012,y,.0062,'white','RightCenter')
-        text('ELEC_'..key..'_A',elec,nil,'AH6LSYS_ELEC_'..key..'_A',.065,y,.0062,'white','RightCenter')
+        for _,column in ipairs({{'V',.012,'%.1f'},{'A',.065,key=='BATT'and'%+.1f'or'%.1f'}})do
+            local name='ELEC_'..key..'_'..column[1]
+            local param='AH6LSYS_'..name
+            local valid=gate(name..'_LIVE',elec,param..'_VALID',.5,1.5)
+            local missing=gate(name..'_MISSING',elec,param..'_VALID',-.1,.1)
+            text(name,valid,nil,param..'_NUM',column[2],y,.0062,'white','RightCenter',column[3])
+            text(name..'_NA',missing,'---',nil,column[2],y,.0062,'white','RightCenter')
+        end
     end
     D.line('ELEC_DIVIDER',elec,{{-.065,-.0015},{.065,-.0015}},{0,1},'dim',.00035)
     text('ELEC_NOTE',elec,nil,'AH6LSYS_ELEC_NOTE',0,-.051,.0040,'yellow')
@@ -46,11 +52,27 @@ return function(prefix,parent)
         local y=.020-(i-1)*.018
         text('OIL_'..key..'_LABEL',xmsn,key,nil,-.065,y,.0055,'white','LeftCenter')
         for _,column in ipairs({{'P',0},{'T',.032},{'Q',.065}})do
-            text('OIL_'..key..'_'..column[1],xmsn,nil,'AH6LSYS_OIL_TABLE_'..key..'_'..column[1],column[2],y,.0064,'white','RightCenter')
+            local name='OIL_'..key..'_'..column[1]
+            if key=='TAIL'and column[1]=='P'then
+                -- No tail pressure circuit/sensor: inapplicable, not missing/zero.
+                text(name,xmsn,'N/A',nil,column[2],y,.0064,'white','RightCenter')
+            else
+                local param='AH6LSYS_OIL_TABLE_'..key..'_'..column[1]
+                local valid=gate(name..'_LIVE',xmsn,param..'_VALID',.5,1.5)
+                local missing=gate(name..'_MISSING',xmsn,param..'_VALID',-.1,.1)
+                text(name,valid,nil,param..'_NUM',column[2],y,.0064,'white','RightCenter',column[1]=='Q'and'%.0f'or'%.1f')
+                text(name..'_NA',missing,'---',nil,column[2],y,.0064,'white','RightCenter')
+            end
         end
     end
-    text('XMSN_NR',xmsn,nil,'AH6LSYS_NR',-.065,-.033,.0054,'white','LeftCenter')
-    text('XMSN_N2',xmsn,nil,'AH6LSYS_N2',.065,-.033,.0054,'white','RightCenter')
+    for _,row in ipairs({{'NR',-.065,'LeftCenter'},{'N2',.065,'RightCenter'}})do
+        for flag=0,1 do
+            local owner=gate('XMSN_'..row[1]..'_STATE'..flag,xmsn,
+                'AH6LSYS_XMSN_'..row[1]..'_CAUTION',flag-.1,flag+.1)
+            text('XMSN_'..row[1]..(flag==1 and'_CAUTION'or''),owner,nil,
+                'AH6LSYS_'..row[1],row[2],-.033,.0064,flag==1 and'yellow'or'white',row[3])
+        end
+    end
     text('XMSN_DRIVE',xmsn,nil,'AH6LSYS_XMSN_DRIVE',0,-.044,.0058,'cyan')
     text('OIL_NOTE',xmsn,nil,'AH6LSYS_OIL_TABLE_NOTE',0,-.052,.0034,'yellow')
     local fuel=panel('FUEL',3,'FUEL')

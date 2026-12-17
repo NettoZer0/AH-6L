@@ -208,8 +208,15 @@ function M.new(env)
             local volts=ev[row[2]]or(loadOK and loads[row[2]]or nil)
             local amps=loadOK and loads[row[3]]or nil
             if amps~=nil and math.abs(amps)<.05 then amps=0 end -- Do not display signed negative zero at idle.
-            set('AH6LSYS_ELEC_'..row[1]..'_V',reading(eOK and volts or nil,'%.1f'))
-            set('AH6LSYS_ELEC_'..row[1]..'_A',reading(amps,row[1]=='BATT'and'%+.1f'or'%.1f'))
+            for _,cell in ipairs({{'V',eOK and volts or nil,'%.1f'},
+                {'A',amps,row[1]=='BATT'and'%+.1f'or'%.1f'}})do
+                local key='AH6LSYS_ELEC_'..row[1]..'_'..cell[1]
+                set(key,reading(cell[2],cell[3])) -- Preserve existing textual consumers.
+                -- Native-safe numeric formats avoid the '=' text-coercion marker.
+                -- A separate validity gate prevents missing data becoming zero.
+                set(key..'_NUM',finite(cell[2])and cell[2]or 0)
+                set(key..'_VALID',finite(cell[2])and 1 or 0)
+            end
         end
         set('AH6LSYS_ELEC_GEN_ROW',not eOK and'GEN ---'or ev.ELEC_GENERATOR_ONLINE==1 and'GEN ON'
             or ev.ELEC_GENERATOR_SELECTED==1 and'GEN ARM'or'GEN OFF')
@@ -221,13 +228,7 @@ function M.new(env)
         set('AH6LSYS_ELEC_EXT_ROW',not eOK and'EXT ---'or ev.ELEC_EXTERNAL_CONNECTED==1 and'EXT CONN'
             or ev.ELEC_EXTERNAL_AVAILABLE==1 and'EXT AVAIL'or'EXT ABSENT')
         set('AH6LSYS_ELEC_NOTE',not eOK and'ELECTRICAL DATA INVALID'or not loadOK and'CURRENT DATA N/A'
-            or string.format('BATT %.0f%% EST / %s',ev.ELEC_BATTERY_CHARGE_PCT,
-                ev.ELEC_GENERATOR_ONLINE==1 and ev.ELEC_EXTERNAL_CONNECTED==1 and'GEN PRI EST'
-                or get('ELEC_MODEL_SCHEMA')==1 and'LOAD MODEL EST'or'LOADS EST'))
-        local open=value('ELEC_BREAKERS_OPEN',0,33)
-        if eOK and loadOK and get('ELEC_MODEL_SCHEMA')==1 and open and open>0 then
-            set('AH6LSYS_ELEC_NOTE',string.format('BATT %.0f%% EST / CB %.0f OPEN',ev.ELEC_BATTERY_CHARGE_PCT,open))
-        end
+            or string.format('BATT %.0f%% EST',ev.ELEC_BATTERY_CHARGE_PCT))
         if live then
             -- Display-only thresholds: 98..105% is acceptable, including endpoints.
             -- Do not change the EFM's LIM_NR_* publications or the VIDS indications.
@@ -266,6 +267,12 @@ function M.new(env)
         for _,row in ipairs({{'N1','DBG_N1','N1 %.1f %%',0,110},{'N2','EFM_N2_RPM','N2 %.1f %%',0,130},
             {'NR','EFM_NR_RPM','NR %.1f %%',0,130},{'TRQ','ENGINE_TRQ','Q %.1f PSI',0,200},
             {'TOT','ENGINE_TOT','TOT %.0f C',-100,1500}})do set('AH6LSYS_'..row[1],reading(value(row[2],row[4],row[5]),row[3]))end
+        for _,key in ipairs({'NR','N2'})do
+            local rpm=value('EFM_'..key..'_RPM',0,130)
+            -- XMSN display-only advisory band, matching the MFD rotor alerts.
+            -- Endpoints are normal; invalid/missing readouts remain white '---'.
+            set('AH6LSYS_XMSN_'..key..'_CAUTION',rpm~=nil and(rpm<98 or rpm>105)and 1 or 0)
+        end
         set('AH6LSYS_OIL_PRESS',reading(oilOK and oilP or nil,'OIL %.1f PSI'))
         set('AH6LSYS_OIL_TEMP',reading(live and oilT or nil,'OIL %.1f C'))
         set('AH6LSYS_XMSN_PRESS',reading(live and xOK and xp or nil,'XMSN %.1f PSI'))
@@ -290,7 +297,12 @@ function M.new(env)
             {'MAIN_P',xChannels and xp or nil},{'MAIN_T',xChannels and xt or nil},
             {'TAIL_T',xChannels and tt or nil},
             {'MAIN_Q',xChannels and xq and xq*100 or nil},{'TAIL_Q',xChannels and tq and tq*100 or nil}})do
-            set('AH6LSYS_OIL_TABLE_'..row[1],reading(row[2],row[1]:sub(-1)=='Q'and'%.0f'or'%.1f'))
+            local key='AH6LSYS_OIL_TABLE_'..row[1]
+            set(key,reading(row[2],row[1]:sub(-1)=='Q'and'%.0f'or'%.1f'))
+            -- Numeric formats remove visible '=' markers without weakening the
+            -- legacy text safeguard or treating unavailable channels as zero.
+            set(key..'_NUM',finite(row[2])and row[2]or 0)
+            set(key..'_VALID',finite(row[2])and 1 or 0)
         end
         -- A model-state oil estimate is not a new physical quantity transducer.
         -- Tail pressure remains inapplicable, rather than fictitious zero PSI.
@@ -298,7 +310,7 @@ function M.new(env)
         set('AH6LSYS_OIL_TABLE_NOTE',not(oilOK and oilT~=nil and xOK)and'OIL DATA INVALID'
             or xl==1 and xh==1 and'LOW PRESS / HIGH TEMP'
             or xl==1 and'LOW MAIN OIL PRESSURE'or xh==1 and'HIGH MAIN OIL TEMP'
-            or engineQ==nil and'ENGINE QTY DATA N/A'or'TAIL PRESSURE N/A')
+            or engineQ==nil and'ENGINE QTY DATA N/A'or'')
         local code=get('AH6LCAMERA_LASER_CODE');local codeOK=get('AH6LTGP_INSTALLED')==1 and M.validCode(code)
         set('AH6LSYS_LASER_CODE',codeOK and string.format('CODE %04d',code)or'CODE UNAVAILABLE')
         if self.pendingCode and codeOK and code==self.pendingCode and get('AH6LCAMERA_LASER_STATE')~=1 then

@@ -42,12 +42,20 @@ engine warm-up, circulation and starting. See [EngineThermal.md](EngineThermal.m
   not a misleading zero: no pressurized tail circuit/sensor is modeled. Engine
   quantity is shown as a normalized **EST** percentage; invalid/missing versioned
   quantity data shows `---`, not a fictitious empty or full tank.
+  Numeric table cells use native numeric formats without visible `=` markers;
+  pressure/temperature keep one decimal and quantity keeps whole percent.
   These synthetic MFD readouts are module features, not a claim that
   the original installation had those displays or a tail temperature sensor.
 - The read-only XMSN page also shows Nr/N2, modeled **COUPLED / FREEWHEEL** state
   (or **ROTOR STOPPED / DISCONNECTED**) and normalized main/tail quantities marked
   **EST**. These are model-state monitors, not additional aircraft sensors or a
   calibrated mechanical-health assessment. No chip detector is invented.
+- Nr/N2 readouts are slightly larger and turn yellow below 98% or above 105%,
+  with both endpoints included in the normal display band. This is an XMSN-page
+  advisory, not a change to FM operating/damage limits, governor trim or VIDS
+  colors. Invalid readouts remain `---`, not a fictitious zero-RPM warning.
+  The redundant normal **TAIL PRESSURE N/A** footer is removed; the tail PSI
+  table cell remains **N/A**, and actual oil/data warnings remain visible.
 - Main low pressure lights **XMSN OIL PRESS** below 15 psi and clears at 17 psi.
   Main high temperature lights **XMSN OIL TEMP** above 115 C and clears at 110 C.
   The clear thresholds are estimated anti-chatter hysteresis, not new flight limits.

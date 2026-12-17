@@ -97,13 +97,13 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     assert(not byName[m..'NAV_ENTRY']);assert(not byName[m..'SYS_EDIT'])
     assert(byName[m..'SYS_ENG_OIL_TEMP'])
     assert(not byName[m..'SYS_ENG_XMSN_PRESS']and not byName[m..'SYS_ENG_TAIL_TEMP'])
-    for _,row in ipairs({{'ELEC_DC_V','ELEC_DC_V'},{'ELEC_GEN_ROW','ELEC_GEN_ROW'},
-        {'ELEC_BATT_A','ELEC_BATT_A'},{'ELEC_NOTE','ELEC_NOTE'},
-        {'OIL_ENGINE_P','OIL_TABLE_ENGINE_P'},{'OIL_ENGINE_T','OIL_TABLE_ENGINE_T'},
-        {'OIL_MAIN_P','OIL_TABLE_MAIN_P'},{'OIL_MAIN_T','OIL_TABLE_MAIN_T'},
-        {'OIL_TAIL_P','OIL_TABLE_TAIL_P'},{'OIL_TAIL_T','OIL_TABLE_TAIL_T'},
-        {'XMSN_DRIVE','XMSN_DRIVE'},{'OIL_MAIN_Q','OIL_TABLE_MAIN_Q'},
-        {'OIL_TAIL_Q','OIL_TABLE_TAIL_Q'},{'OIL_NOTE','OIL_TABLE_NOTE'}})do
+    for _,row in ipairs({{'ELEC_DC_V','ELEC_DC_V_NUM'},{'ELEC_GEN_ROW','ELEC_GEN_ROW'},
+        {'ELEC_BATT_A','ELEC_BATT_A_NUM'},{'ELEC_NOTE','ELEC_NOTE'},
+        {'OIL_ENGINE_P','OIL_TABLE_ENGINE_P_NUM'},{'OIL_ENGINE_T','OIL_TABLE_ENGINE_T_NUM'},
+        {'OIL_MAIN_P','OIL_TABLE_MAIN_P_NUM'},{'OIL_MAIN_T','OIL_TABLE_MAIN_T_NUM'},
+        {'OIL_TAIL_T','OIL_TABLE_TAIL_T_NUM'},
+        {'XMSN_DRIVE','XMSN_DRIVE'},{'OIL_MAIN_Q','OIL_TABLE_MAIN_Q_NUM'},
+        {'OIL_TAIL_Q','OIL_TABLE_TAIL_Q_NUM'},{'OIL_NOTE','OIL_TABLE_NOTE'}})do
         local text=assert(byName[m..'SYS_'..row[1]])
         assert(param(text,'AH6LSYS_'..row[2]))
         assert(yPosition(text,byName)-text.stringdefs[1]/2>-.054,'Monitor overlaps scratchpad')
@@ -114,6 +114,20 @@ for side,name in ipairs({'PILOT','COPILOT'})do
         near(volts.init_pos[1],.012);near(amps.init_pos[1],.065)
         near(volts.init_pos[2],amps.init_pos[2]);eq(volts.alignment,'RightCenter');eq(amps.alignment,'RightCenter')
         assert(volts.stringdefs[1]>=.006 and amps.stringdefs[1]>=.006,'Numerics must remain legible')
+        for _,cell in ipairs({{'V',volts,'%.1f'},{'A',amps,key=='BATT'and'%+.1f'or'%.1f'}})do
+            local source='AH6LSYS_ELEC_'..key..'_'..cell[1]
+            assert(param(cell[2],source..'_NUM'));eq(cell[2].formats[1],cell[3])
+            assert(not cell[2].formats[1]:find('=',1,true)and cell[2].formats[1]~='%s',
+                'Numeric cells must not use unsafe numeric-looking text/equals markers')
+            local missing=assert(byName[m..'SYS_ELEC_'..key..'_'..cell[1]..'_NA'])
+            eq(missing.value,'---');near(missing.init_pos[1],cell[2].init_pos[1]);near(missing.init_pos[2],cell[2].init_pos[2])
+            for flag=0,1 do
+                local visibility={[m..'POWER']=1,[m..'UNFOLDED']=1,[m..'UI']=1,[m..'PAGE']=2,
+                    ['AH6LSYS_'..name..'_PAGE']=7,[source..'_VALID']=flag}
+                eq(shown(cell[2],byName,visibility),flag==1)
+                eq(shown(missing,byName,visibility),flag==0)
+            end
+        end
         local label=byName[m..'SYS_ELEC_'..key..'_ROW']
         if key=='DC'or key=='RADIO'or key=='AC115'or key=='AC26'then
             assert(not param(label,'AH6LSYS_ELEC_'..key..'_ROW')) -- The shared head DATA gate is allowed; no nonexistent text handle.
@@ -135,8 +149,49 @@ for side,name in ipairs({'PILOT','COPILOT'})do
         local label=byName[m..'SYS_OIL_'..key..'_LABEL']
         assert(-.065+6*label.stringdefs[1]*.84<0-6*pressure.stringdefs[1]*.84,'Oil label/pressure columns overlap')
         assert(0<.032-5*temp.stringdefs[1]*.84 and .032<.065-3*quantity.stringdefs[1]*.84,'Oil numeric columns overlap')
+        for _,cell in ipairs({{'P',pressure},{'T',temp},{'Q',quantity}})do
+            local number=cell[2]
+            if key=='TAIL'and cell[1]=='P'then
+                eq(number.value,'N/A');assert(not param(number,'AH6LSYS_OIL_TABLE_TAIL_P_NUM'))
+                for _,controller in ipairs(number.controllers or{})do
+                    assert(controller[1]~='text_using_parameter') -- Shared head DATA gate is still allowed.
+                end
+                assert(not byName[m..'SYS_OIL_TAIL_P_NA'])
+            else
+                local source='AH6LSYS_OIL_TABLE_'..key..'_'..cell[1]
+                assert(param(number,source..'_NUM'))
+                eq(number.formats[1],cell[1]=='Q'and'%.0f'or'%.1f')
+                local missing=assert(byName[m..'SYS_OIL_'..key..'_'..cell[1]..'_NA'])
+                eq(missing.value,'---');near(missing.init_pos[1],number.init_pos[1]);near(missing.init_pos[2],number.init_pos[2])
+                for flag=0,1 do
+                    local visibility={[m..'POWER']=1,[m..'UNFOLDED']=1,[m..'UI']=1,[m..'PAGE']=2,
+                        ['AH6LSYS_'..name..'_PAGE']=8,[source..'_VALID']=flag}
+                    eq(shown(number,byName,visibility),flag==1);eq(shown(missing,byName,visibility),flag==0)
+                end
+            end
+        end
     end
-    eq(byName[m..'SYS_ELEC_HEADER_A'].value,'A EST')
+    eq(byName[m..'SYS_ELEC_HEADER_A'].value,'A')
+    assert(byName[m..'SYS_ELEC_NOTE'].material:find('FONT_yellow',1,true))
+    for _,key in ipairs({'NR','N2'})do
+        local normal=assert(byName[m..'SYS_XMSN_'..key])
+        local caution=assert(byName[m..'SYS_XMSN_'..key..'_CAUTION'])
+        assert(normal.stringdefs[1]>.0054 and normal.stringdefs[1]<=.0065,'RPM enlargement must remain modest')
+        near(normal.stringdefs[1],caution.stringdefs[1]);near(normal.init_pos[1],caution.init_pos[1])
+        near(normal.init_pos[2],caution.init_pos[2]);assert(param(caution,'AH6LSYS_'..key))
+        assert(normal.material:find('FONT_white',1,true));assert(caution.material:find('FONT_yellow',1,true))
+        assert(yPosition(normal,byName)-normal.stringdefs[1]/2>-.054)
+        for flag=0,1 do
+            local visibility={[m..'POWER']=1,[m..'UNFOLDED']=1,[m..'UI']=1,[m..'PAGE']=2,
+                ['AH6LSYS_'..name..'_PAGE']=8,['AH6LSYS_XMSN_'..key..'_CAUTION']=flag}
+            eq(shown(normal,byName,visibility),flag==0);eq(shown(caution,byName,visibility),flag==1)
+            visibility[m..'PAGE']=1
+            eq(shown(normal,byName,visibility),false);eq(shown(caution,byName,visibility),false)
+        end
+    end
+    local nr,n2=byName[m..'SYS_XMSN_NR'],byName[m..'SYS_XMSN_N2']
+    assert(nr.init_pos[1]+10*nr.stringdefs[1]*.84<n2.init_pos[1]-10*n2.stringdefs[1]*.84,
+        'Larger full NR/N2 labels must not overlap')
     eq(byName[m..'SYS_OIL_HEADER_P'].value,'PSI');eq(byName[m..'SYS_OIL_HEADER_T'].value,'TEMP C')
     eq(byName[m..'SYS_OIL_HEADER_Q'].value,'QTY% EST')
     for _,row in ipairs({{'ELEC',7},{'XMSN',8}})do

@@ -156,6 +156,51 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     end
 end
 
+-- Actual native-like parameter coercion: keep '=' protection for legacy text,
+-- but publish independent number/valid pairs for plain ELEC/XMSN numeric formats.
+local monitor={FM_PHYSICS_REVISION=23,ELEC_MODEL_SCHEMA=1,ELEC_SAMPLE_SEQ=1,
+    ELEC_SCHEMA=1,ELEC_VALID=1,DC_Bus_Voltage=28,AC_115_Bus_Voltage=115,
+    AC_26_Bus_Voltage=26,Radio_Bus_Voltage=28,ELEC_BATTERY_CHARGE_PCT=90,
+    ELEC_GENERATOR_SELECTED=1,ELEC_GENERATOR_ONLINE=1,ELEC_BATTERY_CONNECTED=1,
+    AH6L_DMG_BATTERY_AVAILABLE=1,ELEC_EXTERNAL_AVAILABLE=0,ELEC_EXTERNAL_CONNECTED=0,
+    ELEC_INVERTER_SELECTED=1,ELEC_LOAD_SCHEMA=1,ELEC_LOAD_VALID=1,
+    ELEC_GENERATOR_VOLTAGE=28,ELEC_BATTERY_VOLTAGE=25.5,ELEC_EXTERNAL_VOLTAGE=0,
+    ELEC_EST_GENERATOR_AMPS=25,ELEC_EST_BATTERY_AMPS=-5,ELEC_EST_EXTERNAL_AMPS=0,
+    ELEC_EST_DC_AMPS=20,ELEC_EST_RADIO_AMPS=6,ELEC_EST_AC115_AMPS=.65,ELEC_EST_AC26_AMPS=1.5,
+    EFM_NR_RPM=98,EFM_N2_RPM=105.1,
+    ENG_THERMAL_SCHEMA=1,ENG_THERMAL_SEQ=1,ENG_THERMAL_VALID=1,ENG_THERMAL_OIL_QUANTITY=.37,
+    ENG_OIL_SCHEMA=1,ENG_OIL_VALID=1,ENG_OIL_THERMAL_VALID=1,ENG_OIL_TEMPERATURE_C=-40,
+    ENG_OIL_PRESSURE_PSI=120,ENG_OIL_QUALIFIED=1,ENG_OIL_LOW=0,
+    XMSN_OIL_SCHEMA=1,XMSN_OIL_VALID=1,XMSN_OIL_PRESSURE_PSI=40,XMSN_OIL_TEMPERATURE_C=65,
+    TAIL_OIL_TEMPERATURE_C=45,XMSN_OIL_LOW=0,XMSN_OIL_HOT=0,XMSN_OIL_QUANTITY=1,TAIL_OIL_QUANTITY=.5}
+local savedMonitor={}
+for key,value in pairs(monitor)do savedMonitor[key]=params[key];params[key]=value end
+tick()
+eq(params.AH6LSYS_ELEC_GEN_V,'=28.0') -- Existing text/native safety is not weakened.
+eq(params.AH6LSYS_ELEC_GEN_V_NUM,28);eq(params.AH6LSYS_ELEC_GEN_V_VALID,1)
+eq(params.AH6LSYS_ELEC_BATT_A_NUM,-5);eq(params.AH6LSYS_ELEC_BATT_A_VALID,1)
+eq(params.AH6LSYS_ELEC_NOTE,'BATT 90% EST')
+eq(params.AH6LSYS_XMSN_NR_CAUTION,0);eq(params.AH6LSYS_XMSN_N2_CAUTION,1)
+eq(params.AH6LSYS_OIL_TABLE_ENGINE_P,'=120.0')
+eq(params.AH6LSYS_OIL_TABLE_ENGINE_P_NUM,120);eq(params.AH6LSYS_OIL_TABLE_ENGINE_P_VALID,1)
+eq(params.AH6LSYS_OIL_TABLE_ENGINE_T_NUM,-40);eq(params.AH6LSYS_OIL_TABLE_ENGINE_T_VALID,1)
+eq(params.AH6LSYS_OIL_TABLE_ENGINE_Q_NUM,37);eq(params.AH6LSYS_OIL_TABLE_TAIL_P,'N/A')
+for _,cell in ipairs({'ENGINE_P','ENGINE_T','ENGINE_Q','MAIN_P','MAIN_T','MAIN_Q','TAIL_T','TAIL_Q'})do
+    eq(type(params['AH6LSYS_OIL_TABLE_'..cell..'_NUM']),'number')
+    eq(params['AH6LSYS_OIL_TABLE_'..cell..'_VALID'],1)
+end
+params.XMSN_OIL_PRESSURE_PSI=0/0;tick()
+eq(params.AH6LSYS_OIL_TABLE_MAIN_P_VALID,0);eq(params.AH6LSYS_OIL_TABLE_MAIN_P_NUM,0)
+eq(params.AH6LSYS_OIL_TABLE_MAIN_T_VALID,1);eq(params.AH6LSYS_OIL_TABLE_MAIN_T_NUM,65)
+for _,row in ipairs({'GEN','BATT','EXT','DC','RADIO','AC115','AC26'})do
+    for _,column in ipairs({'V','A'})do eq(type(params['AH6LSYS_ELEC_'..row..'_'..column..'_NUM']),'number')end
+end
+params.ELEC_EST_DC_AMPS=0/0;tick()
+eq(params.AH6LSYS_ELEC_DC_V_NUM,28);eq(params.AH6LSYS_ELEC_DC_V_VALID,1)
+eq(params.AH6LSYS_ELEC_DC_A_NUM,0);eq(params.AH6LSYS_ELEC_DC_A_VALID,0)
+for key in pairs(monitor)do params[key]=savedMonitor[key]end
+tick()
+
 -- Physical duplicate/packed press and independent release semantics stay intact.
 key('CLR');tick();local k=keys.A;local seq=params.AH6LMFK_KEY_SEQ
 producer.SetCommand(k.press,1);producer.SetCommand(k.press,1);eq(params.AH6LMFK_KEY_SEQ,seq+1)
