@@ -37,13 +37,6 @@
   candidate and owned installation. Emit a checksum beside the ZIP; keep all
   native source/provenance and approval receipts internal. Never rebuild or edit
   the runtime while packaging. Publication remains a separate authorized action.
-- Preserve licences, attribution and applicable source-delivery obligations;
-  confidentiality is not permission for noncompliant binary-only distribution.
-  If required source disclosure conflicts with confidentiality, STOP public
-  packaging/publication until a documented rights-compliant solution exists.
-  Existing source-inclusive ZIPs are not approved for publication;
-  see `Doc/ReleaseSourcePolicy.md`. Do not add automatic private source discovery
-  or DCS binary inspection to the aircraft build.
 - Keep aircraft documentation at the component-consumer boundary. Native
   implementation/research and producer tooling instructions belong with the
   component source. Preserve attribution, licences, source-delivery obligations
