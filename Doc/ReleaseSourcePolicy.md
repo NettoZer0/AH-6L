@@ -9,15 +9,12 @@ approval, a package request or a release tag is not permission to disclose it.
 
 The owner's requested boundary is **GPL-3 FM source plus native DLL binaries
 only**, with no private DCS-NativeAvionics source in any public payload. This is
-the intended packaging boundary, not by itself a licence grant for the native
-components or proof that the current implementation may be distributed that way.
+the intended packaging boundary.
 
-The current producer `LICENSE` declares GPLv3, its README identifies adapted GPL
-DCS-Avionics material, and native source files carry `GPL-3.0-only` notices.
-Before reopening public delivery, the producer must document rights that permit
-the proposed binary-only distribution for the actual components and dependencies,
-or replace/remove affected material. Do not erase those notices or relabel
-third-party code merely to match the desired delivery format.
+The producer's root `LICENSE` now declares **WTFPL version 2 for project-owned
+original material**. This does not change the aircraft/FM's GPL-3 licence, relicense
+third-party dependencies or retroactively change frozen bundles and their recorded
+provenance.
 
 ## Archive contract
 
@@ -44,20 +41,6 @@ Earlier source-inclusive ZIPs remain internal evidence, not approved artifacts
 under this layout. Preserve their bytes/checksums/receipts; create a fresh output
 path rather than silently replacing or relabeling them.
 
-## Distribution rights are separate from archive format
-
-This confidentiality rule does not remove GPL or other dependency obligations.
-Keep licences, attribution and accurate provenance. If distributing a component
-requires corresponding-source disclosure that confidentiality forbids, **stop
-public packaging/publication** until a documented rights-compliant solution
-exists. Merely stripping source from the same covered DLL delivery is not an
-assumed solution. Rights clearance/relicensing or replacing/removing affected
-components requires a separately reviewed plan.
-
-The user reports that the initial public release history was squashed. Do not
-infer that private or older development histories are publicly reachable. Review
-the actual intended public refs if a history audit is requested; do not rewrite
-history or alter remote assets as a side effect of changing these rules.
 
 ## Rules and implementation locations
 

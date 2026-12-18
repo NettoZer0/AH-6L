@@ -20,6 +20,8 @@ easy communication is not enabled.
 See the [draft release notes](Doc/ReleaseNotes-v0.3.0.md) and
 [per-device electrical consumption reference](Doc/ElectricalConsumption.md).
 
+Current internal test candidate: **0.3.0-rc.1**. Its RC source tag does not announce
+a public download or replace exact-candidate testing.
 
 ## Download and install
 
@@ -460,11 +462,11 @@ and low-rotor warning work, and original synthesized rotor loops and warning
 sound through [upstream PR #15](https://github.com/CrudeCoder1/Helicopter-EFM-Demo/pull/15).
 These contributions have since been adapted and further developed for AH-6L.
 
-The native TGP component adapts **DCS-Avionics** by paweljarosz82, under GPL-3.0:
+The native TGP uses **DCS-Avionics** material by paweljarosz82, under GPL-3.0:
 https://github.com/paweljarosz82/DCS-Avionics
 
-GPL corresponding-source obligations apply to distributed binaries. Provide the
-matching aircraft/FM source through the release tag. Private native source must
+GPL corresponding-source obligations apply to GPL-covered distributed binaries.
+Provide the matching aircraft/FM source through the release tag. Private native source must
 not be disclosed through aircraft archives; any conflict with applicable source
 obligations requires a distribution-rights resolution, not silently removing
 licences or treating a separate DLL as an exemption.

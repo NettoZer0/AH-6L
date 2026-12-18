@@ -29,8 +29,8 @@
   archives, expanded source folders or other generated artifacts. Flight approval
   and package/tag requests do not authorize its disclosure.
 - Intended public boundary: GPL-3 FM source and native DLL binaries only. This is
-  a packaging requirement, not a licence exception for the current native code;
-  native/dependency binary-distribution rights must be documented before release.
+  a packaging requirement. Project-owned original native material uses WTFPL v2,
+  not the FM's GPL-3; third-party dependencies retain their separate licences.
 - ZIP payload rule: ONLY the exact tested `AH-6L/` runtime folder. No added source,
   provenance folders, manifests, build inputs or installation notes outside it.
   Compare the whole ZIP inventory and every file hash with the approved staged

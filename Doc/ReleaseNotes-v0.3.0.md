@@ -1,11 +1,11 @@
 # AH-6L v0.3.0 beta — release text draft
 
 **In preparation — not a published release.** This draft describes source changes
-since [v0.2.1](ReleaseNotes-v0.2.1.md). Source plugin metadata is now
-**0.3.0-ah6l**; the versioned runtime still needs its own deployment/checks before
-release artifacts can be finalized. The existing tested installation has not
-been relabeled or modified. This text does not announce a download or change
-the supported-DCS claims.
+since [v0.2.1](ReleaseNotes-v0.2.1.md). The current internal candidate uses
+**0.3.0-rc.1-ah6l**. Fresh matched builds and an explicitly authorized deployment
+prepare it for the user's actual checks; earlier reports do not approve these new
+bytes. The existing `ah-6l-v.0.3.0` source tag is preserved, not moved. This text
+does not announce a download or change the supported-DCS claims.
 
 AH-6L 0.3.0 focuses on aircraft systems: electrical demand now matters device by
 device, engine and gearbox oil have independent states, and the modern cockpit

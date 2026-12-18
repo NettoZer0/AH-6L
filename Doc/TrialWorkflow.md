@@ -11,6 +11,7 @@ is **fresh build -> explicit deployment -> user flight test -> approval -> ZIP**
 No CI, automatic simulator launch, default build-time installation or automatic
 flight approval is involved. Keep a rollback candidate, not a frozen installation.
 
+
 ## 1. Build a fresh matched candidate
 
 Obtain a fresh, tested Release native bundle and its explicitly selected manifest
