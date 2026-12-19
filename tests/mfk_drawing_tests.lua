@@ -48,9 +48,47 @@ local function shown(element,byName,values)
     end)
     return visible
 end
+local function checkDimmer(elements,byName,side,mirror,tgp)
+    local p='AH6LMFDL_'..side..'_';local m='AH6LMFD_'..side..'_'
+    local display=mirror..p
+    local values={[m..'POWER']=1,[m..'UNFOLDED']=1,[m..'UI']=1,[m..'TGP']=1,[p..'DIM']=.85}
+    local last={}
+    for _,e in ipairs(elements)do
+        if not tgp or param(e,m..'TGP')then
+            if e.material then last[e.level]=e end
+            for _,c in ipairs(e.controllers or{})do
+                if c[1]=='opacity_using_parameter'then
+                    eq(e.name,display..'DIM_'..e.level) -- no extra attenuation on individual layers
+                end
+            end
+        end
+    end
+    for _,level in ipairs(tgp and {8}or {7,8,9})do
+        local shade=assert(byName[display..'DIM_'..level])
+        eq(last[level],shade);eq(shade.kind,'ceMeshPoly')
+        eq(shade.additive_alpha,false);eq(shade.change_opacity,true)
+        eq(shade.h_clip_relation,1);eq(table.concat(shade.material,','),'0,0,0,255')
+        eq(shade.controllers[2][1],'opacity_using_parameter')
+        eq(shade.element_params[shade.controllers[2][2]+1],p..'DIM')
+        near(shade.vertices[1][1],-.1016);near(shade.vertices[1][2],-.0762)
+        near(shade.vertices[3][1],.1016);near(shade.vertices[3][2],.0762)
+        if tgp then
+            local video=byName[mirror..'TGP_live_scene_1']
+            local origin=byName[shade.parent_element].init_pos
+            for i=1,3 do near(origin[i],video.init_pos[i])end
+        end
+        eq(shown(shade,byName,values),true)
+        for _,gate in ipairs({m..'POWER',m..'UNFOLDED',m..(tgp and'TGP'or'UI'),p..'DIM'})do
+            local old=values[gate];values[gate]=0
+            eq(shown(shade,byName,values),false);values[gate]=old
+        end
+    end
+end
 for side,name in ipairs({'PILOT','COPILOT'})do
     local elements,byName=scene('TGP/screen_page.lua',side-1)
     local p='AH6LMFDL_'..name..'_';local m='AH6LMFD_'..name..'_'
+    checkDimmer(elements,byName,name,'',false)
+    eq(byName[m..'VSD_SKY'].level,9);eq(byName[m..'VSD_GROUND'].level,9)
     local pad=assert(byName[p..'SCRATCH_ROOT'])
     assert(param(pad,'AH6LMFK_SCRATCH_AVAILABLE'))
     assert(param(pad,'AH6LMFK_SCRATCH_ACTIVE'))
@@ -130,7 +168,7 @@ for side,name in ipairs({'PILOT','COPILOT'})do
         end
         local label=byName[m..'SYS_ELEC_'..key..'_ROW']
         if key=='DC'or key=='RADIO'or key=='AC115'or key=='AC26'then
-            assert(not param(label,'AH6LSYS_ELEC_'..key..'_ROW')) -- The shared head DATA gate is allowed; no nonexistent text handle.
+            assert(not param(label,'AH6LSYS_ELEC_'..key..'_ROW'))
             for _,c in ipairs(label.controllers or{})do assert(c[1]~='text_using_parameter')end
         end
         -- Conservative nominal glyph bounds: longest row label, voltage, signed current.
@@ -154,7 +192,7 @@ for side,name in ipairs({'PILOT','COPILOT'})do
             if key=='TAIL'and cell[1]=='P'then
                 eq(number.value,'N/A');assert(not param(number,'AH6LSYS_OIL_TABLE_TAIL_P_NUM'))
                 for _,controller in ipairs(number.controllers or{})do
-                    assert(controller[1]~='text_using_parameter') -- Shared head DATA gate is still allowed.
+                    assert(controller[1]~='text_using_parameter')
                 end
                 assert(not byName[m..'SYS_OIL_TAIL_P_NA'])
             else
@@ -207,7 +245,9 @@ end
 -- shifting and full-aperture video without changing camera geometry/crop.
 local elements,byName=scene('TGP/dual_page.lua')
 for _,prefix in ipairs({'','AH6LCOPILOT_'})do
-    local display=prefix..'AH6LMFDL_'..(prefix==''and'COPILOT'or'PILOT')..'_'
+    local side=prefix==''and'COPILOT'or'PILOT'
+    local display=prefix..'AH6LMFDL_'..side..'_'
+    checkDimmer(elements,byName,side,prefix,true)
     assert(not byName[display..'SCRATCH_ROOT']);assert(not byName[display..'SCRATCH_STATUS_ROOT'])
     assert(not byName[display..'SCRATCH_VALUE']);assert(not byName[display..'SCRATCH_BG'])
     assert(byName[display..'ALERT']);assert(byName[display..'NOTICE'])

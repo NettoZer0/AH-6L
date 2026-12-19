@@ -16,7 +16,6 @@ end
 Add=function(element)
     element.name='AH6LCOPILOT_'..element.name
     element.collimated=false
-    dofile(LockOn_Options.script_path..'MFDL/presentation.lua').symbology(element,'PILOT') -- including the otherwise-default invisible clip
     local parent=element.parent_element
     if parent and parent~='' then
         -- Some pilot-page helpers pass tape.name AFTER Add renamed that object.
@@ -157,4 +156,4 @@ text('TGP_heading_M','%03.0fM',0,-h*.850+footerShift,
      {{'parameter_in_range',1,2.6,3.4},{'text_using_parameter',0,0}},heading_style)
 text('TGP_heading_invalid','---',0,-h*.850+footerShift,{'AH6LCAMERA_HEADING_REF'},{{'parameter_in_range',0,-.5,.5}},heading_style)
 
-dofile(LockOn_Options.script_path..'MFDL/presentation.lua').draw('PILOT',nil,true)
+dofile(LockOn_Options.script_path..'MFDL/presentation.lua').draw('PILOT',nil,true,w,h)

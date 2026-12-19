@@ -76,17 +76,66 @@ local function key(id)
 end
 local function typeText(text)for char in text:gmatch('.')do key(char==' 'and'SPC'or char=='.'and'DOT'or char=='-'and'MINUS'or char)end end
 local layout=dofile(scripts..'MFDL/layout.lua')
-local function click(side,keyName)
+local function click(side,keyName,direction)
     for i,row in ipairs(layout.controls)do
         if row.key==keyName then
             local cmd=layout.semantic_base+(side-1)*#layout.controls+i
-            nav.SetCommand(cmd,1);nav.SetCommand(cmd,0);return
+            nav.SetCommand(cmd,direction or 1);nav.SetCommand(cmd,0);return
         end
     end
     error('No key '..keyName)
 end
 local function frame(side,field)return params['AH6LNAV_'..(side==1 and'PILOT'or'COPILOT')..'_'..field]end
 local function newPoint(side)click(side,'B3');click(side,'R1');click(side,'L1');eq(frame(side,'PAGE_ID'),3)end
+
+-- Exercise the actual child draw bridges, NAV listener and display setup menu.
+for side,name in ipairs({'PILOT','COPILOT'})do
+    local p='AH6LMFDL_'..name..'_';local m='AH6LMFD_'..name..'_'
+    local other=side==1 and 'AH6LMFDL_COPILOT_'or 'AH6LMFDL_PILOT_'
+    local child=context(root..'Cockpit/'..(side==1 and'MFD10/'or'MFD10Copilot/'),'BEZEL')
+    child.dofile(child.LockOn_Options.script_path..'bridge.lua')
+    child.class_type={BTN=1};child.dofile(child.LockOn_Options.script_path..'clickabledata.lua')
+    contains(child.elements.AH6LL_PNT_SYM.hint,'screen brightness')
+    contains(child.elements.AH6LL_PNT_BRT.hint,'TGP camera')
+    local detents=dofile(scripts..'MFDL/rig.lua')[name].mode_detent_arguments
+    local function check(mode,knob)
+        local selector,position=child.AH6LMFDL_DRAW()
+        eq(selector,detents[mode]);assert(math.abs(position-knob)<1e-9)
+        local brightness=params[p..'SYM']
+        assert(math.abs(brightness+params[p..'DIM']-1)<1e-9)
+        eq(params[other..'DIM'],0)
+        return brightness
+    end
+    eq(check('DAY',1),1)
+    click(side,'MODE',-1)
+    local night=check('NT',1);assert(night>0 and night<=.2)
+    click(side,'MODE');eq(check('DAY',1),1)
+    click(side,'B1');click(side,'B4');click(side,'R1');click(side,'R2')
+    eq(check('NT',1),night);contains(params[p..'DISPLAY_INFO'],'NIGHT')
+    click(side,'L2');assert(check('NT',.95)<night)
+    click(side,'L1');eq(check('NT',1),night)
+    local previous=night
+    for step=1,17 do
+        click(side,'SYM',-1)
+        local value=check('NT',1-step*.05)
+        assert(value>0 and value<previous);previous=value
+    end
+    click(side,'SYM',-1);eq(check('NT',.15),previous)
+    click(side,'R1');assert(check('DAY',.15)>previous)
+    click(side,'R3');eq(check('DAY',1),1)
+    local decrease=3914+(side-1)*5
+    nav.SetCommand(decrease,1);nav.SetCommand(decrease,0)
+    local reduced=check('DAY',.95);assert(reduced<.95)
+    click(side,'PNL',-1);eq(check('DAY',.95),reduced)
+    click(side,'B3');eq(check('DAY',.95),reduced)
+    params[m..'UNFOLDED']=0;tick();click(side,'SYM');eq(check('DAY',.95),reduced)
+    params[m..'UNFOLDED']=1;tick()
+    params.AH6LTGP_INSTALLED=1;params[m..'TGP']=1;click(side,'B2')
+    local calls=#rootCalls
+    click(side,'SYM');eq(check('DAY',1),1);eq(#rootCalls,calls)
+    click(side,'BRT',-1);eq(rootCalls[calls+1][1],3966);eq(check('DAY',1),1)
+    params[m..'TGP']=0;params.AH6LTGP_INSTALLED=0;click(side,'B3');click(side,'PNL')
+end
 
 -- Idle stays unobstructed on every main page; input/clipboard readiness is NOT
 -- gated by visibility, so the first character/paste still works while hidden.

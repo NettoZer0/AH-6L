@@ -5,7 +5,6 @@ SetScale(METERS)
 local side=AH6LMFD_SIDE==1 and 'COPILOT' or 'PILOT'
 local prefix='AH6LMFD_'..side..'_'
 local display=dofile(LockOn_Options.script_path..'MFDL/presentation.lua')
-local restore=display.install(side)
 local layout=dofile(LockOn_Options.script_path..'TGP/layout.lua')
 local w,h=layout.sw/2,layout.sh/2
 local black=MakeMaterial(nil,{0,0,0,255})
@@ -37,5 +36,4 @@ compose(prefix,mapRoot.name)
 dofile(LockOn_Options.script_path..'Modern/vsd_page.lua')(prefix,root.name)
 dofile(LockOn_Options.script_path..'Modern/systems_page.lua')(prefix,root.name)
 
-display.draw(side,root.name,false)
-restore()
+display.draw(side,root.name,false,w,h)

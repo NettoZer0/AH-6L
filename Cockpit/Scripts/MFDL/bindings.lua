@@ -2,6 +2,15 @@
 -- Root NAV owns these listeners; device 1 would address the aircraft helper,
 -- NOT either MFD's child context. No default keys or direct service calls.
 local M={}
+local knobs={
+    MODE='MODE (OFF / NT / DAY)',SYM='SYM BRT (screen brightness)',
+    BRT='BRT (TGP camera brightness)',CONT='CONT (TGP camera contrast)',
+    PNL='PNL (bezel lighting)',
+}
+function M.hint(key)
+    if knobs[key]then return 'MFD-L '..knobs[key]..' - Left increase / right decrease'end
+    return 'MFD-L '..key..' - See current on-screen label'
+end
 function M.profile(translate,layout)
     local rows={}
     for side,name in ipairs({'Pilot','Copilot'})do

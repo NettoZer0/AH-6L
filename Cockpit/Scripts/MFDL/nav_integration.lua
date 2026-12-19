@@ -64,13 +64,12 @@ return function(layout,Controller,state,ui,services,env)
             local head=controller.heads[side];local s=read(side);local p='AH6LMFDL_'..name..'_'
             if env.systems then env.systems:visible(side,head.menu,s.page=='FLT'and s.power and s.ready and s.dc)end
             env.set(p..'MENU',head.menu=='SETTINGS'and 1 or head.menu=='TARGETS'and 2 or 0)
-            env.set(p..'SYM',head.sym*(head.mode==1 and .45 or 1))
-            -- Softkeys remain readable in NIGHT; the manual SYM knob still dims
-            -- their own pure-white ink, independently of sensor/flight night ink.
-            env.set(p..'LABEL',head.sym)
-            -- Non-TGP readouts stay white at the chosen manual SYM level;
-            -- dim gray menus must not outshine automatically attenuated data.
-            env.set(p..'DATA',head.sym)
+            -- Give the upper clicks more effect and the low end finer control.
+            -- Electrical demand uses effective brightness; the knob stays put.
+            local brightness=head.sym^1.5*(head.mode==1 and .15 or 1)
+            env.set(p..'SYM_KNOB',head.sym)
+            env.set(p..'SYM',brightness)
+            env.set(p..'DIM',1-brightness)
             env.set(p..'PNL',s.power and head.pnl or 0);env.set(p..'MODE',head.mode/2)
             env.set(p..'NOTICE',env.wrap(head.notice,24,4))
             env.set(p..'DISPLAY_TITLE','DISPLAY SETUP')

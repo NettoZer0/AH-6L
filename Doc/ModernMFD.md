@@ -12,6 +12,18 @@ appear when no text is being entered.
 During normal entry, only the buffer/cursor or **DEL** mode indicator is shown;
 there are no on-screen usage/tutorial prompts. Controls are described below.
 
+## Screen brightness
+
+Each MFD has its own controls. Right-click the upper-left **MODE** selector
+once from **DAY** to select **NT** (night), twice from **DAY** for **OFF**.
+Left-click to step back up. Use the upper-right **SYM BRT** knob to dim
+(right-click) or brighten (left-click) the whole picture, including the
+attitude display and TGP video. Switching between DAY and NT keeps the knob
+setting. To see that setting or reset it, open **FLT → MENU → DISPLAY**.
+
+**PNL** adjusts the bezel lighting. Lower **BRT** and **CONT** adjust the
+shared camera image on TGP. Use **SYM BRT** to change just your own screen.
+
 ## Type first, then select the field
 
 1. Type on the MFK before selecting a field. The scratchpad keeps the text when
