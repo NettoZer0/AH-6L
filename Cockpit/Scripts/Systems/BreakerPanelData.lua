@@ -16,7 +16,7 @@ return {
     {connector="AH6L_CB_MAIN_R2_C3",label="LDG LTS",group="LANDING"},
     {connector="AH6L_CB_MAIN_R2_C4",label="MAP LTS"},
     {connector="AH6L_CB_MAIN_R2_C5",label="POS LTS",group="POSITION"},
-    {connector="AH6L_CB_MAIN_R2_C6",label="STROBE LTS"},
+    {connector="AH6L_CB_MAIN_R2_C6",label="STROBE LTS",group="STROBE"},
     {connector="AH6L_CB_MAIN_R2_C7",label="INST LTS",group="PANEL_LIGHTS"},
     {connector="AH6L_CB_MAIN_R2_C8",label="RADIO LTS",group="RADIO_LIGHTS"},
     {connector="AH6L_CB_MAIN_R2_C9",label="AMS LTS",group="AMS_LIGHTS"},

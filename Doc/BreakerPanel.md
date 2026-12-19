@@ -29,7 +29,7 @@ separate simulator check; offline routing tests do not establish these.
 
 ## Mapping to existing integration groups
 
-25 heads control 22 existing groups. This is an explicit black-box module mapping,
+26 heads control 23 existing groups. This is an explicit black-box module mapping,
 not evidence of real aircraft branch wiring, nameplate load or independent feeds.
 
 | Printed label(s) | Existing modeled group |
@@ -40,6 +40,7 @@ not evidence of real aircraft branch wiring, nameplate load or independent feeds
 | CLOCK on either panel | Shared CLOCK group |
 | WARN LTS | CAUTION |
 | LDG LTS / POS LTS | LANDING / POSITION |
+| STROBE LTS | STROBE; appended group, independent of position lights |
 | INST LTS / RADIO LTS / AMS LTS | PANEL_LIGHTS / RADIO_LIGHTS / AMS_LIGHTS |
 | FUEL QTY | FQI indication, not fuel-pump power or tank quantity |
 | INV PWR | INVERTER |
@@ -48,8 +49,8 @@ not evidence of real aircraft branch wiring, nameplate load or independent feeds
 | ARC-186 VHF/FM / ARC-182 V/UHF / ARC-210 V/UHF | ARC186 / ARC182 / ARC210 |
 | RAD ALT / TACAN / TRIMBL / ARGUS | RADALT / TACAN / GPS / ARGUS |
 
-27 other heads only report their unmodeled/unsupported scope: AUTO REIGN, TRIM,
-TOT, TRG (as printed), N2, NR, MAP LTS, STROBE LTS, HOWELL MON, ANTI ICE, BLEED AIR,
+26 other heads only report their unmodeled/unsupported scope: AUTO REIGN, TRIM,
+TOT, TRG (as printed), N2, NR, MAP LTS, HOWELL MON, ANTI ICE, BLEED AIR,
 ENG OUT, OIL TEMP, SABER, SATCOM, 1KY-, 2KY-, IFF XPNDR, ENC ALT, ARINC, LASER,
 ARGUS 26VAC, both DIR GYRO 26VAC labels, DIR GYRO 115VAC, DHI 26VAC and AIR SPEED
 XDUCER. Existing equipment may be modeled without separately exposed branch
@@ -84,8 +85,9 @@ lossy re-export is used; the 11,906-byte addition is reversibly removable, yield
 the exact original SHA-256. The connector candidate has 508 transforms / 245 connectors.
 
 `BreakerPanel.lua` defines click targets; `ElectricalRequests.lua` routes them to
-the existing breaker state owner. No FM/native DLL or electrical load-solver change
-is required. Runtime selection includes both panel Lua modules.
+the existing breaker state owner. The original mapped groups require no solver
+change; the new STROBE group requires the matching rebuilt FM. Runtime selection
+includes both panel Lua modules. The cockpit EDM itself is unchanged by that mapping.
 
 Tests cover exact preservation/regeneration, cap grids, target separation, actual
 Lua clickable definitions/routing, explicit set/repeat behavior, keyboard parity,

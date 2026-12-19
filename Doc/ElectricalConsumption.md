@@ -1,4 +1,4 @@
-# Electrical consumption by device — 0.3.0 model reference
+# Electrical consumption by device — current model reference
 
 These are the **implemented simulation budgets**, not measured AH-6L currents,
 breaker ratings or an approved aircraft electrical-load analysis. They explain
@@ -77,8 +77,9 @@ ARC-182 or ARC-210 TX adds **125 W / 4.46 A** to that subtotal.
 
 ## Lighting and pitot heat
 
-These are DC resistance-equivalent loads. Dimmer fractions multiply the configured
-load budget; full brightness is shown unless otherwise stated.
+These are DC resistance-equivalent loads except the STROBE electronic flasher
+budget. Dimmer fractions multiply the configured load budget; full brightness is
+shown unless otherwise stated.
 
 | Group | Input W at 28 V | DC A at 28 V | Demand and basis |
 | --- | --- | --- | --- |
@@ -88,10 +89,14 @@ load budget; full brightness is shown unless otherwise stated.
 | `PANEL_LIGHTS` | 14 | 0.50 | Panel-light dimmer 0–100%, EST |
 | `AMS_LIGHTS` | 7 | 0.25 | Armament-panel dimmer 0–100%, EST |
 | `PITOT` | 100 | 3.57 | Pitot heat selected ON; electrical heater only, no new icing simulation, EST |
+| `STROBE` | 20 TOP / 40 BOTH | 0.71 / 1.43 | Average normal-flash electronic input, independent breaker; OFF/CVRT request no modeled emitter demand, EST |
 
-Light-kill suppresses the landing output and normal position-light request;
+Light-kill suppresses strobes, the landing output and normal position-light request;
 the dim position-light request is retained. Full listed lighting totals
-**265 W / 9.46 A**, excluding pitot heat and the separate caution allowance.
+**265 W / 9.46 A**, excluding strobes, pitot heat and the separate caution allowance.
+The next-update STROBE group is appended after the original 33 groups; previous
+IDs stay intact. Brighter visual emitters do not multiply the electrical ratings.
+See [external-light controls and visual limits](ExteriorLighting.md).
 
 ## Modern displays and shared sensor
 
@@ -197,7 +202,7 @@ The authoritative aircraft-owned inputs are
 [`ElectricalNetwork.h`](../Source/FlightModel/Systems/ElectricalNetwork.h),
 [`ElectricSystem.h`](../Source/FlightModel/Systems/ElectricSystem.h) and
 [`ElectricalRequests.lua`](../Cockpit/Scripts/Systems/ElectricalRequests.lua).
-Together they define all **33 groups** above. The circuit-breaker grouping is an
+Together they define all **34 groups** above. The circuit-breaker grouping is an
 integration model, not an OEM wiring diagram. See [breaker controls](BreakerPanel.md).
 
 Source/numerical and mocked-Lua regressions check load selection, power laws,

@@ -58,8 +58,10 @@ elements["PNT_47"]	= default_axis_limited(_("RWR Display Brightness Knob"), 		de
 
 -- External Lights
 elements["PNT_23"] = default_3_position_tumb(_("Position Light Switch, POS CVRT/OFF/NORM"),			devices.LIGHTING, device_commands.PositionLights,	23)
---elements["PNT-027"] = default_3_position_tumb(_("Anti-Collision Light Switch, BOTTOM/OFF/TOP"),	devices.LIGHTING, device_commands.AntiCollision,27)
---elements["PNT-010"] = default_2_position_tumb(_("Covert Light Switch, NORM/OFF"),			devices.LIGHTING, device_commands.CovertLight,	10)
+-- Measured model controls: 25 is TOP/BOTH, 24 is CVRT/OFF/NORM.
+-- Old commented arguments 27/10 belong to VIDS brightness/scavenge air.
+elements["PNT_25"] = default_2_position_tumb(_("Strobe Selection, BOTH/TOP"), devices.LIGHTING, device_commands.AntiCollision, 25)
+elements["PNT_24"] = default_3_position_tumb(_("Strobe Mode, NORM/OFF/CVRT (CVRT suppresses visible strobes; IR not modeled)"), devices.LIGHTING, device_commands.CovertLight, 24)
 elements["PNT_159"]	= default_2_position_tumb(_("Landing Light Switch, ON/OFF"),			devices.LIGHTING, device_commands.P_LandingLightSw,	159)
 elements["PNT_165"]	= default_2_position_tumb(_("Landing Light Switch, ON/OFF"),			devices.LIGHTING, device_commands.CP_LandingLightSw,	165)
 elements["PNT_167"]	= default_button(_("Lighting Kill Switch"),	devices.LIGHTING,device_commands.LightKillSw,167)

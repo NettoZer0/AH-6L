@@ -136,6 +136,10 @@ M.controls = {
     control(106, 'CP_N2GovTrim', 'EFM_HELPER', 164, 'Copilot N2 Governor', 'Systems', 'spring', {efm=true, combineHolds=true}),
     control(107, 'FuelPumpSw', 'FUEL_SYSTEM', 12, 'Start Fuel Pump', 'Fuel', 'binary', {labels={'OFF','ON'}}),
     control(108, 'PitotHeatSw', 'EFM_HELPER', 11, 'Pitot Heat (electrical load only)', 'Systems', 'binary', {labels={'OFF','ON'}}),
+    -- Append only; reuse the original inactive commands with the actual EDM arguments.
+    control(109, 'AntiCollision', 'LIGHTING', 25, 'Strobe Selection', 'Lighting Panel', 'binary', {labels={'BOTH','TOP'}}),
+    control(110, 'CovertLight', 'LIGHTING', 24, 'Strobe Mode', 'Lighting Panel', 'selector',
+        {values={-1,0,1}, labels={'NORM','OFF','CVRT (visible suppressed; IR not modeled)'}}),
 }
 
 -- Clickable animation alone is not an implemented system. Keep these visible

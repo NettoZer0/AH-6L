@@ -161,11 +161,16 @@ blade-torsion/control-compliance research is not part of this model.
   Equipment demand changes battery endurance and generator shaft load; ratings
   and source curves remain partly estimated. The [consumption reference](Doc/ElectricalConsumption.md)
   lists every device/group, operating modes and approximate current at 28 V.
-- **Manual electrical isolation:** keyboard/HOTAS breakers cover 33 integration
+- **Manual electrical isolation:** keyboard/HOTAS breakers cover 34 integration
   groups. [Between-seat breaker click targets](Doc/BreakerPanel.md) provide
   left-click OPEN/right-click CLOSED on supported heads, sharing those latched
   states. No pull animations or automatic overload trips; native picking/VR
   acceptance remains pending.
+- [External lights](Doc/ExteriorLighting.md): active STROBE TOP/BOTH and
+  CVRT/OFF/NORM controls with unassigned keyboard/HOTAS actions, independent
+  STROBE breaker, compact nav/beacon source glow with reduced spill, and the
+  tested brighter landing light. CVRT suppresses
+  visible strobes; IR emission is not modeled. Visual calibration remains pending.
 - **Independent engine, main-transmission and tail-transmission oil circuits:**
   separate quantities and temperatures, engine/main pressure and rotor-driven
   main pump/cooler operation during freewheel. Engine oil includes heat storage,

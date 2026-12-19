@@ -18,7 +18,7 @@
   "panels": {
     "MAIN": [
       [{"label":"GEN","group":"GENERATOR"},{"label":"AUTO REIGN"},{"label":"N2 GOV","group":"GOVERNOR"},{"label":"TRIM"},{"label":"TOT"},{"label":"TRG"},{"label":"N2"},{"label":"NR"},{"label":"#1 VDS","group":"VIDS","shared":true},{"label":"#2 VDS","group":"VIDS","shared":true}],
-      [{"label":"CLOCK","group":"CLOCK","shared":true},{"label":"WARN LTS","group":"CAUTION"},{"label":"LDG LTS","group":"LANDING"},{"label":"MAP LTS"},{"label":"POS LTS","group":"POSITION"},{"label":"STROBE LTS"},{"label":"INST LTS","group":"PANEL_LIGHTS"},{"label":"RADIO LTS","group":"RADIO_LIGHTS"},{"label":"AMS LTS","group":"AMS_LIGHTS"},{"label":"HOWELL MON"}],
+      [{"label":"CLOCK","group":"CLOCK","shared":true},{"label":"WARN LTS","group":"CAUTION"},{"label":"LDG LTS","group":"LANDING"},{"label":"MAP LTS"},{"label":"POS LTS","group":"POSITION"},{"label":"STROBE LTS","group":"STROBE"},{"label":"INST LTS","group":"PANEL_LIGHTS"},{"label":"RADIO LTS","group":"RADIO_LIGHTS"},{"label":"AMS LTS","group":"AMS_LIGHTS"},{"label":"HOWELL MON"}],
       [{"label":"ANTI ICE"},{"label":"BLEED AIR"},{"label":"ENG OUT"},{"label":"FUEL QTY","group":"FQI"},{"label":"OIL TEMP"},{"label":"INV PWR","group":"INVERTER"},{"label":"PLT ICS","group":"INTERCOM","shared":true},{"label":"COPLT ICS","group":"INTERCOM","shared":true},{"label":"APR-39","group":"RWR"},{"label":"AMS","group":"WEAPONS"}]
     ],
     "RADIO": [

@@ -379,7 +379,10 @@ AH6L = {
 		lights = {
 		[WOLALIGHT_STROBES] = { -- strobe/anti-collision lights
 			typename = "collection",
-			lights = {{typename = "argnatostrobelight", argument = 191, period = 0.75, flash_time = 0.5},}
+			lights = {
+				{typename = "argnatostrobelight", argument = 191, period = 0.8, flash_time = 0.1},
+				{typename = "argnatostrobelight", argument = 192, period = 0.8, flash_time = 0.1},
+			}
 		},
 		[WOLALIGHT_LANDING_LIGHTS] = { -- landing lights
 			typename = "collection",
@@ -417,6 +420,8 @@ AH6L = {
 		159,--tail visibility
 		160, --rotor vis
 		190, --nav lights
+		191, 192, -- independent top/bottom beacon outputs
+		201, -- covert position-light argument
 		208, --landing light
 		500, --pedals
 		501,--ammo box vis

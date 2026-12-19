@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "model": "Shapes/AH-6L.edm",
+  "baseline_sha256": "ea787538864093bf1d35257887c1322bbb9c84ca00f903787a8b5fb9be163a0f",
+  "baseline_bytes": 21972032,
+  "basis": "Measured inherited light nodes; X forward, Y up, Z right. Visual tuning, not measured photometry or an electrical rating change.",
+  "lights": [
+    {"name":"Landing Light","node":195,"position":[1.8303011655807495,-0.8686063289642334,0.00014583542360924184],"argument":[208,208],"brightness":[0.15108603239059448,1.2086882591247559],"distance":[45,120]},
+    {"name":"Tail strobe","node":196,"position":[-4.8350019454956055,0.5508464574813843,0.14302057027816772],"argument":[191,191],"brightness":[0.33423498272895813,0.45],"distance":[1,0.6]},
+    {"name":"Bottom strobe","node":197,"position":[0.7872395515441895,-1.3142344951629639,0.25782203674316406],"argument":[191,192],"brightness":[0.33423498272895813,0.45],"distance":[1,0.4]},
+    {"name":"Tail Nav","node":198,"position":[-4.8698811531066895,0.44212889671325684,0.1599920392036438],"argument":[190,190],"brightness":[0.33423498272895813,0.25],"distance":[1,0.6]},
+    {"name":"Nav right","node":199,"position":[-0.4809424579143524,-0.49457818269729614,0.6401510238647461],"argument":[190,190],"brightness":[0.33423498272895813,0.25],"distance":[0.5,0.6]},
+    {"name":"Left Nav","node":200,"position":[-0.4809424579143524,-0.49457818269729614,-0.6401508450508118],"argument":[190,190],"brightness":[0.33423498272895813,0.25],"distance":[1,0.6]}
+  ],
+  "nav_lenses": [
+    {"name":"Tail Nav","offset":4217,"peak":[4,160]},
+    {"name":"Nav right","offset":5091,"peak":[4,480]},
+    {"name":"Left Nav","offset":6402,"peak":[4,800]}
+  ],
+  "beacon_emissive_peak": 1440,
+  "beacon_trial_sha256": "2918c85541ace92ffaba5544a415dcc4fe454c87a961cb64af133554d4315df6",
+  "zoom_trial_sha256": "cea66e33dc92adbb1cd672931c5bef98175f64640013b828be82a45af1d369c6",
+  "first_lens_sha256": "f1746cf27e34cce59242833f2ae3a43cd4e4c7762584547fedc84df365b85b30",
+  "first_glow_sha256": "fb8ec475e97dfbcb1898772211d639e7e4147d247da0131fa36eb1d9dba2e691",
+  "previous_candidate": {
+    "sha256": "b88cc51641d8a5cd1f25c0cd051e71d27baf81d53b77a2dffae6ffb61a75301d",
+    "brightness": [1.2086882591247559,1,1,2,2,2],
+    "distance": [120,3,3,3,3,3],
+    "arguments": [208,191,192,190,190,190],
+    "nav_emissive_peak": 12
+  },
+  "source_glow": {
+    "texture": "ah6l_lamp_glow",
+    "texture_path": "Textures/ah6l_lamp_glow.dds",
+    "atlas_cells": 4,
+    "max_distance": 5000,
+    "shift_to_camera": -0.045,
+    "groups": [
+      {"name":"AH6L_nav_glow","argument":190,"luminance":480,"min_pixels":9,"size":0.24,"lights":[{"node":198,"cell":2},{"node":199,"cell":1},{"node":200,"cell":0}]},
+      {"name":"AH6L_top_glow","argument":191,"luminance":2560,"min_pixels":16,"size":0.32,"lights":[{"node":196,"cell":3}]},
+      {"name":"AH6L_belly_glow","argument":192,"luminance":2560,"min_pixels":16,"size":0.32,"lights":[{"node":197,"cell":3}]}
+    ]
+  },
+  "cockpit_controls": [
+    {"connector":"PNT_25","argument":25,"command":"AntiCollision","positions":["BOTH","TOP"]},
+    {"connector":"PNT_24","argument":24,"command":"CovertLight","positions":["NORM","OFF","CVRT (visible suppressed; no IR emitter)"]}
+  ]
+}

@@ -10,7 +10,8 @@ enum class Equipment : std::size_t {
     Pump, Governor, Attitude, Heading, Argus, Gps, Tacan, Arc186, Arc182,
     Arc210, Intercom, Radalt, Rwr, Vids, Fqi, Clock, Caution, Landing,
     Position, RadioLights, PanelLights, AmsLights, Weapons, LeftGun, RightGun,
-    MfdPilot, MfdCopilot, Keypad, Sensor, Pitot, Starter, Generator, Inverter, Count
+    MfdPilot, MfdCopilot, Keypad, Sensor, Pitot, Starter, Generator, Inverter,
+    Strobe, Count // Append only: existing cockpit/breaker identities are retained.
 };
 constexpr std::size_t Count=static_cast<std::size_t>(Equipment::Count);
 constexpr std::size_t index(Equipment e) { return static_cast<std::size_t>(e); }
@@ -56,7 +57,8 @@ inline constexpr std::array<Load,Count> Loads{{
     {"PITOT",100,100,0,0,Bus::DC,Law::Resistance,"EST electrical heater only"},
     {"STARTER",0,0,0,0,Bus::DC,Law::Resistance,"EST N1-dependent motor"},
     {"GENERATOR",0,0,0,0,Bus::DC,Law::Electronics,"200 A user-selected nameplate; EST output curve"},
-    {"INVERTER",0,0,0,0,Bus::DC,Law::Electronics,"EST efficiency/capacity"}
+    {"INVERTER",0,0,0,0,Bus::DC,Law::Electronics,"EST efficiency/capacity"},
+    {"STROBE",40,40,0,0,Bus::DC,Law::Electronics,"EST average normal-flash input; 20 W per beacon, no IR model"}
 }};
 struct Requests {
     std::array<double,Count> demand{}; // 0 OFF, 0..1 dimmer/standby, 1 ACTIVE, 2 TX/peak

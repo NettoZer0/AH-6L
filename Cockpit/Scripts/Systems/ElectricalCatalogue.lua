@@ -5,7 +5,8 @@ local names={
     'PUMP','GOVERNOR','ATTITUDE','HEADING','ARGUS','GPS','TACAN','ARC186','ARC182',
     'ARC210','INTERCOM','RADALT','RWR','VIDS','FQI','CLOCK','CAUTION','LANDING',
     'POSITION','RADIO_LIGHTS','PANEL_LIGHTS','AMS_LIGHTS','WEAPONS','LEFT_GUN','RIGHT_GUN',
-    'MFD_PILOT','MFD_COPILOT','KEYPAD','SENSOR','PITOT','STARTER','GENERATOR','INVERTER'
+    'MFD_PILOT','MFD_COPILOT','KEYPAD','SENSOR','PITOT','STARTER','GENERATOR','INVERTER',
+    'STROBE' -- Append only: keep all existing breaker input IDs.
 }
 local M={names=names}
 function M.profile(_,device)

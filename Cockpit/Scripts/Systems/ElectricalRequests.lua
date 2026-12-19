@@ -73,11 +73,15 @@ return function(dev)
             POSITION=arg(23)==0 and 0 or(arg(23)>0 and .2 or 1),RADIO_LIGHTS=dim(28),
             PANEL_LIGHTS=dim(29),AMS_LIGHTS=dim(33),WEAPONS=on(59),
             LEFT_GUN=get('ELEC_GUN_LEFT_REQUEST'),RIGHT_GUN=get('ELEC_GUN_RIGHT_REQUEST'),
-            MFD_PILOT=0,MFD_COPILOT=0,KEYPAD=0,SENSOR=0,PITOT=on(11),STARTER=0,GENERATOR=0,INVERTER=0}
+            MFD_PILOT=0,MFD_COPILOT=0,KEYPAD=0,SENSOR=0,PITOT=on(11),STARTER=0,GENERATOR=0,INVERTER=0,
+            -- Average normal-flash demand, independent of flash phase/delivered power.
+            -- No modeled IR emitter/demand is invented for the CVRT position.
+            STROBE=arg(24)<-.5 and (arg(25)>.5 and .5 or 1) or 0}
         -- ARC210 function index 1 is OFF; TEST/TR+G/TR/ADF use electronics.
         local mode=math.floor(arg(107)*6+.5)
         r.ARC210=(mode==0 or mode>=2)and 1 or 0
         if get('ELEC_LIGHT_KILL_REQUEST')==1 then r.LANDING=0;if arg(23)<0 then r.POSITION=0 end end
+        if get('ELEC_LIGHT_KILL_REQUEST')==1 then r.STROBE=0 end
         -- Routed *logical cockpit* PTT, not a claim about native VOIP/SRS TX.
         local owner=get('AH6L_PTT_ROUTED_DEVICE')
         local radio=({[17]='ARC186',[18]='ARC182',[24]='ARC210'})[owner]

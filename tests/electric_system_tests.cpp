@@ -39,6 +39,18 @@ void electricSystemTests() {
         r.requests.closed[i]=false;auto off=a.step(.01,r);balanced(off);
         check(off.dcA<on.dcA&&off.amps[i]==0);
     }
+    // Append-only strobe group: estimated average flash draw, not pulse aliasing.
+    static_assert(index(Equipment::Starter)==30&&index(Equipment::Generator)==31&&index(Equipment::Inverter)==32);
+    static_assert(index(Equipment::Strobe)==33);
+    {
+        Network strobes;Input request;request.external=true;
+        request.requests.demand[index(Equipment::Strobe)]=1;
+        auto both=strobes.step(.1,request);balanced(both);check(same(both.dcA,40.0/28));
+        request.requests.demand[index(Equipment::Strobe)]=.5;
+        auto top=strobes.step(.1,request);balanced(top);check(same(top.dcA,20.0/28));
+        request.requests.closed[index(Equipment::Strobe)]=false;
+        auto cut=strobes.step(.1,request);balanced(cut);check(cut.dcA==0);
+    }
     in.requests.demand[index(Equipment::Arc182)]=1;in.radio=true;
     s=n.step(1,in);balanced(s);const double rx=s.radioA;const double vRx=s.voltage;
     in.requests.demand[index(Equipment::Arc182)]=2;

@@ -45,7 +45,7 @@ show zero amps while energized. MASTER RADIO gates radio/intercom loads only.
 
 ## Equipment configuration
 
-For a complete player-facing table of all 33 groups, operating modes and
+For a complete player-facing table of all 34 groups, operating modes and
 approximate 28 V currents, see [Electrical consumption](ElectricalConsumption.md).
 
 `Source/FlightModel/Systems/ElectricalLoads.h` is the auditable load catalogue.
@@ -73,6 +73,7 @@ some current below the voltage at which an instrument can operate.
 | VIDS / fuel indication / clock / caution | 15 W / 5 W / 3 W / 10 W | EST electronics/lamp budgets |
 | Intercom | 8 W | EST |
 | Landing / normal position lighting | 200 W / 30 W at 28 V | EST; one modeled landing-light output |
+| Normal strobes TOP / BOTH | 20 W / 40 W average input | EST; independent STROBE group, not instantaneous flash peaks; no IR model |
 | Radio / panel / AMS lighting | 14 W / 14 W / 7 W at full dimmer | EST |
 | Pitot heat | 100 W at 28 V when selected | EST electrical heater only; no new icing simulation |
 | Left / right electric gun drive | 600 W each at 28 V while requested | EST; installed M134/GAU store, eligible trigger, not ARM alone |
@@ -105,7 +106,10 @@ failures**, and closing a breaker does not change its equipment's local switch.
 Groups: PUMP, GOVERNOR, ATTITUDE, HEADING, ARGUS, GPS, TACAN, ARC186, ARC182,
 ARC210, INTERCOM, RADALT, RWR, VIDS, FQI, CLOCK, CAUTION, LANDING, POSITION,
 RADIO LIGHTS, PANEL LIGHTS, AMS LIGHTS, WEAPONS, LEFT GUN, RIGHT GUN,
-MFD PILOT, MFD COPILOT, KEYPAD, SENSOR, PITOT, STARTER, GENERATOR and INVERTER.
+MFD PILOT, MFD COPILOT, KEYPAD, SENSOR, PITOT, STARTER, GENERATOR, INVERTER and STROBE.
+STROBE is appended after the original 33 groups so saved breaker input IDs stay
+unchanged. Its average normal-flash budget follows TOP/BOTH and mode requests,
+not the delivered flash pulse; lighting kill removes this request too.
 
 Opening a group removes its demand **and** its delivered function: instruments
 blank or lose their power gate, radios stop receiving, the pump loses engine-feed
@@ -122,7 +126,7 @@ breakers**. The click-only candidate adds 52 small measured connector boxes with
 re-exporting or moving the original cockpit geometry. See [BreakerPanel.md](BreakerPanel.md).
 
 **Left-click OPEN; right-click CLOSED**, with text feedback and no pull/push motion.
-25 heads control 22 existing integration groups; 27 unsupported/independently
+26 heads control 23 existing integration groups; 26 unsupported/independently
 unmodeled circuits only report that limitation and have no electrical effect.
 Shared clock, VDS and ICS labels explicitly operate shared modeled groups, not
 independent feeds. Native picking/occlusion/VR acceptance remains pending. This
