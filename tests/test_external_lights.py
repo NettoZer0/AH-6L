@@ -2,6 +2,7 @@
 import copy
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -76,8 +77,8 @@ class ExternalLightChecks(unittest.TestCase):
         pool, raw = builder.augmented_pool(self.base)
         sprites, records = builder.light_sprites.additions(pool, self.layout)
         material = builder.MATERIAL_END+len(raw)-1353+len(sprites)
-        added = len(raw)-1353+len(sprites)+2*437
-        draw = len(self.current)-len(records)-2*(44+81*60+9+234)
+        added = len(raw)-1353+len(sprites)+3*437+345
+        draw = len(self.current)-len(records)-158-(44+267*60+9+494*6)-2*(44+81*60+9+234)
         for i, (source, vertex, indices, slot, control, wall, cap) in enumerate((
                 (16789406, 16789550, 17683670, 8, 210, 4623, 4935),
                 (17786507, 17786551, 18602191, 0, 0, 13880, 14192))):
@@ -94,6 +95,8 @@ class ExternalLightChecks(unittest.TestCase):
             old = struct.unpack_from(f'<{count}H', self.base, indices+9)
             moved = old[wall*3:(wall+52)*3]+old[cap*3:(cap+26)*3]
             remaining = old[:wall*3]+old[(wall+52)*3:cap*3]+old[(cap+26)*3:]
+            if i == 1:  # The nose lens precedes the belly beacon in this same draw.
+                remaining = remaining[:8442*3]+remaining[8936*3:]
             self.assertEqual(struct.unpack_from('<BII', self.current, indices+added), (1, len(remaining), 5))
             self.assertEqual(struct.unpack_from(f'<{len(remaining)}H', self.current, indices+added+9), remaining)
             for j, original in enumerate(moved):
@@ -105,6 +108,56 @@ class ExternalLightChecks(unittest.TestCase):
             added -= 234*2
             material += 437
             draw = local_indices+9+234
+
+    def test_landing_lens_reuses_only_the_curved_glass_and_tracks_the_beam(self):
+        pool, raw = builder.augmented_pool(self.base)
+        materials, records = builder.light_sprites.additions(pool, self.layout)
+        lens = builder.MATERIAL_END+len(raw)-1353+len(materials)+2*437
+        color = struct.unpack_from('<3f', self.current, lens+377)
+        for value, expected in zip(color, (1, .78, .53)):
+            self.assertAlmostEqual(value, expected)
+        self.assertEqual(struct.unpack_from('<4Idfdf', self.current, lens+397),
+                         (38, 39, 208, 2, 0, 0, 1, 1200))
+        # Read the actual extra draw. Its 267 vertices require 16-bit indices.
+        first = len(self.current)-158-len(records)-(44+267*60+9+494*6)
+        self.assertEqual(struct.unpack_from('<11I', self.current, first),
+                         (79, 0, 0, 0, 0, 24, 1, 0, 0xffffffff, 267, 15))
+        verts = first+44
+        indices = verts+267*60
+        self.assertEqual(self.current[verts:indices], self.base[17786551+8514*60:17786551+8781*60])
+        self.assertEqual(struct.unpack_from('<BII', self.current, indices), (1, 494*3, 5))
+        moved = struct.unpack_from('<1482H', self.current, indices+9)
+        self.assertEqual(set(moved), set(range(267)))
+        self.assertEqual(tuple(i+8514 for i in moved), struct.unpack_from('<1482H', self.base, 18602191+9+8442*6))
+        center = struct.unpack_from('<3f', self.current, verts+(8600-8514)*60)
+        self.assertEqual(list(center), self.layout['lights'][0]['position'])
+        # Inspect the actual one-sided sprite and its independently switched material.
+        mat, draw = builder.light_sprites.landing_spot(pool, self.layout, 25)
+        self.assertEqual(self.current[lens+437:lens+437+345], mat)
+        self.assertEqual(self.current[-158:], draw)
+        self.assertEqual(struct.unpack_from('<IIdfdf', mat, len(mat)-32), (208, 2, 0, 0, 1, 3000))
+        cone = struct.unpack_from('<3f', mat, mat.index(struct.pack('<I', pool.index('coneSetup')))+4)
+        self.assertAlmostEqual(cone[0], math.cos(math.radians(16)))
+        self.assertAlmostEqual(cone[1], math.cos(math.radians(40)))
+        self.assertEqual(cone[2], 0)
+        self.assertEqual(struct.unpack_from('<3d4f', draw, 25+56), (*center, .5, 1, .75, 0))
+        self.assertEqual(draw[-13], 0)
+        direction = struct.unpack_from('<3f', draw, len(draw)-12)
+        beam = struct.unpack_from('<3d', self.tuned, 63543+36)
+        self.assertLess(math.dist(direction, beam), 1e-6)
+
+    def test_directional_glow_matches_exporter_fixture(self):
+        # Standalone project lamp exported with the same EDM v10 writer as the omni fixtures.
+        pool = ['model::RootNode','model::Property<unsigned int>','__VERSION__','BLENDING',
+                'DEPTH_BIAS','VERTEX_FORMAT','TEXTURE_COORDINATES_CHANNELS','MATERIAL_NAME',
+                'fake_spot_lights2_wdir','NAME','','SHADOWS','TEXTURES','ah6l_lamp_glow','UNIFORMS',
+                'model::Property<float>','shiftToCamera','maxDistance','minSizeInPixels',
+                'model::Property<osg::Vec3f>','coneSetup','ANIMATED_UNIFORMS',
+                'model::AnimatedProperty<float>','luminance','model::Node','RENDER_NODES',
+                'model::FakeSpotLightsNode','']
+        mat, draw = builder.light_sprites.landing_spot(pool, self.layout, 0)
+        self.assertEqual(builder.sha(mat), 'f28fa588aac3044f1838b01d6639a56223a5e44105adf8b2a45de1c0048cdd2a')
+        self.assertEqual(builder.sha(draw), '687fed86445d8d0f991d9653c9c2ecf3582c79521533dd7f086cde8b6593f5ba')
 
     def test_fake_source_records_match_pinned_exporter_serialization(self):
         # Hashes of project-owned one-lamp output from pinned exporter
@@ -131,10 +184,10 @@ class ExternalLightChecks(unittest.TestCase):
         self.assertEqual(sorted(nodes), [196,197,198,199,200])
         pool, raw = builder.augmented_pool(self.base)
         materials, records = builder.light_sprites.additions(pool, self.layout)
-        self.assertEqual(self.current[-len(records):], records)
+        self.assertEqual(self.current[-158-len(records):-158], records)
         shift = 9+len(raw)-builder.POOL_END
-        self.assertEqual(struct.unpack_from('<I', self.current, builder.MATERIAL_COUNT+shift)[0], 24)
-        self.assertEqual(struct.unpack_from('<I', self.current, builder.RENDER_COUNT+shift+len(materials)+874)[0], 52)
+        self.assertEqual(struct.unpack_from('<I', self.current, builder.MATERIAL_COUNT+shift)[0], 26)
+        self.assertEqual(struct.unpack_from('<I', self.current, builder.RENDER_COUNT+shift+len(materials)+3*437+345)[0], 54)
         self.assertEqual(len(builder.inventory(self.tuned)), 6)
 
     def test_procedural_glow_texture_is_selected_and_has_clear_borders(self):
@@ -180,9 +233,14 @@ class ExternalLightChecks(unittest.TestCase):
         self.assertTrue(0 < data[center+67] < 255)
 
     def test_only_eight_nav_values_changed_since_accepted_beacon_trial(self):
-        # Independent offsets in the selected EDM, including its expanded pool.
+        # Independent offsets in the accepted position-light EDM before adding the nose lens.
         # Restoring these fields must recover the entire tested beacon model.
-        prior = bytearray(self.current)
+        previous = copy.deepcopy(self.layout)
+        del previous['landing_lens']
+        prior = bytearray(builder.build(self.base, previous))
+        self.assertEqual(builder.sha(prior), self.layout['position_trial_sha256'])
+        self.assertEqual(builder.original(bytes(prior), self.layout), self.base)
+        self.assertEqual(builder.strip_glow(bytes(prior), self.layout), self.tuned)
         for offset, before, after in (
                 (4349, 40, 160), (5223, 160, 480), (6534, 160, 800),
                 (9434, 6, 9), (9490, 40, 480),
@@ -196,6 +254,7 @@ class ExternalLightChecks(unittest.TestCase):
 
     def test_lens_trials_recover_and_retain_point_lights(self):
         previous = copy.deepcopy(self.layout)
+        del previous['landing_lens']
         for lens, peak in zip(previous['nav_lenses'], (40, 160, 160)):
             lens['peak'][1] = peak
         previous['source_glow']['atlas_cells'] = 3

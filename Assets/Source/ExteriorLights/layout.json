@@ -18,6 +18,15 @@
     {"name":"Left Nav","offset":6402,"peak":[4,800]}
   ],
   "beacon_emissive_peak": 1440,
+  "position_trial_sha256": "673c4c0c84318e3a6faf9c6a1b1fbd9e81bf9d199ca33bc61dc91d88bee2d9a9",
+  "landing_lens": {
+    "color": [1, 0.78, 0.53],
+    "emissive_peak": 1200,
+    "glow": {
+      "name": "AH6L_landing_glow", "size": 0.46, "min_pixels": 18, "luminance": 3000,
+      "pitch_deg": -9, "inner_deg": 16, "outer_deg": 40
+    }
+  },
   "beacon_trial_sha256": "2918c85541ace92ffaba5544a415dcc4fe454c87a961cb64af133554d4315df6",
   "zoom_trial_sha256": "cea66e33dc92adbb1cd672931c5bef98175f64640013b828be82a45af1d369c6",
   "first_lens_sha256": "f1746cf27e34cce59242833f2ae3a43cd4e4c7762584547fedc84df365b85b30",

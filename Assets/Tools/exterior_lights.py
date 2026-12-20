@@ -1,7 +1,7 @@
 """Bounded light-only tuning of the pinned inherited EDM v10; never installs.
 
-Fixed-width light tuning, source sprites and emissive beacon lens draws.
-The beacon triangles retain their original positions, UVs and transform controls.
+Fixed-width light tuning, source sprites and emissive beacon and landing lenses.
+The triangles retain their original positions, UVs and transform controls.
 No installation or full model re-export.
 """
 # SPDX-License-Identifier: GPL-3.0-only
@@ -15,47 +15,65 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import light_sprites
 import beacon_lenses
+import landing_lens
 
 ROOT = Path(__file__).resolve().parents[2]
 LAYOUT = ROOT/'Assets/Source/ExteriorLights/layout.json'
 POOL_END, MATERIAL_COUNT, MATERIAL_END, RENDER_COUNT = 1362, 1542, 9077, 91177
 
 
-def augmented_pool(data):
+def augmented_pool(data, landing=True):
     pool = data[9:POOL_END].split(b'\0')
     require(len(pool) == 81, 'Unreviewed baseline string pool')
     pool = [s.decode('ascii') for s in pool]+list(light_sprites.STRINGS)
+    if landing:
+        pool.extend(light_sprites.SPOT_STRINGS)
     raw = b'\0'.join(s.encode('ascii') for s in pool)+b'\0'
     return pool, raw
 
 
 def append_glow(data, spec):
-    pool, raw = augmented_pool(data)
+    landing = 'landing_lens' in spec
+    pool, raw = augmented_pool(data, landing)
     materials, records = light_sprites.additions(pool, spec)
     require(struct.unpack_from('<I', data, MATERIAL_COUNT)[0] == 19
             and struct.unpack_from('<I', data, RENDER_COUNT)[0] == 47, 'Unreviewed inherited tables')
     data, lens_materials, lenses = beacon_lenses.split(data, spec)
+    if landing:
+        data, lens, draw = landing_lens.split(data, spec, 24)
+        spot, sprite = light_sprites.landing_spot(pool, spec, 25)
+        lens_materials += lens+spot
+        lenses += draw
+        records += sprite
     return (data[:5]+struct.pack('<I', len(raw))+raw+data[POOL_END:MATERIAL_COUNT]
-            +struct.pack('<I', 24)+data[MATERIAL_COUNT+4:MATERIAL_END]+materials+lens_materials
-            +data[MATERIAL_END:RENDER_COUNT]+struct.pack('<I', 52)+data[RENDER_COUNT+4:]+lenses+records)
+            +struct.pack('<I', 26 if landing else 24)+data[MATERIAL_COUNT+4:MATERIAL_END]+materials+lens_materials
+            +data[MATERIAL_END:RENDER_COUNT]+struct.pack('<I', 54 if landing else 52)+data[RENDER_COUNT+4:]+lenses+records)
 
 
 def strip_glow(data, spec):
     """Recover only the inherited ranges; exact regeneration checks appended bytes."""
     end = 9+struct.unpack_from('<I', data, 5)[0]
     pool = data[9:end].split(b'\0')
-    require(len(pool) == 88, 'Unreviewed candidate string pool')
+    landing = len(pool) == 88+len(light_sprites.SPOT_STRINGS)
+    require(len(pool) == 88 or landing, 'Unreviewed candidate string pool')
     old_raw = b'\0'.join(pool[:81])
     require(len(old_raw) == POOL_END-9, 'Changed inherited pool')
     template = data[:5]+struct.pack('<I', len(old_raw))+old_raw
-    names, _ = augmented_pool(template)
+    names, _ = augmented_pool(template, landing)
     materials, records = light_sprites.additions(names, spec)
     shift = end-POOL_END
     first_glow = sha(data) == spec['first_glow_sha256']
     count = 0 if first_glow else len(beacon_lenses.LENSES)
     added = len(materials)+count*beacon_lenses.MATERIAL_BYTES
     draw_bytes = count*beacon_lenses.DRAW_BYTES
-    expected = spec['baseline_bytes']+shift+added+draw_bytes+len(records)-count*2*beacon_lenses.INDICES
+    moved = count*2*beacon_lenses.INDICES
+    if landing:
+        spot, sprite = light_sprites.landing_spot(names, spec, 25)
+        added += beacon_lenses.MATERIAL_BYTES+len(spot)
+        draw_bytes += landing_lens.DRAW_BYTES
+        records += sprite
+        moved += 2*landing_lens.INDICES
+    expected = spec['baseline_bytes']+shift+added+draw_bytes+len(records)-moved
     require(len(data) == expected, 'Unknown candidate size')
     mc, me, rc = MATERIAL_COUNT+shift, MATERIAL_END+shift, RENDER_COUNT+shift+added
     tail = len(data)-len(records)-draw_bytes
@@ -63,7 +81,11 @@ def strip_glow(data, spec):
                  +data[me+added:rc]+struct.pack('<I', 47)+data[rc+4:tail])
     if first_glow:
         return inherited
-    return beacon_lenses.restore(inherited, data[tail:tail+draw_bytes])
+    draws = data[tail:tail+draw_bytes]
+    if landing:
+        inherited = landing_lens.restore(inherited, draws[-landing_lens.DRAW_BYTES:])
+        draws = draws[:-landing_lens.DRAW_BYTES]
+    return beacon_lenses.restore(inherited, draws)
 
 
 def require(value, message):
@@ -146,7 +168,7 @@ def original(data, spec):
     # the baseline values; only the current model must match today's tuning.
     historical = digest in (spec['previous_candidate']['sha256'], spec['first_glow_sha256'],
                              spec['first_lens_sha256'], spec['zoom_trial_sha256'],
-                             spec['beacon_trial_sha256'])
+                             spec['beacon_trial_sha256'], spec['position_trial_sha256'])
     candidate = data
     if len(data) != spec['baseline_bytes']:
         data = strip_glow(data, spec)
@@ -189,7 +211,8 @@ def main():
                'output_sha256': sha(result), 'bytes': len(result),
                'edits': [{'offset': p, 'before': a.hex(), 'after': b.hex()} for p, a, b in edits(original(data, spec), spec)],
                'source_glow': spec['source_glow'], 'texture_sha256': sha(atlas),
-               'scope': 'Three sprite groups and two emissive beacon lenses, 78 triangles reassigned per beacon. Positions, UVs, controls and tested landing record preserved. DCS visual check pending.'}
+                'landing_lens': spec['landing_lens'],
+                'scope': 'Four sprite groups and three emissive lenses. Reassigned 78 triangles per beacon and 494 on the nose. Positions, UVs, controls and tested landing record preserved. DCS visual check pending.'}
     (output/'light-tuning.json').write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(receipt, indent=2))
 

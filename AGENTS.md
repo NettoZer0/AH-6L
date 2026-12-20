@@ -11,6 +11,16 @@
   large builds/copies. Avoid full source snapshots when hashes and focused evidence
   suffice. Never discard recordings, historical evidence or rollback backups merely
   to meet the budget; use reviewed, reversible preservation if space is needed.
+- After each user-validated aircraft revision is committed, verify the commit
+  against the tested runtime and delete superseded untagged work-in-progress
+  backup and staging copies. Keep the latest validated commit's matched runtime
+  as the baseline for ongoing work, plus every tagged and released version.
+  Until the next revision is validated and committed, preserve its active trial
+  and rollback to that baseline. A build or deployment alone never triggers cleanup.
+  Inventory and hash-check each copy against its receipt, exclude links, active
+  writes and uncertain ownership, and journal the exact files retired outside
+  Git. Preserve original receipts, provenance, recordings and unique evidence.
+  Never change a simulator installation or profile during retention cleanup.
 - Keep proprietary DCS binaries and the official EDM exporter outside this tree.
   Preserve licences, copyright attribution and dependency compatibility gates.
 - Never install or change personal DCS profiles as a build/test side effect.

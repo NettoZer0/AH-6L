@@ -33,6 +33,11 @@ external multiplayer presentation; multiplayer behavior still needs native check
 
 The landing light retains the tested eightfold brightness and 120 m reach,
 including its entire light record, placement, color and beam angles.
+Argument **208** also lights the existing curved nose lens warm white and
+switches on a forward-facing glow. The glow follows the fixed beam axis, 9°
+below the nose, with full intensity inside 16° and a fade to zero at 40° off
+axis. It uses the white cell of the existing glow texture. Neither visual
+effect casts additional light on the ground.
 
 The three position-light lenses glow directly. Each red beacon's end cap and
 upper lens wall flash with its own output, so the lens can still be seen when
@@ -68,7 +73,9 @@ IR lighting system. See [electrical consumption](ElectricalConsumption.md).
 `beacon_lenses.py` moves 78 existing triangles per beacon into separate emissive
 draws. The vertices retain their positions, normals, UVs and model controls.
 The tool can rejoin those triangles and recover the original model hash.
-`light_sprites.py` generates three fake-omni groups and their procedural DDS atlas.
+`landing_lens.py` moves the existing 494 glass triangles into an emissive draw,
+leaving the housing in its original material. `light_sprites.py` generates three
+fake-omni groups, one directional landing glow and their procedural DDS atlas.
 The tool writes a fresh external candidate and leaves the installation alone.
 
 Source/model and actual-Lua tests cover controls, binding identities, timing,

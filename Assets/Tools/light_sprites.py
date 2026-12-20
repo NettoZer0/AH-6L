@@ -1,4 +1,4 @@
-"""Small EDM v10 fake-omni additions; no geometry re-export or real emitters.
+"""Small EDM v10 fake-omni and directional glow additions; no real emitters.
 
 Record layout checked against the pinned official exporter's FakeOmniLights.
 This writer is limited to root-controlled, argument-luminance source sprites.
@@ -9,25 +9,36 @@ import struct
 
 STRINGS = ('fake_omni_lights2', 'shiftToCamera', 'sizeFactors', 'luminance',
            'model::FakeOmniLightsNode', 'ah6l_lamp_glow')
+SPOT_STRINGS = ('fake_spot_lights2_wdir', 'maxDistance', 'minSizeInPixels',
+                'coneSetup', 'model::FakeSpotLightsNode')
 
 
 def ints(*values):
     return struct.pack('<'+'I'*len(values), *values)
 
 
-def material(pool, argument, luminance, min_pixels, max_distance, shift):
+def material(pool, argument, luminance, min_pixels, max_distance, shift, cone=None):
     """Ten-field material map, including one argument-animated luminance uniform."""
     key = lambda name: ints(pool.index(name))
     identity = [1 if i % 5 == 0 else 0 for i in range(16)]
+    scalar = key('model::Property<float>')
+    vector = key('model::Property<osg::Vec3f>')
+    bias = scalar+key('shiftToCamera')+struct.pack('<f', shift)
+    if cone is None:
+        shader = 'fake_omni_lights2'
+        uniforms = ints(2)+bias+vector+key('sizeFactors')+struct.pack('<3f', min_pixels, max_distance, 0)
+    else:
+        shader = 'fake_spot_lights2_wdir'
+        uniforms = (ints(4)+bias+scalar+key('maxDistance')+struct.pack('<f', max_distance)
+                    +scalar+key('minSizeInPixels')+struct.pack('<f', min_pixels)
+                    +vector+key('coneSetup')+struct.pack('<3f', *cone))
     return (ints(10)+key('BLENDING')+b'\0'+key('DEPTH_BIAS')+struct.pack('<f', 0)
             +key('VERTEX_FORMAT')+ints(27)+b'\0'*27
             +key('TEXTURE_COORDINATES_CHANNELS')+ints(13)+b'\xff'*52
-            +key('MATERIAL_NAME')+key('fake_omni_lights2')+key('NAME')+key('')
+            +key('MATERIAL_NAME')+key(shader)+key('NAME')+key('')
             +key('SHADOWS')+b'\x01'+key('TEXTURES')+ints(1, 0, 0xffffffff)
             +key('ah6l_lamp_glow')+ints(2, 2)+key('')+ints(6)+struct.pack('<16f', *identity)
-            +key('UNIFORMS')+ints(2)+key('model::Property<float>')+key('shiftToCamera')
-            +struct.pack('<f', shift)+key('model::Property<osg::Vec3f>')+key('sizeFactors')
-            +struct.pack('<3f', min_pixels, max_distance, 0)
+            +key('UNIFORMS')+uniforms
             +key('ANIMATED_UNIFORMS')+ints(1)+key('model::AnimatedProperty<float>')
             +key('luminance')+ints(argument, 2)+struct.pack('<dfdf', 0, 0, 1, luminance))
 
@@ -42,6 +53,28 @@ def render_record(pool, name, material_index, lights):
         result += (struct.pack('<3d', *position)
                    +struct.pack('<5fI', uv_start[0], uv_end[1], uv_end[0], uv_start[1], size, 0))
     return result
+
+
+def landing_spot(pool, spec, material_index):
+    """One front-facing sprite on the fixed beam axis, using the white atlas cell."""
+    config = spec['landing_lens']['glow']
+    glow, lamp = spec['source_glow'], spec['lights'][0]
+    if lamp['node'] != 195 or lamp['argument'][1] != 208 or glow['atlas_cells'] != 4:
+        raise ValueError('Review landing lamp attachment, switch and texture')
+    inner, outer = config['inner_deg'], config['outer_deg']
+    if not 0 <= inner < outer < 90:
+        raise ValueError('Expected a forward landing glow cone')
+    cone = (math.cos(math.radians(inner)), math.cos(math.radians(outer)), 0)
+    mat = material(pool, 208, config['luminance'], config['min_pixels'], glow['max_distance'],
+                   glow['shift_to_camera'], cone)
+    name = config['name'].encode('ascii')
+    pitch = math.radians(config['pitch_deg'])
+    # EDM v10 FakeSpotLights: root control, one source, front UVs, no back face.
+    draw = (ints(pool.index('model::FakeSpotLightsNode'), len(name))+name
+            +ints(0, 1, 1, 2, 2, 0, material_index, 1, 0, 0, 0, 0, 0, 1)
+            +struct.pack('<3d5fI', *lamp['position'], .5, 1, .75, 0, config['size'], 0)
+            +struct.pack('<4fB3f', 0, 1, 0, 1, 0, math.cos(pitch), math.sin(pitch), 0))
+    return mat, draw
 
 
 def additions(pool, spec):
