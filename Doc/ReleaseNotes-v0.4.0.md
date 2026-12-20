@@ -1,5 +1,7 @@
 # AH-6L v0.4.0 — The Night Update
 
+**DCS module version:** `0.4.0-ah6l`
+
 The landing light reaches farther, the belly strobe lights the ground without
 flashing through the cockpit, and each crew member can dim their own display.
 You can also fit or remove both displays and the keypad through **Rearm & Refuel**
@@ -63,7 +65,7 @@ See the [exterior lighting guide](ExteriorLighting.md) and
 
 ## Testing and known limits
 
-Single-player checks on **DCS 2.9.34.31370** covered cold and hot starts,
+Single-player checks on the development build in **DCS 2.9.34.31370** covered cold and hot starts,
 airborne display startup, fitting, removal and refitting, both hinges and MODE
 selectors, keypad entry, brightness, TGP video and the independent rearm
 restrictions. The airborne check covered display startup and page selection

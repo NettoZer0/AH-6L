@@ -9,7 +9,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ReleaseCandidateChecks(unittest.TestCase):
     def test_version_and_release_notes_agree(self):
-        self.assertIn('version         = "0.3.0-rc.1-ah6l"', (ROOT/'entry.lua').read_text())
+        version = '0.4.0-ah6l'
+        self.assertIn(f'version         = "{version}"', (ROOT/'entry.lua').read_text())
+        path = 'Doc/ReleaseNotes-v0.4.0.md'
+        readme = (ROOT/'README.md').read_text(encoding='utf-8')
+        self.assertIn(version, readme)
+        self.assertIn(f']({path})', readme)
+        notes = (ROOT/path).read_text(encoding='utf-8')
+        self.assertIn('v0.4.0 — The Night Update', notes)
+        self.assertIn(version, notes)
+
+    def test_previous_release_notes_retain_their_historical_scope(self):
         notes = (ROOT/'Doc/ReleaseNotes-v0.3.0.md').read_text()
         self.assertIn('v0.3.0 beta', notes)
         self.assertIn('0.3.0-rc.1-ah6l', notes)
@@ -20,7 +30,6 @@ class ReleaseCandidateChecks(unittest.TestCase):
         self.assertIn('ATC/AI Radio Menu - Selected ICS Radio', notes)
         self.assertIn('distribution-rights solution', notes)
 
-    def test_previous_release_notes_retain_their_historical_scope(self):
         notes = (ROOT/'Doc/ReleaseNotes-v0.2.1.md').read_text()
         self.assertIn('v0.2.1 beta', notes)
         self.assertIn('251.000 MHz AM', notes)

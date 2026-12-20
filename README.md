@@ -13,15 +13,13 @@ complex projects like a DCS module are built.
 
 Official forums thread: https://forum.dcs.world/topic/394576-new-opensource-ah-6l-helicopter-mod/
 
-**v0.3.0 update:** equipment-level electrical consumption, independent
-oil circuits and thermal response, ELEC/XMSN monitors, manual breakers, optional
-cutoff-axis/idle-stop controls and corrected selected-ICS communication menus when
-easy communication is not enabled.
-See the [draft release notes](Doc/ReleaseNotes-v0.3.0.md) and
-[per-device electrical consumption reference](Doc/ElectricalConsumption.md).
+**v0.4.0 — The Night Update** brings a brighter landing light, selectable
+strobes and independent brightness controls for both displays. Fit or remove
+the displays and keypad together at **Avionics (station 8)** in Rearm & Refuel.
+The optional chin pod stays on station 7.
 
-Current internal test candidate: **0.3.0-rc.1**. Its RC source tag does not announce
-a public download or replace exact-candidate testing.
+Module version: **0.4.0-ah6l**. See the [release notes](Doc/ReleaseNotes-v0.4.0.md)
+for night flying, cockpit setup and changes to older missions.
 
 ## Download and install
 
