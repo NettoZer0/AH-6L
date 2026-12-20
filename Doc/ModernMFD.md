@@ -1,6 +1,12 @@
 # Modern MFD and MFK entry
 
 Enable **Modern MFDs and MFK Installed** in the mission aircraft properties.
+On a cold start both displays are folded and switched off. Use the upper
+hinge fastener to unfold each display, then select **NT** or **DAY** with
+the **MODE** knob once power is available. On a hot start, including an
+airborne start, both displays are unfolded and switched on. The left
+(copilot) display opens on **HSD** and the right (pilot) display on **FLT**.
+
 The pilot and copilot have independent pages but share one MFK scratchpad.
 It stays hidden while empty, including its background. Typing,
 pasting or arming DEL shows it at the bottom centre of both powered, unfolded
@@ -16,9 +22,11 @@ there are no on-screen usage/tutorial prompts. Controls are described below.
 
 Each MFD has its own controls. Right-click the upper-left **MODE** selector
 once from **DAY** to select **NT** (night), twice from **DAY** for **OFF**.
-Left-click to step back up. Use the upper-right **SYM BRT** knob to dim
-(right-click) or brighten (left-click) the whole picture, including the
-attitude display and TGP video. Switching between DAY and NT keeps the knob
+Left-click to step back up. Hover over the upper-right **SYM BRT** knob
+and scroll the mouse wheel, or drag the knob, to adjust the whole picture
+from 15% to 100% of the knob range. This includes the attitude display and
+TGP video. Keyboard and HOTAS bindings still adjust the setting in five-point
+steps. Switching between DAY and NT keeps the knob
 setting. To see that setting or reset it, open **FLT → MENU → DISPLAY**.
 
 **PNL** adjusts the bezel lighting. Lower **BRT** and **CONT** adjust the

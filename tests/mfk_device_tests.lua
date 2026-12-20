@@ -50,6 +50,28 @@ local function context(path,owner,clipboardOn)
     end
     return e
 end
+-- Exercise the real display adapter before the bus is live. Mission start
+-- selects the initial switch positions; supply availability remains separate.
+local function start(birth,installed,expected)
+    local device=context(scripts,'MFD')
+    device.LockOn_Options.init_conditions=birth and {birth_place=birth}
+    device.lfs={writedir=function()return ''end}
+    device.get_aircraft_property_or_nil=function(key)eq(key,'MFDsInstalled');return installed end
+    device.dofile(scripts..'TGP/device.lua')
+    eq(device.AH6LMFD_HOT_START,expected)
+    eq(device.AH6LMFD_DC_AVAILABLE(),false)
+    params.DC_Bus_Voltage=28
+    eq(device.AH6LMFD_DC_AVAILABLE(),installed)
+    eq(device.AH6LMFD_HOT_START,expected)
+    params.DC_Bus_Voltage=0
+end
+start('GROUND_COLD',true,false)
+start('GROUND_HOT',true,true)
+start('AIR_HOT',true,true)
+start('GROUND_HOT',false,nil)
+start('GROUND_COLD',false,nil)
+start(nil,true,nil)
+start('UNKNOWN',true,nil)
 params.DC_Bus_Voltage=28
 for _,side in ipairs({'PILOT','COPILOT'})do
     params['AH6LMFD_'..side..'_POWER']=1;params['AH6LMFD_'..side..'_UNFOLDED']=1
@@ -94,9 +116,20 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     local other=side==1 and 'AH6LMFDL_COPILOT_'or 'AH6LMFDL_PILOT_'
     local child=context(root..'Cockpit/'..(side==1 and'MFD10/'or'MFD10Copilot/'),'BEZEL')
     child.dofile(child.LockOn_Options.script_path..'bridge.lua')
-    child.class_type={BTN=1};child.dofile(child.LockOn_Options.script_path..'clickabledata.lua')
-    contains(child.elements.AH6LL_PNT_SYM.hint,'screen brightness')
+    child.class_type={BTN=1,LEV=3};child.dofile(child.LockOn_Options.script_path..'clickabledata.lua')
+    local knob=child.elements.AH6LL_PNT_SYM
+    contains(knob.hint,'screen brightness');contains(knob.hint,'Scroll')
+    eq(knob.class[1],child.class_type.LEV);eq(#knob.class,1)
+    eq(knob.device,1);eq(knob.action[1],layout.raw_bases[side]+18);eq(knob.arg[1],967)
+    eq(knob.relative[1],false);eq(knob.cycle,false);eq(knob.gain[1],.1)
+    eq(knob.arg_lim[1][1],.15);eq(knob.arg_lim[1][2],1)
+    eq(knob.stop_action,nil);eq(knob.use_release_message,nil)
+    -- Simulate the child bridge forwarding the axis value without a button release.
+    local function turn(value)
+        nav.SetCommand(layout.semantic_base+(side-1)*#layout.controls+18,value)
+    end
     contains(child.elements.AH6LL_PNT_BRT.hint,'TGP camera')
+    eq(child.elements.AH6LL_PNT_BRT.class[1],child.class_type.BTN)
     local detents=dofile(scripts..'MFDL/rig.lua')[name].mode_detent_arguments
     local function check(mode,knob)
         local selector,position=child.AH6LMFDL_DRAW()
@@ -116,23 +149,33 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     click(side,'L1');eq(check('NT',1),night)
     local previous=night
     for step=1,17 do
-        click(side,'SYM',-1)
+        turn(math.max(.15,1-step*.05))
         local value=check('NT',1-step*.05)
         assert(value>0 and value<previous);previous=value
     end
-    click(side,'SYM',-1);eq(check('NT',.15),previous)
+    for _,invalid in ipairs({0,-1,.14,1.01,0/0,math.huge})do
+        turn(invalid);eq(check('NT',.15),previous)
+    end
     click(side,'R1');assert(check('DAY',.15)>previous)
+    turn(.627);local partial=check('DAY',.627)
+    turn(.83);assert(check('DAY',.83)>partial)
+    turn(.627);eq(check('DAY',.627),partial)
+    nav.SetCommand(knob.action[1],1);nav.SetCommand(knob.action[1],1)
+    nav.SetCommand(knob.action[1],0);assert(check('DAY',.677)>partial)
     click(side,'R3');eq(check('DAY',1),1)
     local decrease=3914+(side-1)*5
     nav.SetCommand(decrease,1);nav.SetCommand(decrease,0)
     local reduced=check('DAY',.95);assert(reduced<.95)
     click(side,'PNL',-1);eq(check('DAY',.95),reduced)
     click(side,'B3');eq(check('DAY',.95),reduced)
-    params[m..'UNFOLDED']=0;tick();click(side,'SYM');eq(check('DAY',.95),reduced)
+    params[m..'UNFOLDED']=0;tick();turn(.45);eq(check('DAY',.95),reduced)
     params[m..'UNFOLDED']=1;tick()
+    params[m..'POWER']=0;tick();turn(.45);check('OFF',.95)
+    params[m..'POWER']=1;tick();eq(check('DAY',.95),reduced)
     params.AH6LTGP_INSTALLED=1;params[m..'TGP']=1;click(side,'B2')
     local calls=#rootCalls
-    click(side,'SYM');eq(check('DAY',1),1);eq(#rootCalls,calls)
+    turn(.5);assert(check('DAY',.5)<reduced)
+    turn(1);eq(check('DAY',1),1);eq(#rootCalls,calls)
     click(side,'BRT',-1);eq(rootCalls[calls+1][1],3966);eq(check('DAY',1),1)
     params[m..'TGP']=0;params.AH6LTGP_INSTALLED=0;click(side,'B3');click(side,'PNL')
 end

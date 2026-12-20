@@ -30,6 +30,14 @@ function AH6LTGP_INSTALLED() return inventory.sample(GetDevice) end
 -- are already resolved by the EFM into this bus; never operate their switches.
 local mfd_dc
 local modern=dofile(LockOn_Options.script_path..'Modern/installation.lua')
+-- Initial switch and hinge positions are independent of the first bus sample.
+-- Leave the component defaults intact if no start condition was supplied.
+local birth=LockOn_Options.init_conditions and LockOn_Options.init_conditions.birth_place
+AH6LMFD_HOT_START=nil
+if modern.enabled()then
+    if birth=='GROUND_COLD'then AH6LMFD_HOT_START=false
+    elseif birth=='GROUND_HOT'or birth=='AIR_HOT'then AH6LMFD_HOT_START=true end
+end
 function AH6LMFD_FOLD_AVAILABLE()return modern.enabled()end
 function AH6LMFD_DC_AVAILABLE()
     if not modern.enabled()then return false end

@@ -111,6 +111,18 @@ function M.new(layout,services)
         if not finite(value)then return true end
         local side=math.floor((index-1)/#layout.controls)+1
         local row=layout.controls[(index-1)%#layout.controls+1];local key=row.key;local h=self.heads[side]
+        -- The SYM mouse axis sends successive absolute positions without a
+        -- release. Keyboard/HOTAS still use the separate latched step path.
+        if source=='MOUSE'and key=='SYM'then
+            if value<.15 or value>1 then return true end
+            self:update()
+            local s=services.read(side)
+            if s.power and s.ready and s.dc then
+                if services.input then services.input(side,key,s,h.menu)end
+                h.sym=value
+            end
+            return true
+        end
         if value~=0 and value~=1 and not(value==-1 and row.kind~='button')then return true end
         self:update()
         local presses=h.presses[key]or{};h.presses[key]=presses
