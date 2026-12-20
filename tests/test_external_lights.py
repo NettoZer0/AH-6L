@@ -24,6 +24,11 @@ class ExternalLightChecks(unittest.TestCase):
         cls.current = (ROOT/cls.layout['model']).read_bytes()
         cls.base = builder.original(cls.current, cls.layout)
         cls.tuned = builder.strip_glow(cls.current, cls.layout)
+        cls.landing_layout = copy.deepcopy(cls.layout)
+        del cls.landing_layout['belly_spot']
+        cls.landing_layout['lights'][1]['distance'][1] = .6
+        cls.landing_layout['lights'][2]['distance'][1] = .4
+        cls.landing_tuned = builder.strip_glow(builder.build(cls.base, cls.landing_layout), cls.landing_layout)
 
     def test_selected_model_is_exact_bounded_candidate(self):
         self.assertEqual(builder.sha(self.base), self.layout['baseline_sha256'])
@@ -31,7 +36,7 @@ class ExternalLightChecks(unittest.TestCase):
         self.assertEqual(self.current, builder.build(self.current, self.layout))
         cursor = 0
         edits = builder.edits(self.base, self.layout)
-        self.assertEqual(len(edits), 16)
+        self.assertEqual(len(edits), 20)
         for offset, old, new in edits:
             self.assertEqual(self.tuned[cursor:offset], self.base[cursor:offset])
             self.assertEqual(self.base[offset:offset+len(old)], old)
@@ -61,16 +66,60 @@ class ExternalLightChecks(unittest.TestCase):
             points = [struct.unpack_from('<3f', self.base, start+44+4*stride*i) for i in range(count)]
             self.assertLess(max(max(axis)-min(axis) for axis in zip(*points)), .035)
 
-    def test_landing_record_preserved_and_spill_limited(self):
+    def test_landing_record_preserved_and_nav_spill_limited(self):
         row = builder.inventory(self.base)[0]
         start, end = row['body'], builder.inventory(self.base)[1]['body']-len('Tail strobe')-8
         expected = bytearray(self.base[start:end])
         struct.pack_into('<f', expected, 85, 1.2086882591247559)
         struct.pack_into('<f', expected, 121, 120)
         self.assertEqual(self.tuned[start:end], expected, 'Preserve entire accepted landing record')
-        for row in builder.inventory(self.tuned)[1:]:
+        for row in builder.inventory(self.tuned)[3:]:
             self.assertLessEqual(row['distance'], .61)
             self.assertLess(row['brightness'], .5)
+
+    def test_belly_spot_matches_exporter_and_preserves_prior_trials(self):
+        # Full EDM offset. Reference light exported independently with EDM v10,
+        # remapping only its string pool indices and transform reference.
+        body = 93326
+        record = self.current[body:body+150]
+        self.assertEqual(builder.sha(record), 'b29987ec4cb19c87c88aff804dd956d057c1524135706562fcd59676614492ef')
+        self.assertEqual(record[24], 1)
+        self.assertEqual(struct.unpack_from('<f', record, 133)[0], 0)
+        prior = bytearray(self.current)
+        prior[body+24] = 0
+        struct.pack_into('<If', prior, body+93, 75, 0)
+        struct.pack_into('<If', prior, body+105, 76, 0)
+        struct.pack_into('<f', prior, body+133, 1)
+        self.assertEqual(builder.sha(prior), self.layout['ground_trial_sha256'])
+        self.assertEqual(builder.build(bytes(prior), self.layout), self.current)
+        # Only two ranges changed between the landing trial and the omni trial.
+        for offset, before, after in ((93276, .6, 3.5), (93447, .4, 4.5)):
+            self.assertEqual(struct.unpack_from('<f', prior, offset)[0], after)
+            struct.pack_into('<f', prior, offset, before)
+        self.assertEqual(builder.sha(prior), self.layout['landing_trial_sha256'])
+        self.assertEqual(builder.build(bytes(prior), self.layout), self.current)
+        self.assertEqual(builder.strip_glow(bytes(prior), self.layout), self.landing_tuned)
+
+    def test_red_strobe_ranges_cover_ground_beyond_the_skids(self):
+        # Approximate parked ground plane using the gear heights in AH-6L.lua.
+        # Geometric reach only; DCS determines falloff, occlusion and visibility.
+        tail, belly = builder.inventory(self.tuned)[1:3]
+        axis = struct.unpack_from('<3d', self.tuned, 63543+2*164+36)
+        outer = struct.unpack_from('<f', self.tuned, belly['body']+97)[0]/2
+        inner = struct.unpack_from('<f', self.tuned, belly['body']+109)[0]/2
+        self.assertTrue(0 < inner < outer < math.pi/2)
+        # Even the upper edge of the cone stays below the fixture plane.
+        self.assertLess(math.acos(-axis[1])+outer, math.pi/2)
+        for light, probes in ((tail, [(-4.8, -1.78, 1.5)]),
+                              (belly, [(4, -1.78, 0), (1, -1.78, -2.5), (1, -1.78, 2.5)])):
+            self.assertEqual(struct.unpack_from('<3f', self.tuned, light['body']+37), (1, 0, 0))
+            self.assertAlmostEqual(light['brightness'], .45)
+            origin = self.layout['lights'][light['node']-195]['position']
+            for point in probes:
+                self.assertLess(math.dist(origin, point), light['distance'])
+                if light is belly:
+                    direction = [(v-o)/math.dist(origin, point) for v, o in zip(point, origin)]
+                    self.assertGreater(sum(a*b for a, b in zip(axis, direction)), math.cos(outer))
 
     def test_beacons_reassign_only_existing_lens_faces_and_follow_their_own_argument(self):
         # Decode the actual candidate, independently of the writer's inverse.
@@ -235,12 +284,12 @@ class ExternalLightChecks(unittest.TestCase):
     def test_only_eight_nav_values_changed_since_accepted_beacon_trial(self):
         # Independent offsets in the accepted position-light EDM before adding the nose lens.
         # Restoring these fields must recover the entire tested beacon model.
-        previous = copy.deepcopy(self.layout)
+        previous = copy.deepcopy(self.landing_layout)
         del previous['landing_lens']
         prior = bytearray(builder.build(self.base, previous))
         self.assertEqual(builder.sha(prior), self.layout['position_trial_sha256'])
         self.assertEqual(builder.original(bytes(prior), self.layout), self.base)
-        self.assertEqual(builder.strip_glow(bytes(prior), self.layout), self.tuned)
+        self.assertEqual(builder.strip_glow(bytes(prior), self.layout), self.landing_tuned)
         for offset, before, after in (
                 (4349, 40, 160), (5223, 160, 480), (6534, 160, 800),
                 (9434, 6, 9), (9490, 40, 480),
@@ -253,7 +302,7 @@ class ExternalLightChecks(unittest.TestCase):
                          '206ab39eabe7f6c244baaa9edf8b582890f3b942b1ed121d40cd4929605ff72e')
 
     def test_lens_trials_recover_and_retain_point_lights(self):
-        previous = copy.deepcopy(self.layout)
+        previous = copy.deepcopy(self.landing_layout)
         del previous['landing_lens']
         for lens, peak in zip(previous['nav_lenses'], (40, 160, 160)):
             lens['peak'][1] = peak
@@ -268,7 +317,7 @@ class ExternalLightChecks(unittest.TestCase):
         self.assertEqual(builder.sha(prior), self.layout['zoom_trial_sha256'])
         self.assertEqual(builder.original(prior, self.layout), self.base)
         old = builder.strip_glow(prior, self.layout)
-        self.assertEqual(old[builder.MATERIAL_END:], self.tuned[builder.MATERIAL_END:])
+        self.assertEqual(old[builder.MATERIAL_END:], self.landing_tuned[builder.MATERIAL_END:])
         # Compare projected widths before scattering at two image scales.
         def width(group, pixels_per_metre):
             return max(group['min_pixels'], 2*group['size']*pixels_per_metre)

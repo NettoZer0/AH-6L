@@ -52,9 +52,14 @@ tail white. Both beacons use a sixteen-pixel
 minimum, glow luminance 2560 and lens peak 1440. These sizes describe the full
 sprite before transparency, depth testing and scattering.
 
-The real point lights provide limited local reflections: brightness scale 0.25
-for position lights and 0.45 for beacons, with 0.6 m reach (0.4 m for the belly
-beacon). The original trial used 3 m reach.
+The red lights flash with the beacon lenses at brightness scale 0.45.
+The tail beacon reaches 3.5 m. In **NORM / BOTH** the belly beacon casts a
+wide red flash below the aircraft, reaching 4.5 m. Its 170° cone points
+straight down, with a soft edge ending 5° below the aircraft's horizontal
+plane. This keeps the cabin above the beam. The belly light has no specular
+highlights. The lens and glow remain visible from the side in flight.
+Select **TOP** to suppress the belly flash. Position lights retain their
+local 0.6 m reach and brightness scale 0.25.
 
 These are candidate **visual settings**, not electrical watts, measured candela
 or a guaranteed visibility distance. Source glow, day/night balance, lens depth
@@ -69,7 +74,8 @@ IR lighting system. See [electrical consumption](ElectricalConsumption.md).
 ## Asset preservation and testing
 
 `Assets/Source/ExteriorLights/layout.json` pins the inherited model and tuning.
-`Assets/Tools/exterior_lights.py` adjusts sixteen light properties.
+`Assets/Tools/exterior_lights.py` tunes the existing light records, including
+the belly beacon's downward cone.
 `beacon_lenses.py` moves 78 existing triangles per beacon into separate emissive
 draws. The vertices retain their positions, normals, UVs and model controls.
 The tool can rejoin those triangles and recover the original model hash.

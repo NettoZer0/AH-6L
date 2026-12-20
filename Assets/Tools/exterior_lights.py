@@ -8,6 +8,7 @@ No installation or full model re-export.
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import struct
 import sys
@@ -135,6 +136,23 @@ def inventory(data):
     return rows
 
 
+def belly_spot_edits(body, matrix, config):
+    """Shield the cabin using the belly fixture's existing downward axis."""
+    require(math.dist(matrix[:3], (0, -1, 0)) < 1e-6, 'Expected downward belly strobe')
+    angle, blend = config['outer_deg'], config['blend']
+    require(0 < angle <= 170 and 0 < blend < 1, 'Invalid belly strobe cone')
+    # EDM v10 stores full angles. The exporter applies blend to the cone's
+    # radius after rounding the outer angle to float32.
+    outer = struct.unpack('<f', struct.pack('<f', math.radians(angle)))[0]
+    inner = 2*math.atan(math.tan(outer/2)*(1-blend))
+    # Same-length light records. Replace the omni phi/theta placeholders
+    # with the spot angle properties and disable specular glints.
+    return [(body+24, b'\x00', b'\x01'),
+            (body+93, struct.pack('<If', 75, 0), struct.pack('<If', 73, outer)),
+            (body+105, struct.pack('<If', 76, 0), struct.pack('<If', 74, inner)),
+            (body+133, struct.pack('<f', 1), struct.pack('<f', 0))]
+
+
 def edits(data, spec):
     require(spec['schema'] == 1 and len(data) == spec['baseline_bytes'], 'Unreviewed model size/schema')
     rows = inventory(data)
@@ -147,6 +165,8 @@ def edits(data, spec):
                 and data[transform+8:transform+28] == b'Fake Light Transform', 'Changed light placement node')
         matrix = struct.unpack_from('<16d', data, transform+36)
         require(list(matrix[12:15]) == config['position'], 'Changed measured light position')
+        if row['node'] == 197 and 'belly_spot' in spec:
+            changes.extend(belly_spot_edits(row['body'], matrix, spec['belly_spot']))
         for field, offset, fmt in (('argument', 57, '<I'), ('brightness', 85, '<f'), ('distance', 121, '<f')):
             old, new = config[field]
             if old != new:
@@ -168,7 +188,8 @@ def original(data, spec):
     # the baseline values; only the current model must match today's tuning.
     historical = digest in (spec['previous_candidate']['sha256'], spec['first_glow_sha256'],
                              spec['first_lens_sha256'], spec['zoom_trial_sha256'],
-                             spec['beacon_trial_sha256'], spec['position_trial_sha256'])
+                             spec['beacon_trial_sha256'], spec['position_trial_sha256'],
+                             spec['landing_trial_sha256'], spec['ground_trial_sha256'])
     candidate = data
     if len(data) != spec['baseline_bytes']:
         data = strip_glow(data, spec)
@@ -210,9 +231,9 @@ def main():
     receipt = {'baseline_sha256': spec['baseline_sha256'], 'input_sha256': sha(data),
                'output_sha256': sha(result), 'bytes': len(result),
                'edits': [{'offset': p, 'before': a.hex(), 'after': b.hex()} for p, a, b in edits(original(data, spec), spec)],
-               'source_glow': spec['source_glow'], 'texture_sha256': sha(atlas),
-                'landing_lens': spec['landing_lens'],
-                'scope': 'Four sprite groups and three emissive lenses. Reassigned 78 triangles per beacon and 494 on the nose. Positions, UVs, controls and tested landing record preserved. DCS visual check pending.'}
+                'source_glow': spec['source_glow'], 'texture_sha256': sha(atlas),
+                'landing_lens': spec['landing_lens'], 'belly_spot': spec['belly_spot'],
+                'scope': 'Downward belly strobe, four sprite groups and three emissive lenses. Positions, UVs, controls and tested landing record preserved. DCS visual check pending.'}
     (output/'light-tuning.json').write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(receipt, indent=2))
 
