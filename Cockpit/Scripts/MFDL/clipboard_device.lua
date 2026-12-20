@@ -9,6 +9,7 @@ local function param(key)
 end
 function AH6L_CLIPBOARD_CONTEXT(channel)
     if not clipboardEnabled or(channel~='MFK'and channel~='TNL')then return''end
+    if channel=='MFK'and get_param_handle('AH6L_AVIONICS_KIT'):get()~=1 then return''end
     local token=param(channel..'_READY'):get()
     return type(token)=='string'and token or''
 end

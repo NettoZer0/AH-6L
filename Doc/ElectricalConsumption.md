@@ -100,8 +100,9 @@ See [external-light controls and visual limits](ExteriorLighting.md).
 
 ## Modern displays and shared sensor
 
-These are DC electronic loads. Heads/keypad require the mission property
-**Modern MFDs and MFK Installed**; a non-installed modern cockpit requests zero.
+These are DC electronic loads. The two displays and keypad require the
+[avionics kit](ModernMFD.md) on station 8. An empty station requests zero
+even when the mission permits installation.
 
 | Group | Input W | DC A at 28 V | Demand and basis |
 | --- | --- | --- | --- |
@@ -112,7 +113,7 @@ These are DC electronic loads. Heads/keypad require the mission property
 
 For an unfolded powered head, the budget is `35 + 15 × brightness` W, with
 brightness from 0 to 1. Local OFF removes head demand; folding it does not.
-Sensor demand requires the physical chin-turret loadout and at least one locally
+Sensor demand requires a permitted chin turret on station 7 and at least one locally
 powered head on TGP with that head's breaker CLOSED. The request does not require
 that head to be unfolded. Two TGP heads still request **one** turret, not two.
 Opening SENSOR removes the turret load independently of display installation.

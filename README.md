@@ -343,8 +343,10 @@ does not claim to possess missing original authoring files.
 
 - **The damage model, sounds and modern MFD features are very early WIP**, not
   finished systems. Expect incomplete implementation and ongoing changes.
-- Enable **Modern MFDs and MFK Installed** in mission aircraft properties for the
-  modern cockpit. Keep the supplied Lua/DLL/model set together.
+- **Allow MFD and MFK installation** and **Allow TGP installation** both
+  default to **Yes**. Select **Modern avionics - 2 MFDs and MFK** on station 8
+  (**Avionics**) and the optional chin pod on station 7. Keep the supplied
+  Lua/DLL/model set together.
 - [Modern MFD/MFK guide](Doc/ModernMFD.md): type in the shared bottom scratchpad,
   then select a compatible field. CLR clears, DEL arms one-shot field clearing;
   ENT does not submit. HSD facilities offer cycling type filters and scratchpad search.

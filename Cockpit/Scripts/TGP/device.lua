@@ -24,12 +24,23 @@ function AH6LTERRAIN_RANGE(x,y,z,dx,dy,dz)
 end
 
 local inventory=dofile(LockOn_Options.script_path..'TGP/loadout.lua')
-function AH6LTGP_INSTALLED() return inventory.sample(GetDevice) end
+local modern=dofile(LockOn_Options.script_path..'Modern/installation.lua')
+function AH6LTGP_INSTALLED() return modern.tgpAllowed() and inventory.sample(GetDevice) end
+function AH6LMFD_INSTALLED() return modern.sample(GetDevice) end
+
+-- Transition samples only. A child may update one tick after the request.
+-- -1 means no model write; the reported commands cannot confirm rendering.
+local mountReports=0
+function AH6LMFD_MOUNT_STATUS(fitted,pilot,copilot,keypad)
+    if mountReports>=64 or type(log)~='table'or type(log.write)~='function'then return end
+    mountReports=mountReports+1
+    log.write('AH6L_AVIONICS',log.INFO,string.format(
+        'kit=%d arg928 writes: pilot=%d copilot=%d mfk=%d',fitted,pilot,copilot,keypad))
+end
 
 -- Read-only authoritative supply gate. Battery, generator and external power
 -- are already resolved by the EFM into this bus; never operate their switches.
 local mfd_dc
-local modern=dofile(LockOn_Options.script_path..'Modern/installation.lua')
 -- Initial switch and hinge positions are independent of the first bus sample.
 -- Leave the component defaults intact if no start condition was supplied.
 local birth=LockOn_Options.init_conditions and LockOn_Options.init_conditions.birth_place
@@ -38,9 +49,9 @@ if modern.enabled()then
     if birth=='GROUND_COLD'then AH6LMFD_HOT_START=false
     elseif birth=='GROUND_HOT'or birth=='AIR_HOT'then AH6LMFD_HOT_START=true end
 end
-function AH6LMFD_FOLD_AVAILABLE()return modern.enabled()end
+function AH6LMFD_FOLD_AVAILABLE()return AH6LMFD_INSTALLED()end
 function AH6LMFD_DC_AVAILABLE()
-    if not modern.enabled()then return false end
+    if not AH6LMFD_INSTALLED()then return false end
     local ok,value=pcall(function()
         if not mfd_dc then mfd_dc=get_param_handle('DC_Bus_Voltage')end
         return mfd_dc:get()

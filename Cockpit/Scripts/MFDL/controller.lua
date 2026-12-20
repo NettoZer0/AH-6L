@@ -4,9 +4,12 @@
 local M={}
 local function finite(v)return type(v)=='number'and v==v and math.abs(v)<math.huge end
 local function clamp(v,a,b)return math.max(a,math.min(b,v))end
+local function newHead()
+    return {menu='MAIN',sym=1,pnl=.7,mode=0,down={},presses={},held={},headingHeld={},notice='',page=nil}
+end
 function M.new(layout,services)
     local c={heads={},owners={},layout=layout,services=services}
-    for side=1,2 do c.heads[side]={menu='MAIN',sym=1,pnl=.7,mode=0,down={},presses={},held={},headingHeld={},notice='',page=nil}end
+    for side=1,2 do c.heads[side]=newHead()end
     function c:release(side,key)
         local h=self.heads[side]
         if h.headingHeld[key]then
@@ -27,6 +30,14 @@ function M.new(layout,services)
         -- Keep physical down latches until release: page/unfold must NOT acquire
         -- a key already held while its old context was unavailable.
         h.menu='MAIN'
+    end
+    function c:remove()
+        -- Removed controls can no longer send releases. Clear their latches
+        -- only on physical removal, never on a fold or power interruption.
+        for side=1,2 do
+            self:cancel(side)
+            self.heads[side]=newHead()
+        end
     end
     function c:update()
         for side=1,2 do

@@ -56,9 +56,17 @@ local function start(birth,installed,expected)
     local device=context(scripts,'MFD')
     device.LockOn_Options.init_conditions=birth and {birth_place=birth}
     device.lfs={writedir=function()return ''end}
-    device.get_aircraft_property_or_nil=function(key)eq(key,'MFDsInstalled');return installed end
+    device.GetDevice=function(id)
+        eq(id,2)
+        return {get_station_info=function()return nil end}
+    end
+    device.get_aircraft_property_or_nil=function(key)
+        if key=='AllowMFDInstallation'then return nil end
+        eq(key,'MFDsInstalled');return installed
+    end
     device.dofile(scripts..'TGP/device.lua')
     eq(device.AH6LMFD_HOT_START,expected)
+    eq(device.AH6LMFD_INSTALLED(),installed)
     eq(device.AH6LMFD_DC_AVAILABLE(),false)
     params.DC_Bus_Voltage=28
     eq(device.AH6LMFD_DC_AVAILABLE(),installed)
@@ -68,10 +76,11 @@ end
 start('GROUND_COLD',true,false)
 start('GROUND_HOT',true,true)
 start('AIR_HOT',true,true)
-start('GROUND_HOT',false,nil)
-start('GROUND_COLD',false,nil)
+start('GROUND_HOT',false,true)
+start('GROUND_COLD',false,false)
 start(nil,true,nil)
 start('UNKNOWN',true,nil)
+params.AH6L_AVIONICS_KIT=1
 params.DC_Bus_Voltage=28
 for _,side in ipairs({'PILOT','COPILOT'})do
     params['AH6LMFD_'..side..'_POWER']=1;params['AH6LMFD_'..side..'_UNFOLDED']=1
@@ -117,6 +126,28 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     local child=context(root..'Cockpit/'..(side==1 and'MFD10/'or'MFD10Copilot/'),'BEZEL')
     child.dofile(child.LockOn_Options.script_path..'bridge.lua')
     child.class_type={BTN=1,LEV=3};child.dofile(child.LockOn_Options.script_path..'clickabledata.lua')
+    -- A rearmed head starts folded. Its hinge stays accessible while
+    -- the moving pick volumes must be refreshed at the open position.
+    local hidden,updates={},{}
+    child.get_clickable_element_reference=function(id)
+        return {hide=function(_,value)hidden[id]=value end,
+                update=function()updates[id]=(updates[id]or 0)+1 end}
+    end
+    local function pose(fitted,open)
+        params.AH6L_AVIONICS_KIT=fitted
+        params[m..'UNFOLDED']=open
+        child.AH6LMFDL_DRAW()
+        for id in pairs(child.elements)do
+            local fixed=id=='AH6LL_PNT_FOLD_NUT'or id=='AH6LL_PNT_FOLD_HINGE'
+            eq(hidden[id],fitted==0 or (not fixed and open==0))
+        end
+    end
+    pose(0,0);pose(1,0);pose(1,1);pose(1,1)
+    eq(updates.AH6LL_PNT_MODE,2)
+    pose(1,0);pose(1,1)
+    eq(updates.AH6LL_PNT_MODE,4)
+    eq(updates.AH6LL_PNT_FOLD_HINGE,2)
+    pose(0,1);pose(1,1)
     local knob=child.elements.AH6LL_PNT_SYM
     contains(knob.hint,'screen brightness');contains(knob.hint,'Scroll')
     eq(knob.class[1],child.class_type.LEV);eq(#knob.class,1)
@@ -355,6 +386,24 @@ assert(not frame(2,'TARGET_NAME'):find('FIND',1,true))
 typeText('BBBB');click(2,'L5');contains(frame(2,'TARGET_NAME'),'FIND BBBB');contains(frame(2,'ROW1'),'BBBB')
 click(1,'B3');click(1,'R1');click(1,'L5');contains(frame(1,'TARGET_NAME'),'FILTER ALL');contains(frame(1,'TARGET_NAME'),'2 FOUND')
 assert(not frame(1,'TARGET_NAME'):find('FIND',1,true))
+-- Pull the complete kit with the bus live and a key held. Even a stale
+-- display power sample must not permit hidden controls or clipboard input.
+key('CLR');typeText('ABC');tick()
+token=bridge.AH6L_CLIPBOARD_CONTEXT('MFK');contains(token,'MFK:SP:')
+nav.SetCommand(layout.semantic_base+13,1)
+producer.SetCommand(keys.A.press,1)
+local events=params.AH6LMFK_KEY_SEQ
+params.AH6L_AVIONICS_KIT=0
+assert(not bridge.AH6L_CLIPBOARD_DELIVER('MFK',token,'STALE'))
+tick();tick()
+eq(params.AH6LMFK_AVAILABLE,0);eq(params.AH6LMFK_SCRATCH_ACTIVE,0)
+local commands=#rootCalls
+key('A');click(1,'B2');tick()
+eq(params.AH6LMFK_KEY_SEQ,events);eq(#rootCalls,commands)
+params.AH6L_AVIONICS_KIT=1;tick();tick()
+key('A');tick();eq(params.AH6LMFK_KEY_SEQ,events+1)
+eq(params.AH6LMFK_SCRATCH,'SP A_')
+click(1,'B1');assert(#rootCalls>commands)
 local current=params.AH6LMFK_KEY_SEQ;params.AH6LMFK_KEY_SEQ=current-1;tick();contains(params.AH6LMFK_COPILOT_STATUS,'INPUT CANCELLED')
 params.AH6LMFK_KEY_SEQ=current;tick();params.AH6LMFK_KEY_SEQ=0/0;tick();contains(params.AH6LMFK_COPILOT_STATUS,'SEQUENCE INVALID')
 eq(owners.AH6LMFK_AVAILABLE,'KEYPAD');eq(owners.AH6LMFK_SCRATCH_AVAILABLE,'NAV')

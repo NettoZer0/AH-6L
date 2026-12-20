@@ -78,6 +78,16 @@ local tgpLoadout=tgpEquipment.loadout(tgpConfig)
 tgpLoadout.Picture=current_mod_path..'/TGPExteriorRuntimeAssets/UI/'..tgpLoadout.Picture
 declare_loadout(tgpLoadout)
 
+-- Internal equipment: the three cockpit models own all visible geometry.
+-- Keep the previous installation's mass accounting pending measured kit data.
+local kit=dofile(current_mod_path..'/Cockpit/Scripts/Modern/installation.lua')
+declare_loadout({
+    category=CAT_PODS, CLSID=kit.CLSID, attribute={4,15,44,WSTYPE_PLACEHOLDER},
+    displayName=_('Modern avionics - 2 MFDs and MFK'), Count=1,
+    Picture=current_mod_path..'/MFD10RuntimeAssets/UI/AvionicsKit.png',
+    Weight=0, Cx_pil=0, Elements={},
+})
+
 dofile(current_mod_path..'/AH-6L.lua')
 dofile(current_mod_path..'/Weapons/AH6LWeapons.lua')
 dofile(current_mod_path..'/Weapons/FictionalCannons.lua') -- unique AH-6L stores; stock Gazelle guns unchanged

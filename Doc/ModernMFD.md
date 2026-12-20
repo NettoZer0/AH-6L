@@ -1,11 +1,47 @@
 # Modern MFD and MFK entry
 
-Enable **Modern MFDs and MFK Installed** in the mission aircraft properties.
+## Select equipment
+
+In the Mission Editor, set the permissions for the aircraft, then choose its
+starting equipment in the loadout. **Yes** lets the pilot choose the item.
+**No** forces the station empty.
+
+| Aircraft property | Default | Loadout station | Item |
+| --- | --- | --- | --- |
+| Allow MFD and MFK installation | Yes | 8 — Avionics | Modern avionics - 2 MFDs and MFK |
+| Allow TGP installation | Yes | 7 — TGP | MX-15D chin mount |
+
+The kit includes both displays, their brackets and the keypad. You can fly
+with the displays alone. A pod alone has no display for its video. The kit
+keeps the previous cockpit mass accounting with zero additional store mass
+and drag pending measured data.
+
+The Mission Editor fills missing permissions with **Yes** and preserves any
+saved **No**. Older loadouts have no station 8 selection. To start with the
+displays fitted, add the kit before saving. If DCS supplies the old checked
+installation box and leaves the new permission unset, the displays remain fitted.
+
+## Start and rearm
+
 On a cold start both displays are folded and switched off. Use the upper
 hinge fastener to unfold each display, then select **NT** or **DAY** with
 the **MODE** knob once power is available. On a hot start, including an
 airborne start, both displays are unfolded and switched on. The left
 (copilot) display opens on **HSD** and the right (pilot) display on **FLT**.
+
+At a servicing location, open **Ground Crew → Rearm & Refuel**. Right-click
+**Avionics** and select **PODS → Modern avionics - 2 MFDs and MFK** or
+**Remove Payload**, then confirm. Wait for the ground crew to finish before
+requesting another change. If the kit has not appeared, reopen the menu and
+check that the Avionics station actually contains the kit.
+
+A newly fitted kit starts folded and off, even with the engine running.
+The folded display on the far side can be hard to see from the pilot seat.
+Use the copilot seat to reach its hinge. Removing the kit clears pending input,
+removes its electrical demand and hides both displays and the keypad.
+The TGP can stay on the aircraft.
+
+## Enter data
 
 The pilot and copilot have independent pages but share one MFK scratchpad.
 It stays hidden while empty, including its background. Typing,

@@ -89,7 +89,7 @@ return function(dev)
             or(radio=='ARC210'and(mode==3 or mode==4))
         if radio and txMode and get('AH6L_PTT_HELD')==1 and r[radio]>0 then r[radio]=2 end
         local complete=true;local sensorRequested=false
-        if installed.enabled()then
+        if installed.sample(GetDevice)then
             complete=get('AH6L_ELECTRICAL_ADAPTER_SCHEMA')==1
             r.KEYPAD=1
             for _,side in ipairs({'PILOT','COPILOT'})do
@@ -104,7 +104,7 @@ return function(dev)
             end
         end
         -- Physical loadout inventory, not the native sensor's power-gated output.
-        if sensorRequested and sensor.sample(GetDevice)then
+        if sensorRequested and installed.tgpAllowed()and sensor.sample(GetDevice)then
             r.SENSOR=1
             if get('AH6LCAMERA_LASER_STATE')==1 then r.SENSOR=2 end
         end

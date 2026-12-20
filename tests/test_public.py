@@ -31,7 +31,7 @@ class PublicChecks(unittest.TestCase):
 
     def test_runtime_manifest_is_complete_and_contains_no_build_artifacts(self):
         names = json.loads((ROOT/'Build/runtime.json').read_text())['files']
-        self.assertEqual(len(names), 419)  # Breaker-panel Lua modules and procedural source-glow atlas.
+        self.assertEqual(len(names), 420)  # Includes the avionics kit loadout icon.
         self.assertEqual(len(set(n.casefold() for n in names)), len(names))
         self.assertIn('LICENSE', names)
         self.assertIn('README.md', names)

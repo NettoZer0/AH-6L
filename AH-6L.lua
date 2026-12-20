@@ -583,7 +583,12 @@ AH6L = {
 		  weightWhenOn = 5,
 		  arg = 1004,
 		},
-		{id = "MFDsInstalled", control = "checkbox", label = _("Modern MFDs and MFK Installed"), defValue = false},
+		{id = "AllowMFDInstallation", control = "comboList", label = _("Allow MFD and MFK installation"),
+		 values = {{id=0, dispName=_("No")}, {id=1, dispName=_("Yes")}}, defValue=1, wCtrl=100,
+		 forcedPylons = {[0] = {[8] = "<CLEAN>"}}},
+		{id = "AllowTGPInstallation", control = "comboList", label = _("Allow TGP installation"),
+		 values = {{id=0, dispName=_("No")}, {id=1, dispName=_("Yes")}}, defValue=1, wCtrl=100,
+		 forcedPylons = {[0] = {[7] = "<CLEAN>"}}},
 	},
 }
 
@@ -593,5 +598,9 @@ do
     local tgpConfig=dofile(current_mod_path..'/TGPExteriorRuntimeAssets/config.lua')
     tgpConfig.provisional_mount_aircraft_m=dofile(current_mod_path..'/TGPExteriorRuntimeAssets/placement.lua')
     dofile(current_mod_path..'/TGPExteriorRuntimeAssets/equipment.lua').addStation(AH6L,tgpConfig)
+    local kit=dofile(current_mod_path..'/Cockpit/Scripts/Modern/installation.lua')
+    AH6L.Pylons[8]=pylon(8,0,0,0,0,
+        {DisplayName=_('Avionics'),use_full_connector_position=false},
+        {{CLSID='<CLEAN>'},{CLSID=kit.CLSID}})
 end
 add_aircraft(AH6L)

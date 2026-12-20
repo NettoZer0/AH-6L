@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import unittest
 
@@ -49,6 +50,25 @@ class MFKChecks(unittest.TestCase):
 
     def test_actual_keypad_nav_and_clipboard_devices(self):
         self.run_lua('mfk_device_tests.lua')
+
+    def test_loadout_permissions_and_rearm(self):
+        self.run_lua('avionics_kit_tests.lua')
+
+    def test_kit_models_toggle_visibility_at_fixed_mounts(self):
+        names = json.loads((ROOT/'Build/runtime.json').read_text())['files']
+        self.assertIn('MFD10RuntimeAssets/UI/AvionicsKit.png', names)
+        models = [n for n in names if n.endswith('.edm') and n.startswith(('MFD10RuntimeAssets/', 'MFKRuntimeAssets/'))]
+        self.assertEqual(len(models), 3)
+        for path in models:
+            data = (ROOT/path).read_bytes()
+            pool = data[9:9+struct.unpack_from('<I', data, 5)[0]].split(b'\0')
+            self.assertIn(b'model::ArgVisibilityNode', pool)
+            start = data.index(b'v_AH6L_AvionicsKit') + 30
+            arg, count, lo, hi = struct.unpack_from('<IIdd', data, start)
+            self.assertEqual((arg, count), (928, 1))
+            self.assertTrue(0 < lo < 1 < hi)
+            self.assertNotIn(b'al_AH6L_AvionicsKit', data)
+            self.assertEqual(data.count(b'_PNT_'), 44 if path.startswith('MFK') else 23)
 
     def test_both_heads_all_page_drawing_contracts(self):
         self.run_lua('mfk_drawing_tests.lua')

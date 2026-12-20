@@ -158,14 +158,27 @@ end
 -- Real demand publisher / manual breaker controls, independent of delivered ON.
 local requestEnv=device('command_defs.lua');local args={}
 requestEnv.get_cockpit_draw_argument_value=function(n)return args[n]or 0 end
-requestEnv.get_aircraft_property_or_nil=function()return true end
-requestEnv.GetDevice=function()return {get_station_info=function()return {CLSID='{AH6L_MX15D_CHIN}',count=1}end}end
+local permissions={AllowMFDInstallation=1,AllowTGPInstallation=1}
+local equipment={[6]={CLSID='{AH6L_MX15D_CHIN}',count=1},[7]={CLSID='{AH6L_MFD_MFK_KIT}',count=1}}
+requestEnv.get_aircraft_property_or_nil=function(key)return permissions[key]end
+requestEnv.GetDevice=function()return {get_station_info=function(_,index)return equipment[index]end}end
 local owner=requestEnv.dofile(scripts..'Systems/ElectricalRequests.lua')({listen_command=function()end})
 owner:reset();args[90]=1;args[98]=.25;args[107]=4/6;args[159]=1;args[73]=1
 values.AH6L_ELECTRICAL_ADAPTER_SCHEMA=1
 values.AH6LMFD_PILOT_REQUESTED_POWER=1;values.AH6LMFD_PILOT_UNFOLDED=1;values.AH6LMFD_PILOT_PAGE=0
 values.AH6LMFD_COPILOT_REQUESTED_POWER=1;values.AH6LMFD_COPILOT_UNFOLDED=1;values.AH6LMFD_COPILOT_PAGE=0
 owner:update();assert(values.ELEC_REQUEST_SCHEMA==1 and values.ELEC_REQUEST_SENSOR==1)
+for _,field in ipairs({'AllowTGPInstallation','AllowMFDInstallation'})do
+    permissions[field]=0;owner:update()
+    assert(values.ELEC_REQUEST_SENSOR==0)
+    assert(values.ELEC_REQUEST_KEYPAD==(field=='AllowTGPInstallation'and 1 or 0))
+    permissions[field]=1
+end
+equipment[7].count=0;owner:update()
+for _,name in ipairs({'SENSOR','KEYPAD','MFD_PILOT','MFD_COPILOT'})do assert(values['ELEC_REQUEST_'..name]==0)end
+equipment[7].count=1;equipment[6].count=0;owner:update()
+assert(values.ELEC_REQUEST_SENSOR==0 and values.ELEC_REQUEST_KEYPAD==1 and values.ELEC_REQUEST_MFD_PILOT>0)
+equipment[6].count=1;owner:update()
 assert(values.ELEC_REQUEST_ARC182==1 and values.ELEC_REQUEST_ARC210==1 and values.ELEC_REQUEST_LANDING==1)
 values.AH6L_PTT_HELD=1;values.AH6L_PTT_ROUTED_DEVICE=18;owner:update();assert(values.ELEC_REQUEST_ARC182==2)
 args[98]=.75;owner:update();assert(values.ELEC_REQUEST_ARC182==1,'DF request is not TX')

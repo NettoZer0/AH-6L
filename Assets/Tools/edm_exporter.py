@@ -7,6 +7,34 @@ import sys
 PIN = '8562a71d07707a3194ddee4ad1fcf8e4a44ab50b'
 
 
+def removable_avionics(model, scene):
+    """Wrap all geometry and pick connectors in the same installation argument."""
+    import bpy
+    objects = list(model.all_objects)
+    original = {obj: obj.matrix_world.copy() for obj in objects}
+    mount = bpy.data.objects.new('AH6L_AvionicsKit', None)
+    model.objects.link(mount)
+    for obj in objects:
+        if obj.parent is None:
+            obj.parent = mount
+        else:
+            assert obj.parent in original, obj.name
+    # Keep the mount at the authored cockpit origin in both states. Moving
+    # the whole model out of view can leave it missing after installation.
+    # The child devices separately inhibit picking while the kit is absent.
+    for frame, installed in ((100, False), (150, True)):
+        mount.VISIBLE = installed
+        mount.keyframe_insert('VISIBLE', frame=frame)
+    mount.animation_data.action.name = '928_AVIONICS_INSTALLED'
+    scene.frame_set(100)
+    assert not mount.VISIBLE
+    mount.VISIBLE = True
+    scene.view_layers[0].update()
+    for obj, matrix in original.items():
+        assert all(abs(a-b) < 1e-5 for row, old in zip(obj.matrix_world, matrix)
+                   for a, b in zip(row, old)), obj.name
+
+
 def load_exporter(root):
     root = Path(root)
     if subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip() != PIN:
