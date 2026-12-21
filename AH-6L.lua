@@ -102,7 +102,6 @@ AH6L = {
 		SFC_k = {2.045e-007, -0.0006328, 0.803},-- Specific fuel consumption (probably polynomial coefs.)
 		power_RPM_k = 	{-0.08639,	0.24277,	0.84175},-- power vs RPM (probably polynomial coefs.)
 		power_RPM_min	=	9.1384,
-		--sound_name	= "AH6L_EngineTV3117", -- engine sound from Sounds/sdef
 		sound_name          = "AH6L_NONE", -- blank sound to mute awful default engine sound
 	},
 	

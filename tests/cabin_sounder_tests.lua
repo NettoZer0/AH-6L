@@ -9,7 +9,12 @@ function api.setHostPosition() end
 function api.setHostOrientation() end
 function api.setHostVelocity() end
 function api.setHostTimestamp() end
-function api.createSource(host,name) return {host=host,name=name,playing=false,starts=0} end
+local created,played={},{}
+function api.createSource(host,name)
+    -- DCS supplies its own pilot breathing effects.
+    if name:match("^AH6L_") then created[name]=true end
+    return {host=host,name=name,playing=false,starts=0}
+end
 function api.setSourceGain(s,g)
     assert(not s.destroyed and g>=0 and g<100)
     if s.host=="cabin" then assert(g<3,s.name.." excessive cabin gain: "..g) end
@@ -17,7 +22,12 @@ function api.setSourceGain(s,g)
 end
 function api.setSourcePitch(s,p) assert(not s.destroyed and p>=.05 and p<10);s.pitch=p end
 function api.isSourcePlaying(s) return s.playing end
-function api.playSourceLooped(s) assert(not s.destroyed);s.playing=true;s.starts=s.starts+1 end
+function api.playSourceLooped(s)
+    assert(not s.destroyed)
+    if created[s.name] then played[s.name]=true end
+    s.playing=true
+    s.starts=s.starts+1
+end
 function api.playSourceOnce(s) assert(s.host=="cabin");api.playSourceLooped(s) end
 function api.stopSource(s) assert(not s.destroyed);s.playing=false end
 function api.destroySource(s) assert(not s.playing);s.destroyed=true end
@@ -194,6 +204,20 @@ assert(s.CoreWhine.pitch==.12/.32 and s.StarterMotor.playing)
 env.onEvent_cockpitDestroy()
 tick(.13,25)
 checkLegacy(true,false)
+-- Exercise the forward-flight layers as well as the parked engine cycle.
+e:update(.8,1,0,0,0,65)
+assert(world.wash.playing and world.slap.playing)
+for name in pairs(created) do assert(played[name],"Unused sound source: "..name) end
+local manifest=assert(io.open((AH6L_TEST_ROOT or "./").."Build/runtime.json","r"))
+local files=manifest:read("*a")
+manifest:close()
+-- The aircraft mute, switch and warning are owned outside the sounder.
+local other={AH6L_NONE=true,AH6L_Contactor=true,AH6L_EngineWarning=true}
+for name in files:gmatch('"Sounds/sdef/([^"]+)%.sdef"') do
+    assert(played[name] or other[name],"Unplayed sound definition: "..name)
+    played[name]=nil
+end
+assert(not next(played),"Missing sound definition: "..tostring(next(played)))
 print("PASS: audio carrier, dry cranking, retry, release, catch, hot entry and source cleanup")
 print("PASS: cockpit isolation, sustained idle and run-up, exterior engine restoration")
 print("PASS: rising gas flow and powered drive, continuous release, unchanged accessories and rotor")

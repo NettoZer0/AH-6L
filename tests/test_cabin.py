@@ -53,6 +53,25 @@ class CabinTests(unittest.TestCase):
                         self.assertLess(max(map(abs, pulse)), 330)
                         self.assertLess(max(abs(b-a) for a, b in zip(pulse, pulse[1:])), 50)
 
+    def test_sound_inventory(self):
+        runtime = set(json.loads((ROOT/'Build/runtime.json').read_text())['files'])
+        files = {p.relative_to(ROOT).as_posix() for folder in ('sdef', 'Effects')
+                 for p in (ROOT/'Sounds'/folder).rglob('*') if p.is_file()}
+        self.assertEqual(files, {n for n in runtime if n.startswith(('Sounds/sdef/', 'Sounds/Effects/'))})
+        waves = set()
+        for name in sorted(n for n in files if n.endswith('.sdef')):
+            text = (ROOT/name).read_text()
+            for parent in re.findall(r'(?m)^\s*inherit\s*=\s*"([^"]+)"', text):
+                self.assertIn(f'Sounds/sdef/{parent}.sdef', files, name)
+            wave = re.search(r'(?m)^\s*wave\s*=\s*"([^"]+)"', text)
+            self.assertIsNotNone(wave, name)
+            effect = 'Sounds/' + wave.group(1)
+            waves.add(effect if Path(effect).suffix else effect + '.wav')
+        self.assertEqual(waves, {n for n in files if n.startswith('Sounds/Effects/')})
+        aircraft = (ROOT/'AH-6L.lua').read_text(encoding='utf-8')
+        self.assertEqual(re.findall(r'(?m)^\s*sound_name\s*=\s*"([^"]+)"', aircraft), ['AH6L_NONE'] * 2)
+        self.assertIn('Sounds/sdef/AH6L_NONE.sdef', files)
+
     def test_core_sweep_separated_from_running_loop(self):
         # Measure the orders that would otherwise shift to 8.9, 14.6 and
         # 17.8 kHz at idle. Use one second so integer frequencies align.

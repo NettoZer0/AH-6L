@@ -5,7 +5,6 @@ dofile("AH6L_SoundTools.lua")
 -- preserving the existing mix. Runtime RPM/airspeed/cue envelopes still apply;
 -- SDEF gains and DCS listener settings are separate and unchanged.
 local SOUND_LAYERS = {
-    rotor         = {gain = 0.0,    pitch = 1.0}, -- Disabled synthesized rotor.
     thump         = {gain = 1.5,    pitch = 1.0}, -- Original Rotor.wav.
     engine_l      = {gain = 1.25,   pitch = 1.0}, -- EngineTV3117InL.
     engine_r      = {gain = 1.25,   pitch = 1.0}, -- EngineTV3117InR.
@@ -42,7 +41,7 @@ local function decodeCarrier(value)
     return 0,0,false
 end
 
-engine = {number = 0, EXT_ROTOR_IN_CPT = 0.9}
+engine = {number = 0}
 
 function engine:new()
     local o = {exterior = {}, cockpit = {}}
@@ -52,9 +51,6 @@ function engine:new()
 end
 
 function engine:initNames()
-    self.rotor_name = "AH6L_RotorExt"
-    self.rotor_cpt_name = "AH6L_RotorInt"
-    self.thump_name = "AH6L_RotorThumpExt"
     self.thump_cpt_name = "AH6L_RotorThumpInt"
     self.slap_cpt_name = "AH6L_RotorSlapInt"
     self.wash_cpt_name = "AH6L_BladeWashInt"
@@ -79,7 +75,6 @@ function engine:init(number, host)
 end
 
 function engine:createSounds(host)
-    self.exterior.rotor = ED_AudioAPI.createSource(host, self.rotor_name)
     -- Retain the existing SDEFs and WAVs on the world host.
     self.exterior.thump = ED_AudioAPI.createSource(host, self.thump_cpt_name)
     self.exterior.engine_l = ED_AudioAPI.createSource(host, self.engine_l_cpt_name)
@@ -314,7 +309,6 @@ function engine:update(coreRPM, fanRPM, turbPower, thrust, flame, vTrue)
         self:controlSound(self.exterior.start, (START_PITCH_BASE + START_PITCH_RPM_MULT * core) * SOUND_LAYERS.start.pitch, startGain * SOUND_LAYERS.start.gain)
     end
 
-    self:controlSound(self.exterior.rotor, rotor * SOUND_LAYERS.rotor.pitch, rotorGain * SOUND_LAYERS.rotor.gain)
     self:controlSound(self.exterior.thump, rotor * SOUND_LAYERS.thump.pitch, rotorGain * SOUND_LAYERS.thump.gain)
     self:controlSound(self.exterior.slap, rotor * SOUND_LAYERS.slap.pitch, rotorGain * slapMix * SOUND_LAYERS.slap.gain)
     self:controlSound(self.exterior.wash, rotor * SOUND_LAYERS.wash.pitch, rotorGain * washMix * SOUND_LAYERS.wash.gain)
