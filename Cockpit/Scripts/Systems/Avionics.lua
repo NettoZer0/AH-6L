@@ -125,27 +125,38 @@ local DHI_test = 0
 local AttIndSw = 0
 
 
--- ENGINE OUT / low rotor horn (MD 530F RFM 1-12, 3-3). The EFM sets ENG_OUT_WARN when N1 < 55% or rotor < 453 rpm. On the
--- late generic system the horn is disabled through the generator switch, so it only sounds with the generator on.
-local ENG_OUT_WARN = get_param_handle("ENG_OUT_WARN")
-local DC_BUS_VOLTAGE=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('CAUTION')
-local engOutHorn = nil
--- Buffet intensity is calculated in the DLL and played by the world
--- sounder. No cockpit copies or shared cockpit-to-sounder Lua handles.
-local function updateEngineOutHorn()
-	if engOutHorn == nil then return end
-	local genOn = get_cockpit_draw_argument_value(18) > 0.5
-	if ENG_OUT_WARN:get() > 0.5 and genOn and DC_BUS_VOLTAGE:get() > 12 then
-		engOutHorn:play_continue()
-	else
-		engOutHorn:stop()
+local alerts = dofile(LockOn_Options.script_path.."Systems/CabinAlerts.lua")
+local switches = dofile(LockOn_Options.script_path.."Systems/SwitchClicks.lua")
+
+-- DoorsOn is a mission fit option. Its visual argument (1003) indicates
+-- installed doors; DCS's external canopy argument (38) indicates openness.
+local cabinOpening
+local function readCabinOpening()
+	local getter = get_aircraft_property_or_nil or get_aircraft_property
+	if type(getter) == "function" then
+		local ok, installed = pcall(getter, "DoorsOn")
+		if ok then
+			if installed == true or installed == 1 then return 0 end
+			if installed == false or installed == 0 then return 1 end
+		end
 	end
 end
 
-function post_initialize()
+local function updateCabinOpening()
+	local opening = cabinOpening
+	if opening == nil then
+		-- Older missions may omit the property. Allow a late model update.
+		local installed = get_aircraft_draw_argument_value and get_aircraft_draw_argument_value(1003)
+		opening = type(installed) == "number" and installed > 0.5 and installed <= 1 and 0 or 1
+	end
+	set_aircraft_draw_argument_value(38, opening)
+end
 
-	local hornHost = create_sound_host("AH6L_HORN","HEADPHONES",-1.0,1.0,0)
-	engOutHorn = hornHost:create_sound("AH6L_EngineWarning")
+function post_initialize()
+	cabinOpening = readCabinOpening()
+
+	alerts.initialize()
+	switches.initialize()
 
 	update_altimeter()
 	update()
@@ -548,7 +559,8 @@ function update()
 	updateAttInd()
 	updateLimitMessages()
 	updateRotorBrakeMessage()
-	updateEngineOutHorn()
+	switches.update(update_time_step)
+	alerts.update()
 	updateDebugReadout()
 	
 	local maghdg = sensor_data.getMagneticHeading()*radian_to_degree
@@ -561,7 +573,7 @@ function update()
 	
 	MAG_HEADING:set(maghdg)
 		
-	set_aircraft_draw_argument_value(38,0.9)-- to see if this affects ground crew
+	updateCabinOpening()
 end
 
 need_to_be_closed = false

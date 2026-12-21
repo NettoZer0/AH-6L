@@ -118,11 +118,13 @@ rotor blades, wake flow, tail aerodynamics and engine/drivetrain loads.
   can cause a hot start and lasting engine damage; cutoff does not repair wear.
 - **Working collective N2 governor trim:** hold either pilot/copilot switch or a
   keyboard/HOTAS binding (unassigned by default) to increase/decrease the governed-RPM
-  reference; release to stop adjusting. Base reference **98%**, adjustment **96–103%** at
+  reference; release to stop adjusting. Base reference **100%**, adjustment **96–107.5%** at
   **one percentage point per second**, with the existing **0–2-point collective
   anticipation** retained. Adjustment requires a running, fuelled engine, throttle
   above 95% and DC power. This changes governor demand, not shaft speed directly
-  or available engine power; the internal target can reach 105% at the upper stop.
+  or available engine power. The combined target is capped at 107.5%. With GEN
+  online and collective down, trim through both rotor horn thresholds and
+  return to the **98–105% Nr** band before takeoff.
   See [governor controls and model limits](Doc/GovernorControl.md).
 - **Operating-limit and exceedance tracking:** weight/altitude/temperature-based
   VNE, torque exposure, N1, turbine temperature and power-on/off rotor-speed checks.
@@ -150,9 +152,10 @@ blade-torsion/control-compliance research is not part of this model.
 - Rotor brake and rotor spin-down, with damage consequences for brake misuse.
 - Cyclic trim/reset simulation aids: instant capture on press or force-feedback
   centre capture on release, without centre-wait input blocking; optional pedal trim.
-- Electrical and fuel systems, functional start-pump/feed controls, AFT auxiliary
-  transfer and mass-conserving burn/overflow/leakage, caution indications and
-  low-rotor/engine warnings.
+- [Fuel and engine start](Doc/FuelAndEngine.md): normal fuel uses engine-driven
+  delivery with START PUMP off. Starter power, metering, combustion and rotor
+  acceleration are modelled separately. AFT transfer, fuel consumption, overflow,
+  leakage, caution indications and low-rotor/engine warnings are retained.
 - [Electrical supply and equipment requirements](Doc/ElectricalSystem.md): N1-driven
   generation at modelled idle, independent GEN/source selection, finite source
   capacity, cranking sag, signed battery charge/discharge and inverter losses.
@@ -184,7 +187,9 @@ blade-torsion/control-compliance research is not part of this model.
   triggers a simplified drive disconnection. Existing overtorque, temperature,
   oil-loss, brake-misuse and battle damage remain. These are provisional damage
   settings, not safe RPM limits; see [damage policy](Doc/DamageModel.md).
-- **Sounds (very early WIP):** rotor/engine sounds and rotor-loading audio cues.
+- **Sounds (very early WIP):** rotor/engine and rotor-loading cues, cockpit
+  electrical, starter and light-off sounds, and [headset alerts](Doc/CabinAudio.md)
+  for engine out, low/high rotor RPM and generator loss.
 - Configurable buffet camera shake and optional force-feedback rotor vibration.
 - Rotor presentation with stopped-blade droop, corrected running-blade coning and
   control-linked disc tilt. Visual animation is separate from aerodynamic blade

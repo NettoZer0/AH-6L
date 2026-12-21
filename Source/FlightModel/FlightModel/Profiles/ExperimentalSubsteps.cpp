@@ -9,7 +9,18 @@ namespace {
         for(int i=0;i<FlightModelProfiles::FrameChannelCount;++i)api.setParamNumber(handles[i],values[i]);
     }
 }
-void AH6LAero::resetExperimentalSubstepDiagnostics(){publishFrame(cockpitAPI,{});}
+void AH6LAero::resetExperimentalSubstepDiagnostics(){
+    publishFrame(cockpitAPI,{});
+    // The drivetrain waits 0.25 s before its first solve. Discard any
+    // previous aircraft's clutch and torque readings during that interval.
+    for (void* handle : {DBG_MR_CLUTCH, DBG_MR_ENGINE_TORQUE, DBG_CLUTCH_TRANSFER_TORQUE,
+            DBG_CLUTCH_TRANSFER_IMPULSE, DBG_CLUTCH_SLIP, DBG_ENGINE_GROSS_TORQUE,
+            DBG_N2_ACCESSORY_TORQUE, DBG_ENGINE_NET_TORQUE, DBG_ROTOR_NET_TORQUE,
+            DBG_ROTOR_FRICTION_TORQUE, DBG_MR_AERO_LOAD_TORQUE, DBG_TR_LOAD_TORQUE,
+            DBG_ROTOR_BRAKE_TORQUE, DBG_MR_ACCEL, DBG_ENGINE_ACCEL, DBG_MR_AERO_TORQUE,
+            DBG_ENGINE_BALANCE_RESIDUAL, DBG_ROTOR_BALANCE_RESIDUAL, DBG_DRIVETRAIN_SPEED_GUARD})
+        cockpitAPI.setParamNumber(handle,0);
+}
 
 void AH6LAero::updateExperimental(double engtorque){
     using namespace FlightModelProfiles;

@@ -13,9 +13,8 @@
 // N1 gas producer rpm will be main measure of engine power
 // N2 is handled in the rotor degree of freedom section in Aero.cpp since it is connected to the rotor through the clutch
 //
-// Installation power schedule: retain low-speed spool behaviour and provide
-// high-power headroom. N1-to-power shape is provisional, not measured engine
-// data. The existing attributed C30 temperature lookup remains in C30Data.h.
+// Provisional installation power schedule at reference shaft speed.
+// The existing attributed C30 temperature lookup remains in C30Data.h.
 constexpr static const int _N1_Points = 9;
 static double _N1percent[_N1_Points] = { 0.0, 20.0,  62.0,  80.0,  95.0,  98.0,  100.0,  105.0, 106.0};
 static double _HP_data[_N1_Points] =   { 0.0,  0.0,  45.0, 135.0, 390.0, 450.0,  500.0, 565.0, EngineCalibration::MaximumHp};
@@ -39,9 +38,17 @@ private:
         ENG_Running
     } engineState = ENG_Off;
 
-    constexpr static double ENG_RPM_MOTOR_MIN_PCT = 12.0;
+    // Estimated spray/combustion envelope with hysteresis, independent of
+    // the published pilot minimum for opening the twistgrip.
+    constexpr static double LIGHT_OFF_N1_PCT = 8.0;
+    constexpr static double LIGHT_OFF_LB_HR = 3.0;
+    constexpr static double FLAME_OUT_N1_PCT = 5.0;
     constexpr static double ENG_RPM_MOTOR_PCT = 19.0;
-    constexpr static double ENG_RPM_SUSTAIN_PCT = 58.0;
+    constexpr static double START_ASSIST_FADE_PCT = 48.0;
+    constexpr static double RUNNING_SCHEDULE_PCT = 58.0;
+    constexpr static double IDLE_ACCEL_PCT_S = 1.8;
+    // Estimated full travel of cockpit argument 320 on the printed N1 scale.
+    constexpr static double N1_DIAL_FULL_SCALE_PCT = 104.0;
     constexpr static double ENG_RPM_IDLE_PCT = 64.0;
     constexpr static double ENG_RPM_MAX_LIMIT_PCT = 106.0;
 
@@ -73,6 +80,27 @@ private:
             p_EFMdata->ambientTemp_C,p_ElectricSystem->getGeneratorShaftWatts());
     }
 
+    // Provisional lb/h schedule. A minimum starting jet makes early fuel
+    // introduction rich relative to compressor airflow. As Ng rises the
+    // accelerating schedule takes over, then tapers toward idle.
+    double startFuel(double n1) const
+    {
+        const double speed=std::min(n1,ENG_RPM_IDLE_PCT);
+        const double u=std::clamp((speed-26)/38,0.0,1.0);
+        const double taper=1-.60*u*u*(3-2*u);
+        const double jet=3.1*std::clamp((28-speed)/16,0.0,1.5);
+        const double delivery=std::clamp(speed/LIGHT_OFF_N1_PCT,0.0,1.0);
+        const double correction=std::sqrt((p_EFMdata->airPressure/101325)*(288.15/(p_EFMdata->ambientTemp_C+273.15)));
+        return delivery*(66*std::pow(speed/35,2)*taper+jet)*correction;
+    }
+
+    void publishStart(bool starter, bool ignition)
+    {
+        cockpitAPI.setParamNumber(STARTER_ENGAGED,starter?1:0);
+        cockpitAPI.setParamNumber(IGNITER_POWERED,ignition?1:0);
+        cockpitAPI.setParamNumber(ENG_COMBUSTION,isBurning()?1:0);
+    }
+
     // Provisional environmental headroom at the transient thermal ceiling, not
     // a promise of continuous power. Retained lookup extrapolation at high load
     // needs flight validation; exposure warnings and physical wear are separate.
@@ -88,6 +116,9 @@ private:
     }
 
     EDPARAM cockpitAPI;
+    void* STARTER_ENGAGED = cockpitAPI.getParamHandle("ENG_STARTER_ENGAGED");
+    void* IGNITER_POWERED = cockpitAPI.getParamHandle("ENG_IGNITER_POWERED");
+    void* ENG_COMBUSTION = cockpitAPI.getParamHandle("ENG_COMBUSTION");
     void* ENGINE_TRQ = cockpitAPI.getParamHandle("ENGINE_TRQ"); // for use in digital VIDS gauge
     void* ENGINE_TOT = cockpitAPI.getParamHandle("ENGINE_TOT"); // for use in digital VIDS gauge
     void* ENGINE_TRQ_CONT_LIMIT = cockpitAPI.getParamHandle("ENGINE_TRQ_CONT_LIMIT"); // continuous torque limit [psi]
@@ -130,8 +161,9 @@ public:
     void initCold()
     {
         engineState = ENG_Off;
+        publishStart(false,false);
         governorTrim.reset();
-        throttleInput = 0;
+        throttleInput = -1;
         N1_PCT = 0.0;
         N1Cmd = 0.0;
         N1rate = 15.0;
@@ -150,6 +182,7 @@ public:
     void initHot()
     {
         engineState = ENG_Running;
+        publishStart(false,false);
         governorTrim.reset();
         throttleInput = 1;
         N1_PCT = 75.0;
@@ -167,18 +200,7 @@ public:
         publishEngineOil();
         publishThermal(false);
     }
-    /*
-    void SetCommand(int command, const float value)
-    {
-        if (command == throttle)
-        {
-            throttleInput = value;
-        }
-        else if (command == starterButton)
-        {
-            starterButtonOn = value > 0.0;
-        }
-    }*/
+    bool isBurning() const { return engineState==ENG_Ignition || engineState==ENG_Running; }
 
     double getN1RPM()
     {
@@ -187,7 +209,8 @@ public:
     bool governorCommand(int command, double value) { return governorTrim.command(command, value); }
     double getGovernorReference() const { return governorTrim.reference(); }
     double getGovernorTargetN2() const {
-        return governorTrim.reference() + LinInterp(p_flightControl->CollectiveInput, 0.0, 0.4, 0.0, 2.0);
+        const double anticipation = LinInterp(p_flightControl->CollectiveInput, 0.0, 0.4, 0.0, 2.0);
+        return std::min(N2Governor::MaximumReference, governorTrim.reference() + anticipation);
     }
     double getTOT()
     {
@@ -232,10 +255,13 @@ public:
         }
         cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("ENG_THERMAL_SEQ"),-++thermalSequence);
         cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("ENG_THERMAL_VALID"),0);
-        const double safeThrottle = std::isfinite(throttleInput) ? std::clamp(throttleInput, -1.0, 1.0) : 0.0;
+        const double safeThrottle = std::isfinite(throttleInput) ? std::clamp(throttleInput, -1.0, 1.0) : -1.0;
         const double previousN1=N1_PCT;
         const double starterV=p_ElectricSystem->getEquipmentVoltage(Electrical::Equipment::Starter);
         const bool starter=p_ElectricSystem->isStarterEngaged();
+        // Combined start/ignition switch. The exciter's minimum useful
+        // voltage is estimated separately from starter contactor pickup.
+        const bool ignition=p_ElectricSystem->isIgniterPowered();
         const double coldDrag=std::clamp(1+.03*std::log(Lubrication::oilViscosity(oilTemp)/Lubrication::oilViscosity(70)),1.0,1.3);
         const double starterStrength=starter?std::clamp(std::pow(starterV/28,2)/coldDrag,0.0,1.2):0;
         const double startValve=std::clamp((safeThrottle+.2)/.2,0.0,1.0)*(1+.6*std::max(0.0,safeThrottle));
@@ -247,9 +273,30 @@ public:
 #else
         const bool effectiveFuel = hasFuel;
 #endif
-        if ((!effectiveFuel || safeThrottle < -0.2) && engineState!= ENG_Motor)
-        {//add flameout from thin air and damaged engine
-            engineState = ENG_Off;
+        const bool metering=effectiveFuel && startValve>0;
+        if (!metering || (engineState==ENG_Ignition && N1_PCT<FLAME_OUT_N1_PCT)) {
+            engineState=ENG_Off;
+            fuelFlow=0;
+        }
+        if (!isBurning()) {
+            engineState=starter && N1_PCT<RUNNING_SCHEDULE_PCT ? ENG_Motor : ENG_Off;
+        }
+        double startDelivery=0;
+        double idleBlend=0;
+        if (engineState==ENG_Motor || engineState==ENG_Ignition) {
+            // Estimated transfer of gas-producer drive from starter to turbine.
+            // Fade cranking enrichment with the starter's mechanical leverage.
+            const double u=std::clamp((N1_PCT-START_ASSIST_FADE_PCT)/
+                (RUNNING_SCHEDULE_PCT-START_ASSIST_FADE_PCT),0.0,1.0);
+            idleBlend=u*u*(3-2*u);
+            // Unlit, metered fuel leaves the tank too. No stored pool or
+            // delayed ignition after release. 12% is a procedural minimum.
+            const double nominal=startFuel(N1_PCT);
+            const double demand=nominal*startValve*(1+.3*(1-idleBlend)*std::max(0.0,.65-starterStrength));
+            fuelFlow=metering ? EngineThermal::lag(fuelFlow,demand,frameTime,.15) : 0;
+            startDelivery=nominal>0 ? fuelFlow/nominal : 0;
+            if (engineState==ENG_Motor && ignition && N1_PCT>=LIGHT_OFF_N1_PCT && fuelFlow>=LIGHT_OFF_LB_HR)
+                engineState=ENG_Ignition;
         }
 
         // The electric beeper changes only the stored reference in the governed
@@ -260,65 +307,37 @@ public:
         cockpitAPI.setParamNumber(N2_GOV_REFERENCE, getGovernorReference());
         cockpitAPI.setParamNumber(N2_GOV_TARGET, getGovernorTargetN2());
         r13RateDt=frameTime;
+        const double coastRate=std::clamp(.025*std::pow(N1_PCT,1.5),.75,12.0);
         switch (engineState)
         {
         case ENG_Off:
         {
-            if (p_ElectricSystem->isStarterEngaged() && N1_PCT < ENG_RPM_SUSTAIN_PCT)//TODO add req. electric power
-            {
-                engineState = ENG_Motor;
-            }
             N1Cmd = 0.0;
-            N1rate = limit(0.025 * pow(N1_PCT, 1.5), 0.75, 12);
+            N1rate = coastRate;
             fuelFlow = 0.0;
 
             break;
         }
-        case ENG_Motor: //engine turning due to electrical starter. No fuel or ignition
+        case ENG_Motor:
         {
-            if (p_ElectricSystem->isStarterEngaged())
-            {
-                N1Cmd = ENG_RPM_MOTOR_PCT*std::sqrt(starterStrength);
-                double engineAccelFactor = 1.0 - limit(pow(N1_PCT / N1Cmd, 2.0), 0.0, 0.9);
-                N1rate = 9.0 * engineAccelFactor*starterStrength;
-            }
-            else
-            {
-                engineState = ENG_Off;
-            }
-
-            if (startValve>.1 && effectiveFuel)
-            {
-                //igniterEngaged = true;
-                engineState = ENG_Ignition;
-            }
-            fuelFlow = 0.0;
-
+            N1Cmd = ENG_RPM_MOTOR_PCT*std::sqrt(starterStrength);
+            const double ratio=N1_PCT/N1Cmd;
+            N1rate = N1_PCT>N1Cmd ? coastRate : 3.1*std::max(.1,1-ratio*ratio)*starterStrength;
             break;
         }
-        case ENG_Ignition://20-40 sec from 19 to 58
+        case ENG_Ignition:
         {
-            if (starter && effectiveFuel)
-            {
-                N1Cmd = ENG_RPM_IDLE_PCT;
-                // Aggregate starter + combustion acceleration. No hydraulic or
-                // compressor-map iteration; weak supply prolongs the hot phase.
-                N1rate = std::max(.05,1.6*starterStrength+.6*startValve-.15);
-            }
-            else
-            {
-                // A premature starter release can hang/decay with fuel still
-                // admitted. The pilot's cutoff, not a synthetic cooling timer,
-                // extinguishes it. Existing overtemperature policy still applies.
-                N1Cmd=std::max(0.0,N1_PCT-10);N1rate=.6;
-                if(N1_PCT<5)engineState=ENG_Off;
-            }
-
-            if (N1_PCT >= ENG_RPM_SUSTAIN_PCT)
-            {
-                engineState = ENG_Running;
-            }
-
+            // Net gas-producer acceleration (%/s). At nominal delivery the
+            // turbine alone approaches the idle acceleration rate. Low flow
+            // or early starter release can still leave a negative balance.
+            const double assist=starterStrength*(3.4-N1_PCT*.016);
+            const double burn=std::min(startDelivery,1.05)*std::clamp(N1_PCT/20,.4,1.0);
+            const double drag=2.35;
+            const double starting=assist+2.1*burn-drag;
+            const double unassisted=(drag+IDLE_ACCEL_PCT_S)*burn-drag;
+            const double accel=starting+idleBlend*(unassisted-starting);
+            N1Cmd=accel>0 ? ENG_RPM_IDLE_PCT : 0;
+            N1rate=std::abs(accel);
             break;
         }       
         case ENG_Running:
@@ -326,15 +345,18 @@ public:
             //---------- Engine governor ------------------------------------------------------------
             // modulates engine speed based on torque needed to keep rotor speed constant
 
-            double N1Target = LinInterp(p_flightControl->CollectiveInput, 0.0, 1.0, 75.0, 102.0); ;// not the best way for base N1 target, but works for now
-
-            // Existing collective anticipation adds up to two percentage points.
-            double TargetN2Final = getGovernorTargetN2();
-            double N2error = TargetN2Final - currentN2;
+            const double collective = p_flightControl->CollectiveInput;
+            const double N1Target = LinInterp(collective, 0.0, 1.0, 75.0, 102.0);
+            const double N2error = getGovernorTargetN2() - currentN2;
             N1Cmd = N1Target + 3.0 * N2error;
+            // At flat pitch a large run-up error can demand full engine power
+            // and carry the rotor past the high horn before N1 can spool down.
+            if (p_EFMdata->altitudeAGL_ft <= 6.0)
+                N1Cmd = std::min(N1Cmd, LinInterp(collective, 0.0, 0.2, 90.0, ENG_RPM_MAX_LIMIT_PCT));
             N1Cmd = limit(N1Cmd, ENG_RPM_IDLE_PCT, ENG_RPM_IDLE_PCT + std::max(0.0,safeThrottle) * (ENG_RPM_MAX_LIMIT_PCT - ENG_RPM_IDLE_PCT));
 
             N1rate = limit(abs(N1_PCT - N1Cmd) * 1.5, 0.25, 15);//non-linear change rate
+            if(N1_PCT<ENG_RPM_IDLE_PCT) N1rate=std::min(N1rate,IDLE_ACCEL_PCT_S);
              //-----------------------------------------------------------------------------------
 
             break;
@@ -351,11 +373,13 @@ public:
         N1_PCT = deltaLimit(N1_PCT, N1Cmd, N1rate);
 #endif
 
-        const bool combustion = effectiveFuel && (engineState == ENG_Ignition || engineState == ENG_Running);
+        if (engineState==ENG_Ignition && N1_PCT>=RUNNING_SCHEDULE_PCT)
+            engineState=ENG_Running;
+        const bool combustion = isBurning();
+        publishStart(starter,ignition);
         // Residual gas-producer rotation is not fuelled shaft power. Rotor/N2
         // inertia and freewheel behaviour remain owned by the drivetrain.
         double EnginePower_HP = combustion ? fn_engHP.interpnf1(N1_PCT) * getPowerDerate() : 0.0;
-        if (!combustion) fuelFlow = 0.0;
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
         if (p_Damage && p_Damage->componentState().powerScale() < 1.0)
             EnginePower_HP *= p_Damage->componentState().powerScale();
@@ -364,23 +388,25 @@ public:
         // Generator conversion load is on the gas-producer accessory drive.
         // The separate N2/free-turbine passive loss is not this electrical load.
         EnginePower_HP = std::max(0.0, EnginePower_HP-p_ElectricSystem->getGeneratorShaftWatts()/745.699872);
-        engTorque_ftlb = EnginePower_HP * 550.0 / OmegaT;//engine torque conversion for HP, [lb-ft]
+        // The schedule is expressed at reference speed. A slow free turbine
+        // develops more torque but delivers less power (zero at standstill).
+        // Fade out the estimated stall correction before governed operation.
+        const double slow=std::clamp(1-currentN2/65,0.0,1.0);
+        const double idle=std::clamp((75-N1_PCT)/11,0.0,1.0);
+        if(engineState==ENG_Ignition) EnginePower_HP*=std::min(1.0,startDelivery);
+        const double torqueHp=EnginePower_HP*(1+1.1*slow*idle);
+        engTorque_ftlb = torqueHp * 550.0 / OmegaT;
         
-        Torque_PSI = std::min(ENG_TQ_LIMIT_PSIG, EnginePower_HP / EngineCalibration::HpPerPsi);
+        Torque_PSI = std::min(ENG_TQ_LIMIT_PSIG, torqueHp / EngineCalibration::HpPerPsi);
         if (engineState == ENG_Running) {
             const double accelerationFuel=1.5*std::max(0.0,(N1_PCT-previousN1)/frameTime);
             fuelFlow=EngineThermal::lag(fuelFlow,getRunningFuelFlow()+accelerationFuel,frameTime,.12);
-        } else if(engineState==ENG_Ignition&&combustion) {
-            const double u=std::clamp((N1_PCT-35)/29,0.0,1.0);
-            const double taper=1-.45*u*u*(3-2*u);
-            const double metered=68*std::pow(std::max(8.0,N1_PCT)/35,2)*taper*startValve
-                *(1+.3*std::max(0.0,.65-starterStrength));
-            fuelFlow=EngineThermal::lag(fuelFlow,metered,frameTime,.35);
         }
         EngineThermal::Input heat;
         heat.n1=N1_PCT;heat.pressurePa=p_EFMdata->airPressure;heat.oat=p_EFMdata->ambientTemp_C;
         heat.fuelLbHr=combustion?fuelFlow:0;
-        heat.shaftW=combustion?EnginePower_HP*745.699872+p_ElectricSystem->getGeneratorShaftWatts():0;
+        const double shaftHp=EnginePower_HP+idle*(torqueHp*std::clamp(currentN2/100,0.0,1.0)-EnginePower_HP);
+        heat.shaftW=combustion?shaftHp*745.699872+p_ElectricSystem->getGeneratorShaftWatts():0;
         heat.oilMetalC=oilCircuit.metalTemperature;
         thermal.update(frameTime,heat);
         turbineOutletTemp=thermal.indicatedC;
@@ -388,7 +414,7 @@ public:
         cockpitAPI.setParamNumber(ENGINE_TRQ_CONT_LIMIT, getContinuousTorqueLimit());
 
 
-        cockpitAPI.setCockpitDrawArg(INT_N1rpmNeedle, (float)(N1_PCT / 100));
+        cockpitAPI.setCockpitDrawArg(INT_N1rpmNeedle, static_cast<float>(std::min(1.0,N1_PCT/N1_DIAL_FULL_SCALE_PCT)));
         double intPart;
         double fractPart = modf(N1_PCT / 10.0, &intPart);
         cockpitAPI.setCockpitDrawArg(INT_N1rpmNeedleSmall, (float)fractPart);
@@ -412,7 +438,7 @@ public:
 #endif
         oilCircuit.update(r13RateDt,N1_PCT,Torque_PSI/ENG_TQ_LIMIT_PSIG,
             p_EFMdata->ambientTemp_C,p_EFMdata->totalVelocity_MPS,blower,quantity,starvation,
-            engineState==ENG_Running||engineState==ENG_Ignition,
+            isBurning(),
             p_EFMdata->rho_SlgFt3*515.3788184,thermal.housingHeatW);
         oilTemp=oilCircuit.temperature;oilPressure=oilCircuit.pressure;
         cockpitAPI.setCockpitDrawArg(INT_OilTempNeedle, (float)LinInterp(oilTemp, 15.0, 125.0, 0.0, 1.0));

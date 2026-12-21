@@ -9,9 +9,11 @@ namespace N2Governor {
 // Append-only Lua device_commands identities; parity is checked by test_governor.py.
 constexpr int PilotCommand = 3146;
 constexpr int CopilotCommand = 3147;
-constexpr double DefaultReference = 98.0;
+// Allow for governor droop at minimum collective. Both warning thresholds
+// must be reachable using measured Nr, with the default inside the band.
+constexpr double DefaultReference = 100.0;
 constexpr double MinimumReference = 96.0;
-constexpr double MaximumReference = 103.0;
+constexpr double MaximumReference = 107.5;
 // Module implementation choice, not a measured AH-6J servo calibration.
 constexpr double RatePercentPerSecond = 1.0;
 

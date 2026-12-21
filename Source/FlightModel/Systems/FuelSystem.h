@@ -57,7 +57,7 @@ private:
 	float auxValvePos = 0;
 	bool shutoffValveOpen = true;
 	bool pumpSwitchOn = false;
-	double feedVoltage = 0;
+	double pumpVoltage = 0;
 
 	FuelTank MainTank{ 401 / Convert::kg_to_lb };
 	FuelTank AftTank{ 412 / Convert::kg_to_lb };// aux tank #1
@@ -117,6 +117,7 @@ private:
 	void* MainFuelTank_lb = cockpitAPI.getParamHandle("MainFuelTank_lb");
 	void* AftFuelTank_lb = cockpitAPI.getParamHandle("AftFuelTank_lb");
 	void* FuelPumpOn = cockpitAPI.getParamHandle("FUEL_PUMP_ON");
+	void* FuelPumpRunning = cockpitAPI.getParamHandle("FUEL_PUMP_RUNNING");
 	void* FuelFeedAvailable = cockpitAPI.getParamHandle("FUEL_FEED_AVAILABLE");
 
 public:
@@ -125,6 +126,7 @@ public:
 #endif
 	bool isFuelFlow = false;
 	bool isPumpRequested() const { return pumpSwitchOn; }
+	bool isPumpRunning() const { return pumpSwitchOn && pumpVoltage >= 18.0; }
 	std::vector<double> fuelMassDelta{};
 
 	FuelSystem(EFMData& ptr_EFMdata)
@@ -134,25 +136,25 @@ public:
 
 	void initCold()
 	{
-		pumpSwitchOn = false; feedVoltage = 0; auxValvePos = 0; shutoffValveOpen = true;
+		pumpSwitchOn = false; auxValvePos = 0; shutoffValveOpen = true;
 		fuelMassDelta.clear();
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
 		resetFuelObservation();
 #endif
 		isIdleCutoff = true;
-		prepareFeed(feedVoltage);
+		prepareFeed(0);
 		fuelMassDelta.push_back(MainTank.currentFuel);
 		fuelMassDelta.push_back(AftTank.currentFuel);
 	}
 	void initHot()
 	{
-		pumpSwitchOn = true; feedVoltage = 28; auxValvePos = 0; shutoffValveOpen = true;
+		pumpSwitchOn = false; auxValvePos = 0; shutoffValveOpen = true;
 		fuelMassDelta.clear();
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
 		resetFuelObservation();
 #endif
 		isIdleCutoff = false;
-		prepareFeed(feedVoltage);
+		prepareFeed(28);
 		fuelMassDelta.push_back(MainTank.currentFuel);
 		fuelMassDelta.push_back(AftTank.currentFuel);
 	}
@@ -205,17 +207,17 @@ public:
 
 	void setThrottle(float value)
 	{
-		if (std::isfinite(value)) isIdleCutoff = value < -0.2;
+		if (std::isfinite(value)) isIdleCutoff = value <= -0.2f;
 	}
 
-	// Supply is independent of unlimited-quantity and invulnerability settings.
-	// No invented pressure reservoir or delay: this is a procedural feed gate.
-	void prepareFeed(double busVoltage)
+	// Normal fuel uses engine-driven delivery. This is path availability;
+	// the rotating gas producer and fuel control determine actual flow.
+	void prepareFeed(double branchVoltage)
 	{
-		feedVoltage = std::isfinite(busVoltage) ? busVoltage : 0;
-		isFuelFlow = MainTank.currentFuel > 0 && !isIdleCutoff && shutoffValveOpen
-			&& pumpSwitchOn && feedVoltage >= 18.0;
+		pumpVoltage = std::isfinite(branchVoltage) ? branchVoltage : 0;
+		isFuelFlow = MainTank.currentFuel > 0 && !isIdleCutoff && shutoffValveOpen;
 		cockpitAPI.setParamNumber(FuelPumpOn, pumpSwitchOn ? 1.0 : 0.0);
+		cockpitAPI.setParamNumber(FuelPumpRunning, isPumpRunning() ? 1.0 : 0.0);
 		cockpitAPI.setParamNumber(FuelFeedAvailable, isFuelFlow ? 1.0 : 0.0);
 	}
 
@@ -262,7 +264,7 @@ public:
 			#endif
 			return;
 		}
-		prepareFeed(feedVoltage);
+		prepareFeed(pumpVoltage);
 		const bool supplied = isFuelFlow;
 		double fuelFlow_KgS = FF_kgHr / 3600.0;//fuel flow [Kg/s]
 		double fuelBurnPerFrame_kg = fuelFlow_KgS * dt;
@@ -289,7 +291,7 @@ public:
 #endif
 
 		if (lost > 0) fuelMassDelta.push_back(-lost); // actual burn + vent + damage leakage, exactly once
-		prepareFeed(feedVoltage);
+		prepareFeed(pumpVoltage);
 
 		G_Params.cautionLight[CL_FuelLow] = isLowFuel();
 

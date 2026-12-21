@@ -1,0 +1,5 @@
+wave = "Effects/AH6L_GearMesh"
+inner_radius = 4
+outer_radius = 12
+position = {-0.5, 0.7, 0}
+gain = 1.0

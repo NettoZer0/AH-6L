@@ -6,11 +6,18 @@
 // Shared audio observer. Never feeds forces, moments, controls or drivetrain state.
 // BuffetCue.lua is retained as the equal-cadence test reference.
 namespace BuffetAudio {
-// Wire format shared with AH6L_Engine.lua. Keep this stable across DLL/Lua updates.
-constexpr unsigned LevelCount=1024;
-constexpr unsigned PayloadCount=LevelCount*LevelCount;
-constexpr unsigned CarrierTag=5;
+// Tag 7: two 7-bit square-root encoded levels and six cabin state bits.
+// Shared with AH6L_Engine.lua. Tag 5 is the older buffet-only format.
+constexpr unsigned LevelCount=128;
+constexpr unsigned PayloadCount=LevelCount*LevelCount*64;
+constexpr unsigned CarrierTag=7;
 constexpr unsigned CarrierScale=8*PayloadCount;
+struct Cabin {
+    bool dc, inverter, pump, starter, igniter, combustion;
+    unsigned flags() const {
+        return dc + 2u*inverter + 4u*pump + 8u*starter + 16u*igniter + 32u*combustion;
+    }
+};
 inline bool finite(double x) { return std::isfinite(x) && std::abs(x)<1e6; }
 inline double smooth(double x) { return LowSpeedInflow::smooth(x); }
 struct Inputs {
@@ -53,12 +60,13 @@ struct State {
         regime+=(desiredRegime-regime)*(1-std::exp(-dt/(desiredRegime>regime?.35:.8)));
         if(!finite(in.nr) || in.nr<10) cyclic=regime=0;
     }
-    double carrier() const {
-        // Two 10-bit levels and a tag, exactly representable as float32.
-        // The reserved thrust fields carry audio metadata, NOT physical thrust.
+    double carrier(Cabin cabin) const {
+        // Keep float32 transport exact and retain fine resolution around
+        // the buffet loop's low-amplitude start and stop thresholds.
         const auto bin=[](double value) { return static_cast<unsigned>(std::round(
-            std::max(0.0,std::min(1.0,value))*(LevelCount-1))); };
-        return (CarrierTag*PayloadCount+bin(cyclic)+LevelCount*bin(regime))/static_cast<double>(CarrierScale);
+            std::sqrt(finite(value)?std::clamp(value,0.0,1.0):0.0)*(LevelCount-1))); };
+        return (CarrierTag*PayloadCount+bin(cyclic)+LevelCount*bin(regime)
+                +LevelCount*LevelCount*cabin.flags())/static_cast<double>(CarrierScale);
     }
 };
 }

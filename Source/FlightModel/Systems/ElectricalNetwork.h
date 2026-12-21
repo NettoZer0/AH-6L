@@ -8,6 +8,8 @@
 // feedback from delivered power. Low-voltage electronics use input foldback,
 // not repeated ON/OFF removal of demand during the solve.
 namespace Electrical {
+constexpr double StarterStallAmps=150; // estimated at 28 V
+constexpr double GeneratorCutIn=.62; // fraction N1
 struct Configuration {
     double batteryAh=17, batteryResistance=.018, chargeMaxA=17;
     double generatorMaxA=200, generatorIdleA=80, gpuMaxA=300;
@@ -61,7 +63,7 @@ class Network {
             ac115+=l.ac115Watts*std::min(r,1.0);ac26+=l.ac26Watts*std::min(r,1.0);
         }
         if (in.starter&&in.requests.closed[index(Equipment::Starter)]) {
-            const double rated=150-81*fraction(in.n1,0,.15);
+            const double rated=StarterStallAmps+(69-StarterStallAmps)*fraction(in.n1,0,.15);
             s.starterA=rated*v/28;
         }
         const double acPower=ac115+ac26;
@@ -98,7 +100,7 @@ public:
         if(cfg.generatorIdleA>cfg.generatorMaxA||cfg.inverterEfficiency>1||cfg.generatorEfficiency>1)return bad;
         if (!std::isfinite(dt)||dt<=0||dt>3600||!std::isfinite(in.n1)||in.n1<0||in.n1>1.2) return bad;
         for(double r:in.requests.demand) if(!std::isfinite(r)||r<0||r>2) return bad;
-        const bool gen=in.generator&&!in.starter&&in.n1>=.62&&in.requests.closed[index(Equipment::Generator)];
+        const bool gen=in.generator&&!in.starter&&in.n1>=GeneratorCutIn&&in.requests.closed[index(Equipment::Generator)];
         const double genCap=gen ? cfg.generatorIdleA+(cfg.generatorMaxA-cfg.generatorIdleA)*fraction(in.n1,.64,1) : 0;
         const double gpuCap=in.external?cfg.gpuMaxA:0;
         const auto balance=[&](double v) { return genCap+gpuCap+batteryCurrent(v,in,dt)-loadAt(v,in).dcA; };

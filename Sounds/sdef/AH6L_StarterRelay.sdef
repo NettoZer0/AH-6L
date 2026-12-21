@@ -1,0 +1,5 @@
+wave = "Effects/AH6L_StarterRelay"
+inner_radius = 4
+outer_radius = 12
+position = {-0.4, -0.2, 0}
+gain = 1.0

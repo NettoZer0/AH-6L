@@ -46,11 +46,15 @@ struct State {
         const double exchange=8+75*std::pow(airKgS,.8);
         const double metalAir=10; // estimated compartment loss, not a new shaft load
         const double oldGas=gasC,oldMetal=metalC;
+        // The effective mass of gas in the hot section is small at cranking
+        // pressure. Incoming/outgoing inventory changes at local enthalpy;
+        // retained metal has its full heat capacity throughout the start.
+        const double gasCapacity=GasCapacity*std::clamp(std::pow(in.n1/64,2),.065,1.0);
         // One positive 2x2 implicit solve: stable under small/large host steps,
         // with identical interface heat on both sides. No iterative gas solver.
-        const double a=GasCapacity/dt+ventilation+exchange;
+        const double a=gasCapacity/dt+ventilation+exchange;
         const double d=MetalCapacity/dt+exchange+metalAir+HousingConductance;
-        const double b=GasCapacity/dt*oldGas+ventilation*in.oat+fuelHeatW-in.shaftW;
+        const double b=gasCapacity/dt*oldGas+ventilation*in.oat+fuelHeatW-in.shaftW;
         const double e=MetalCapacity/dt*oldMetal+metalAir*in.oat+HousingConductance*in.oilMetalC;
         const double determinant=a*d-exchange*exchange;
         gasC=(b*d+exchange*e)/determinant;
@@ -59,7 +63,7 @@ struct State {
         exhaustHeatW=ventilation*(gasC-in.oat);
         ambientHeatW=metalAir*(metalC-in.oat);
         energyResidualW=fuelHeatW-in.shaftW-exhaustHeatW-ambientHeatW-housingHeatW
-            -(GasCapacity*(gasC-oldGas)+MetalCapacity*(metalC-oldMetal))/dt;
+            -(gasCapacity*(gasC-oldGas)+MetalCapacity*(metalC-oldMetal))/dt;
         // Instrument response is distinct from gas response and retained metal.
         const double tau=.45+1.5/(1+3*airKgS);
         indicatedC=lag(indicatedC,gasC,dt,tau);

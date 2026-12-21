@@ -11,15 +11,35 @@ cancels a held command but retains the selected reference. A new cold, hot or
 airborne-hot aircraft initialization restores the default. Same-direction crew
 commands do not double the rate; opposing commands cancel until one is released.
 
+## Ground horn check
+
+With collective down, **GEN online** and the engine running, advance to full
+throttle. Let the dual tach settle. At the default setting expect roughly
+**99–100% Nr**. The separate throttle-idle setting remains about **64% N1**.
+
+1. Hold **DECREASE** until Nr falls below **98%** and the horn sounds.
+2. Hold **INCREASE**. The horn should stop in the **98–105%** band and
+   sound again above **105%**.
+3. Trim back down, allow the rotor to settle near **100% Nr** and confirm
+   the horn stops before lifting collective. Releasing the switch holds the
+   selected reference; it does not recenter the speed.
+
+Watch actual Nr. The rotor lags the switch, and the displayed number can
+round to a limit before the horn changes. Engine out and GEN OUT share
+the [same horn](CabinAudio.md).
+
 ## Model behaviour and limits
 
-- Default base reference: **98%**. Adjustment range: **96–103%**, at **one percentage
+- Default base reference: **100%**. Adjustment range: **96–107.5%**, at **one percentage
   point per simulation second**. These are module settings, not a measured AH-6J
   trim-servo calibration or approved real-aircraft operating limits.
 - The existing collective anticipation remains: **0–2 percentage points** are added
-  to the base reference as collective rises from zero to 40% travel. Thus the
-  internal target can reach **105%** at the upper trim stop. The trim-stop numbers
+  to the base reference as collective rises from zero to 40% travel. The
+  combined target is capped at **107.5%** to avoid stacking extra demand
+  on top of the high-RPM check. The trim-stop numbers
   are not a guarantee of indicated N2, rotor RPM or safe flight conditions.
+- To limit run-up overshoot at or below 6 ft AGL, the N1 command ceiling
+  rises from 90% at minimum collective to the usual 106% at 20% travel.
 - The switch changes the existing governor's N1 demand. It does **not** directly
   set shaft/rotor speed, increase the engine rating, bypass damage or guarantee
   RPM under excessive load. Monitor RPM, torque and temperature.
@@ -32,9 +52,10 @@ For diagnostics, the FM publishes `N2_GOV_REFERENCE_PCT` (base) and
 ## Verification boundary
 
 `py -3 -B Build/build.py --tests-only` runs pure trim tests plus the actual
-engine/electrical headers with cockpit API calls mocked. Public Python/Lua tests
+engine/electrical headers and a coupled ground run-up, trim sweep and recovery
+with cockpit API calls mocked. Public Python/Lua tests
 exercise the command registry, both clickables, input profiles, routing, releases,
 overlapping bindings and collective connector updates. These checks do not load
-DCS or establish native click delivery, switch animation/direction, coupled RPM
-response, handling or multiplayer acceptance. Those require an explicitly
+DCS or establish native click delivery, switch animation/direction, flight
+handling or multiplayer acceptance. Those require an explicitly
 deployed trial and user flight testing; compiling a DLL is not flight acceptance.

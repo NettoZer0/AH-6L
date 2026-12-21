@@ -8,13 +8,21 @@ deck, operating checklist or validated performance envelope.
 - One aggregate main reservoir and one aft auxiliary are modelled: **401 lb /
   412 lb usable** at the configured fuel density. A smaller auxiliary loadout
   supplies its declared quantity; no automatic tank-type discovery is added.
-- Engine feed requires main fuel, open shutoff, throttle out of cutoff, start
-  pump ON and **at least 18 V DC**. This is an instantaneous procedural gate;
-  voltage threshold, pump curve, suction feed and line-pressure delays have not
-  been measured. Unlimited fuel and invulnerability do not bypass the controls.
-- Cold starts leave pump OFF/cutoff selected; hot and airborne-hot starts enable
-  the pump. Keyboard/HOTAS **Fuel → Start Fuel Pump** actions are unassigned by
-  default. Existing binding IDs are preserved.
+- **START PUMP stays OFF for normal starts and running.** This applies to cold,
+  ground-hot and airborne spawns. Main fuel, an open shutoff and twistgrip
+  travel out of cutoff make the path available. The engine model meters flow
+  as the gas producer turns. Unlimited quantity and invulnerability preserve
+  these controls.
+- The optional electric pump draws an estimated **3 A at 28 V** when selected.
+  `FUEL_PUMP_ON` reports switch position. `FUEL_PUMP_RUNNING` requires selection
+  and at least 18 V at the pump branch (estimated). Opening its breaker stops
+  the motor. A running engine can continue on mechanical feed after DC loss.
+  `FUEL_FEED_AVAILABLE` indicates an open path; actual flow can still be zero.
+  **Fuel → Start Fuel Pump** bindings keep their existing IDs.
+- This choice follows the civil [MD 530F Plus flight manual](https://downloads.regulations.gov/FAA-2018-0563-0003/attachment_5.pdf),
+  pp. 4-15–16 and 9-23–24, which describes the optional in-cell pump's
+  maintenance use. The military installation remains unverified. The module
+  has no separate alternate-fuel mode, pump pressure curve or fuel-line model.
 - The auxiliary handle's **physically AFT (+1)** position transfers to MAIN at the retained
   nominal **197 kg/h**. OFF and FWD do not transfer the aft tank. There is no
   second forward auxiliary or detailed inter-cell hydraulics. Physically FWD is
@@ -29,6 +37,42 @@ deck, operating checklist or validated performance envelope.
   Repair stops leakage without restoring lost fuel. The MFD still requires
   observed auxiliary depletion before including it in endurance estimates.
 
+## Starting in the simulator
+
+Use the [cutoff and idle-stop controls](ThrottleControls.md). Cold initialization
+sets cutoff. Hold the starter with the throttle closed, wait for at least
+**12% N1**, then advance to idle. Check for rising indicated TOT and engine oil
+pressure, and rotor motion by **25% N1**. Release at **58–60% N1**. The
+gas producer settles near **64%** at idle while the rotor may still be
+accelerating. A legacy idle-to-full axis can open the fuel path on first input.
+
+The main N1 needle uses an estimated 104% for full travel on the cockpit
+scale. The small needle shows the units digit. Digital indications and
+engine calculations use the gas-producer speed directly. Above the printed
+range the main needle stops at full travel.
+
+The starter's contribution tapers as the turbine takes over between 48%
+and 58% N1 (estimated). The model blends cranking enrichment and acceleration
+over that range. At 58% the running fuel schedule takes over. A healthy
+engine can continue accelerating if the starter is released a little early;
+the exact response depends on metered fuel and spool speed.
+
+The 12% point is a pilot minimum. Opening early can meter fuel before ignition
+and produce a hotter catch. The estimated light-off envelope requires a powered
+igniter, at least 8% N1 and 3 lb/h metered fuel. Unlit flow drains the tank
+without adding heat or torque. There is no pooling model. The last fifth of
+the cutoff-to-idle command range meters starting fuel. An incomplete opening
+can hang the start; opening past idle can overheat it. Existing thermal wear
+rules apply. Releasing the starter before a catch prevents ignition. After a
+catch, early release can leave a hot, decelerating engine. Returning to cutoff
+removes heat input and continued dry motoring provides cooling.
+
+`ENG_STARTER_ENGAGED`, `ENG_IGNITER_POWERED` and `ENG_COMBUSTION` expose
+separate states. The FM reports engine 1 metered fuel in kg/s, combustion as
+0 or 1 and relative starter torque estimated from motor current / 150 A.
+The existing internal consumption interface remains kg/h. Tank mass accounting
+caps the final withdrawal at the quantity left and honors unlimited fuel.
+
 ## Power, consumption and operating allowances
 
 The model remains a C30-family approximation. Revised high-N1 shaft power and a
@@ -37,6 +81,14 @@ these are engineering approximations, not digitized manufacturer engine data.
 Nominal torque conversion is **7.209 hp/psi**; maximum scheduled shaft power is
 approximately **577 hp**, before environmental and existing damage reductions.
 The schedule is not a guarantee of power in a particular flight condition.
+
+At low speed an estimated free-turbine torque correction increases available
+torque by up to 110% at stall, fading linearly to zero correction at 65% N2
+and blending out between 64% and 75% N1. The starting heat calculation uses
+the corresponding torque times shaft speed, blending into the retained running
+calibration. The existing N2 accessory drag, freewheel, reflected inertias,
+rotor brake and aerodynamic loads determine movement. No N1 switch starts the
+rotor or forces the two tachometer needles together.
 
 Torque allowances are **59 psi continuous**, **63 psi / 30 s**, and **80 psi /
 10 s**. Consecutive time above 59 psi consumes the 30-second allowance; time

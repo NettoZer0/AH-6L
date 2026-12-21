@@ -88,6 +88,7 @@ void AH6LAero::InitializeOff()
 // SHADOW_LAB_END
 	Omega = 0.0;
 	OmegaE = 0.0;
+	publishShaftSpeeds();
 	OmegaDot = 0.0;
 	mainRotorDriveTorque = 0.0;
 	isClutchEngaged = false;
@@ -118,6 +119,7 @@ void AH6LAero::InitializeOn()
 // SHADOW_LAB_END
 	Omega = OmegaT;
 	OmegaE = OmegaT;
+	publishShaftSpeeds();
 	OmegaDot = 0.0;
 	mainRotorDriveTorque = 0.0;
 	isClutchEngaged = false;
@@ -1164,7 +1166,12 @@ void AH6LAero::RotorDegreeOfFreedom(double engtorque)
 // SHADOW_LAB_END
 
 
-	//----- Outputs for lua indicator script -----
+	publishShaftSpeeds();
+}
+
+// Seed the tachometers and horn on spawn, before the first drivetrain solve.
+void AH6LAero::publishShaftSpeeds()
+{
 	cockpitAPI.setParamNumber(EFM_N2_RPM, OmegaE / OmegaT * 100.0);
 	cockpitAPI.setParamNumber(EFM_NR_RPM, Omega / OmegaT * 100.0);
 }

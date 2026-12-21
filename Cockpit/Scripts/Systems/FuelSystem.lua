@@ -26,12 +26,7 @@ local selectSw = 0
 
 
 function post_initialize()
-	local birth = LockOn_Options.init_conditions.birth_place
-    if birth=="GROUND_HOT" or birth=="AIR_HOT" then 	 
-		dev:performClickableAction(device_commands.FuelPumpSw, 1)
-    elseif birth=="GROUND_COLD" then
-		dev:performClickableAction(device_commands.FuelPumpSw, 0)
-    end
+	dev:performClickableAction(device_commands.FuelPumpSw, 0)
 	dev:performClickableAction(device_commands.FQIbrtKnob, 0.9)
 	dev:performClickableAction(device_commands.FQIdayNhtSw, 1)
 end

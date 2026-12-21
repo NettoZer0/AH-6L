@@ -5,7 +5,7 @@ draw_pilot					 = false
 day_texture_set_value   = 0.0
 night_texture_set_value = 0.1
 dusk_border					 = 0.4
---external_model_canopy_arg	 = 38
+external_model_canopy_arg = 38
 --render_debug_info = false
 
 

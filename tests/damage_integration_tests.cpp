@@ -97,14 +97,20 @@ void fuelFunctionalIntegrationTests() {
         ed_fm_set_external_fuel(2,10,0,0,0);ed_fm_set_internal_fuel(100);Fuel->fuelMassDelta.clear();
         requireDamage(Fuel->getExternalFuel()==10,"Internal refuelling preserves independent auxiliary fuel");
         Fuel->prepareFeed(28);requireDamage(Fuel->isFuelFlow,"Hot start enables healthy feed");
-        for(int gate=0;gate<4;++gate) {
-            command(device_commands::FuelPumpSw,gate==0?0.f:1.f);
-            command(device_commands::FuelShutoffSw,gate==1?1.f:0.f);
-            Fuel->setThrottle(gate==2?-1.f:0.f);Fuel->prepareFeed(gate==3?17.9:28);
+        command(device_commands::FuelPumpSw,1);
+        for(int gate=0;gate<2;++gate) {
+            command(device_commands::FuelShutoffSw,gate==0?1.f:0.f);
+            Fuel->setThrottle(gate==1?-.2f:0.f);Fuel->prepareFeed(28);
             Fuel->update(360,dt);
-            requireDamage(!Fuel->isFuelFlow&&Fuel->getInternalFuel()==100&&consumeFuelMass()==0,"Pump/DC/shutoff/cutoff blocks delivery and burn");
+            requireDamage(!Fuel->isFuelFlow&&Fuel->getInternalFuel()==100&&consumeFuelMass()==0,"Powered pump cannot bypass shutoff or cutoff");
         }
-        Fuel->prepareFeed(18);Fuel->update(360,dt);
+        Fuel->setThrottle(0);
+        for(double v:{0.,17.9,18.,28.,nan}) {
+            Fuel->prepareFeed(v);
+            requireDamage(Fuel->isFuelFlow&&MockCockpit::parameters["FUEL_PUMP_ON"]==1
+                &&MockCockpit::parameters["FUEL_PUMP_RUNNING"]==(v>=18?1:0),"Pump voltage affects the motor independently of normal feed");
+        }
+        command(device_commands::FuelPumpSw,0);Fuel->prepareFeed(0);Fuel->update(360,dt);
         requireDamage(Fuel->isFuelFlow&&close(Fuel->getInternalFuel(),100-.1*dt)&&close(consumeFuelMass(),-.1*dt),"Healthy feed burns actual commanded mass");
         command(device_commands::AuxHandle,-1);const double main=Fuel->getInternalFuel();Fuel->update(0,dt);
         requireDamage(Fuel->getExternalFuel()==10&&Fuel->getInternalFuel()==main&&consumeFuelMass()==0,"FWD does not transfer the aft tank");
@@ -123,19 +129,31 @@ void fuelFunctionalIntegrationTests() {
         ed_fm_set_internal_fuel(capacity);ed_fm_set_external_fuel(2,1,0,0,0);Fuel->fuelMassDelta.clear();
         command(device_commands::AuxHandle,1);Fuel->update(0,1);
         requireDamage(Fuel->getInternalFuel()==capacity&&close(consumeFuelMass(),-197./3600),"Healthy full-main transfer venting removes actual overboard mass");
-        ed_fm_unlimited_fuel(true);command(device_commands::AuxHandle,0);command(device_commands::FuelPumpSw,0);
+        ed_fm_unlimited_fuel(true);command(device_commands::AuxHandle,0);command(device_commands::FuelShutoffSw,1);
         Fuel->prepareFeed(28);Fuel->update(3600,1);
         requireDamage(!Fuel->isFuelFlow&&Fuel->getInternalFuel()==capacity&&consumeFuelMass()==0,"Unlimited quantity does not bypass delivery controls");
         for(double invalid:{-1.,nan,std::numeric_limits<double>::infinity()}) {
             ed_fm_set_internal_fuel(invalid);ed_fm_set_external_fuel(2,invalid,0,0,0);Fuel->refuelAdd(invalid);
             command(device_commands::FuelPumpSw,static_cast<float>(invalid));
         }
-        requireDamage(Fuel->getInternalFuel()==capacity&&!Fuel->isFuelFlow,"Invalid quantities/commands leave valid fuel state intact");
+        requireDamage(Fuel->getInternalFuel()==capacity&&!Fuel->isFuelFlow&&!Fuel->isPumpRequested(),"Invalid quantities/commands leave valid fuel state intact");
         // Public packed cockpit path and engine advance: no previous-frame feed.
-        ed_fm_unlimited_fuel(false);command(device_commands::FuelPumpSw,1);
+        ed_fm_unlimited_fuel(false);command(device_commands::FuelShutoffSw,0);
+        ed_fm_set_command(static_cast<int>(device_commands::FuelPumpSw),static_cast<float>(FUEL_SYSTEM_DEVICE)+3.f/8);
+        ed_fm_simulate(.01);
+        requireDamage(MockCockpit::parameters["FUEL_PUMP_RUNNING"]==1&&close(MockCockpit::parameters["ELEC_PUMP_AMPS"],3),"Selected pump draws its 28 V load");
+        MockCockpit::parameters["ELEC_CB_PUMP_OPEN"]=1;
+        ed_fm_simulate(.01);
+        requireDamage(MockCockpit::parameters["FUEL_PUMP_ON"]==1&&MockCockpit::parameters["FUEL_PUMP_RUNNING"]==0
+            &&MockCockpit::parameters["ELEC_PUMP_AMPS"]==0&&Engine->getEngTorque()>0,"Pump breaker removes load and motor power independently");
+        MockCockpit::parameters["ELEC_CB_PUMP_OPEN"]=0;
         ed_fm_set_command(static_cast<int>(device_commands::FuelPumpSw),static_cast<float>(FUEL_SYSTEM_DEVICE)+2.f/8);
         ed_fm_simulate(.01);
-        requireDamage(!Fuel->isFuelFlow&&Engine->getEngTorque()==0&&Engine->getFuelFlow()==0,"Packed pump-off takes effect before engine advance");
+        requireDamage(!Fuel->isPumpRequested()&&MockCockpit::parameters["ELEC_PUMP_AMPS"]==0
+            &&Fuel->isFuelFlow&&Engine->getEngTorque()>0,"Packed pump-off removes the load and leaves the engine running");
+        ed_fm_set_command(static_cast<int>(device_commands::FuelShutoffSw),static_cast<float>(FUEL_SYSTEM_DEVICE)+3.f/8);
+        ed_fm_simulate(.01);
+        requireDamage(!Fuel->isFuelFlow&&Engine->getEngTorque()==0&&Engine->getFuelFlow()==0,"Packed shutoff takes effect before engine advance");
     }
     for(int reset=0;reset<3;++reset) {
         AircraftFixture fixture;ed_fm_set_internal_fuel(100);ed_fm_set_external_fuel(2,10,0,0,0);
@@ -144,7 +162,9 @@ void fuelFunctionalIntegrationTests() {
         if(reset==0)ed_fm_cold_start();else if(reset==1)ed_fm_hot_start();else ed_fm_hot_start_in_air();
         requireDamage(MockCockpit::parameters["LIM_TORQUE_MAX"]==0&&MockCockpit::parameters["LIM_TORQUE_30SEC"]==0&&MockCockpit::parameters["LIM_TORQUE_10SEC"]==0,"Mission initialization clears exposure and published torque flags");
         Fuel->prepareFeed(reset==0?0:28);
-        requireDamage(Fuel->isFuelFlow==(reset!=0),"Cold/hot/airborne feed lifecycle is deterministic");
+        requireDamage(Fuel->isFuelFlow==(reset!=0)&&!Fuel->isPumpRequested()
+            &&MockCockpit::parameters["ENG_COMBUSTION"]==(reset!=0?1:0)&&MockCockpit::parameters["ENG_STARTER_ENGAGED"]==0,
+            "Cold/hot/airborne feed and combustion initialize with pump and starter off");
         double mass=nan,x=nan,y=nan,z=nan,ix=nan,iy=nan,iz=nan;
         double total=0;while(ed_fm_change_mass(mass,x,y,z,ix,iy,iz)) {
             requireDamage(x==0&&y==0&&z==0&&ix==0&&iy==0&&iz==0,"Mass callback initializes aggregate position/inertia outputs");total+=mass;
@@ -179,11 +199,10 @@ void fuelFunctionalIntegrationTests() {
         requireDamage(Engine->getN1PCT()>12&&Engine->getN1PCT()<20&&Engine->getEngTorque()==0&&consumeFuelMass()==0,"Electrical motoring with cutoff/pump off cannot produce combustion torque or burn");
         Engine->throttleInput=0;Fuel->setThrottle(0);
         for(int i=0;i<200;++i)step();
-        requireDamage(Engine->getN1PCT()<20&&Engine->getFuelFlow()==0,"Fuel admission alone cannot start with the pump off");
-        command(device_commands::FuelPumpSw,1);
-        for(int i=0;i<3000;++i)step();
+        requireDamage(Engine->getFuelFlow()>0&&MockCockpit::parameters["ENG_COMBUSTION"]==1,"Normal fuel lights with the pump off");
+        for(int i=0;i<4000&&Engine->getN1PCT()<58;++i)step();
         Electrics->setStarterButton(0);for(int i=0;i<100;++i)step();
-        requireDamage(Engine->getN1PCT()>=58&&Engine->getFuelFlow()>0&&Fuel->getInternalFuel()<100,"Valid motoring then pump/feed reaches self-sustaining running state");
+        requireDamage(Engine->getN1PCT()>=58&&Engine->getFuelFlow()>0&&Fuel->getInternalFuel()<100,"Normal pump-off start reaches self-sustaining running state");
         requireDamage(close(consumeFuelMass(),Fuel->getInternalFuel()-100),"Cold-start fuel use matches reported actual mass loss");
         command(device_commands::FuelShutoffSw,1);step();
         requireDamage(Engine->getN1PCT()>58&&Engine->getEngTorque()==0&&Engine->getFuelFlow()==0,"Shutoff kills combustion without instantly stopping the spool");
@@ -193,9 +212,216 @@ void fuelFunctionalIntegrationTests() {
         requireDamage(Fuel->isFuelFlow&&Engine->getEngTorque()>0,"Isolating the battery alone cannot remove running generator/feed power");
         Electrics->setGeneratorSw(0);
         ed_fm_simulate(.01);
-        requireDamage(!Fuel->isFuelFlow&&Engine->getEngTorque()==0,"Electrical feed loss reaches engine in the current public simulation step");
+        requireDamage(Electrics->getDCBusVoltage()==0&&Fuel->isFuelFlow&&Engine->getEngTorque()>0,"A running engine survives loss of all DC sources");
     }
     std::cout << "PASS: actual fuel feed controls, AFT routing/residual/venting, mass conservation, invalid inputs, lifecycle and packed pump ordering\n";
+}
+void governorPreflightTests() {
+    AircraftFixture fixture;
+    auto& p=MockCockpit::parameters;
+    ed_fm_set_internal_fuel(100);
+    auto step=[&](){
+        ed_fm_simulate(.01);
+        const double nr=p["EFM_NR_RPM"];
+        requireDamage(std::abs(nr-100*Aero->getMRomega()/OmegaT)<1e-8,"Governor check uses actual rotor speed");
+        return nr;
+    };
+    auto throttle=[](float v){ed_fm_set_command(static_cast<int>(device_commands::throttle),v);};
+    auto trim=[&](int command,int direction,int ticks){
+        ed_fm_set_command(command,static_cast<float>(direction));
+        for(int i=0;i<ticks;++i)step();
+        ed_fm_set_command(command,0);
+        for(int i=0;i<800;++i)step();
+        requireDamage(p["FLIGHT_RPM_REQUIRED"]==1 && p["ELEC_GENERATOR_ONLINE"]==1 && p["ENG_OUT_WARN"]==0,
+                      "Isolate the rotor horn from GEN OUT and engine out");
+        return p["EFM_NR_RPM"];
+    };
+    requireDamage(p["EFM_NR_RPM"]==100 && p["EFM_N2_RPM"]==100,"Hot spawn seeds both tachs before the first solve");
+    for(int i=0;i<1200;++i) {
+        const double nr=step();
+        requireDamage(nr>98 && nr<105,"Default minimum-collective governor stays clear of both horn thresholds");
+    }
+    requireDamage(trim(N2Governor::PilotCommand,-1,450)<98,"Pilot can reach low Nr on the ground");
+    requireDamage(trim(N2Governor::CopilotCommand,1,1200)>105,"Copilot can reach high Nr on the ground");
+    const double restored=trim(N2Governor::PilotCommand,-1,750);
+    requireDamage(restored>98 && restored<105,"Returning to the default clears the rotor horn");
+    throttle(0);
+    for(int i=0;i<5000;++i)step();
+    requireDamage(Engine->getN1PCT()==64 && p["EFM_NR_RPM"]<70,"Preserve low-throttle engine idle");
+    throttle(1);
+    for(int i=0;i<1500;++i) {
+        const double nr=step();
+        requireDamage(nr<=105 && p["ENG_OUT_WARN"]==0 && p["ELEC_GENERATOR_ONLINE"]==1 &&
+                      p["FLIGHT_RPM_REQUIRED"]==(nr>=98?1:0),"Healthy ground run-up reaches the band without sounding the horn");
+    }
+    requireDamage(p["EFM_NR_RPM"]>98,"Run-up reaches normal governed speed");
+    throttle(0);
+    for(int i=0;i<1000;++i)step();
+    throttle(1);step();
+    requireDamage(p["FLIGHT_RPM_REQUIRED"]==0,"A fresh ground roll-up starts at idle");
+    Electrics->setGeneratorSw(0);step();
+    requireDamage(p["FLIGHT_RPM_REQUIRED"]==1 && p["ELEC_GENERATOR_ONLINE"]==0,"No run-up allowance on generator loss");
+    Electrics->setGeneratorSw(1);
+    throttle(0);
+    for(int i=0;i<1000;++i)step();
+    throttle(1);step();
+    ed_fm_set_command(N2Governor::PilotCommand,-1);
+    step();
+    requireDamage(p["FLIGHT_RPM_REQUIRED"]==1 && p["EFM_NR_RPM"]<98,"Deliberate trim during acceleration arms low Nr");
+    ed_fm_hot_start_in_air();
+    EFMdata->altitudeMSL=100;
+    requireDamage(Engine->getGovernorReference()==100 && p["EFM_NR_RPM"]==100,"Air start resets trim and tach");
+    throttle(0);
+    for(int i=0;i<1000;++i)step();
+    requireDamage(p["FLIGHT_RPM_REQUIRED"]==1 && p["EFM_NR_RPM"]<98,"Airborne rollback always requires flight RPM");
+    throttle(1);step();
+    requireDamage(p["FLIGHT_RPM_REQUIRED"]==1,"No ground run-up allowance in the air");
+    ed_fm_cold_start();
+    requireDamage(p["EFM_NR_RPM"]==0 && p["EFM_N2_RPM"]==0,"Cold reset clears both tachs");
+    std::cout<<"PASS: coupled ground governor, low and high rotor checks, recovery and powered run-up\n";
+}
+void startupIntegrationTests() {
+    auto& p=MockCockpit::parameters;
+    const auto throttle=[](float v){ed_fm_set_command(static_cast<int>(device_commands::throttle),v);};
+    const auto starter=[](bool on){ed_fm_set_command(static_cast<int>(device_commands::starterButton),on?1.f:0.f);};
+    const auto cold=[&](){
+        ed_fm_set_internal_fuel(100);ed_fm_cold_start();Fuel->fuelMassDelta.clear();
+        Electrics->setPowerSw(1);starter(true);
+    };
+    AircraftFixture fixture;
+    const auto audioFlags=[](){
+        const double value=ed_fm_get_param(ED_FM_ENGINE_1_RELATED_THRUST);
+        requireDamage(value==ed_fm_get_param(ED_FM_ENGINE_1_THRUST)&&value==static_cast<float>(value)
+            &&value>=.875&&value<1,"Tagged audio transport survives float conversion");
+        return static_cast<unsigned>(value*8388608)%1048576/16384;
+    };
+    ed_fm_set_internal_fuel(100);
+    requireDamage(audioFlags()==33,"Hot spawn has DC and combustion before first electrical solve");
+    ed_fm_simulate(.02);
+    requireDamage(audioFlags()==35&&p["ELEC_GENERATOR_ONLINE"]==1,"Hot generator and inverter running");
+    p["ELEC_CB_GENERATOR_OPEN"]=1;
+    ed_fm_simulate(.02);
+    requireDamage(p["ELEC_GENERATOR_ONLINE"]==0&&p["ELEC_GENERATOR_EXPECTED"]==1,"Generator loss with GEN still selected");
+    p["ELEC_CB_GENERATOR_OPEN"]=0;
+    cold();
+    Electrics->setStarterButton(0);
+    Fuel->setCommand(static_cast<int>(device_commands::FuelPumpSw),1);
+    ed_fm_simulate(.02);
+    requireDamage(audioFlags()==5&&p["FLIGHT_RPM_REQUIRED"]==0,"Battery and powered pump at rest");
+    throttle(1);ed_fm_simulate(.02);
+    requireDamage(p["FLIGHT_RPM_REQUIRED"]==1&&p["ENG_OUT_WARN"]==1,"Flight throttle arms low horn on battery");
+    p["DBG_CLUTCH_TRANSFER_TORQUE"]=300;
+    p["DBG_MR_CLUTCH"]=1;
+    cold();
+    requireDamage(p["DBG_CLUTCH_TRANSFER_TORQUE"]==0&&p["DBG_MR_CLUTCH"]==0,"No stale transfer before the first drivetrain update");
+    p["ELEC_CB_STARTER_OPEN"]=1;
+    ed_fm_simulate(.02);
+    requireDamage(audioFlags()==1&&Engine->getN1PCT()==0&&p["ENG_STARTER_ENGAGED"]==0&&p["ENG_IGNITER_POWERED"]==0
+        &&p["ELEC_EST_STARTER_AMPS"]==0,"Starter breaker inhibits cranking and ignition");
+    p["ELEC_CB_STARTER_OPEN"]=0;
+    for(int i=0;i<600&&Engine->getN1PCT()<12;++i)ed_fm_simulate(.02);
+    requireDamage(audioFlags()==25&&Engine->getN1PCT()>=12&&Engine->getFuelFlow()==0&&p["ENG_COMBUSTION"]==0
+        &&p["ENG_STARTER_ENGAGED"]==1&&p["ENG_IGNITER_POWERED"]==1
+        &&ed_fm_get_param(ED_FM_ENGINE_1_STARTER_RELATED_TORQUE)>0&&ed_fm_get_param(ED_FM_ENGINE_1_COMBUSTION)==0,
+        "Starter and igniter can run dry");
+    throttle(0);starter(false);
+    for(int i=0;i<100;++i)ed_fm_simulate(.02);
+    requireDamage(p["ENG_COMBUSTION"]==0&&Engine->getN1PCT()<12&&Engine->getTOT()<16
+        &&consumeFuelMass()==0,"Simultaneous release and fuel admission cannot light an unlit engine");
+    cold();
+    throttle(0);
+    for(int i=0;i<100;++i)ed_fm_simulate(.02);
+    requireDamage(Engine->getFuelFlow()>0&&consumeFuelMass()<0&&p["ENG_COMBUSTION"]==0
+        &&p["ENG_THERMAL_FUEL_HEAT_W"]==0&&Engine->getEngTorque()==0,"Unlit metering consumes fuel without heat or power");
+    cold();
+    bool turning=false;
+    int catches=0;
+    double peak=0,used=0;
+    for(int i=0;i<2500&&Engine->getN1PCT()<58;++i) {
+        const double before=Engine->getN1PCT();
+        if(before>=12)throttle(0);
+        const double lit=p["ENG_COMBUSTION"];
+        ed_fm_simulate(.02);
+        if(!lit&&p["ENG_COMBUSTION"])++catches;
+        peak=std::max(peak,Engine->getTOT());
+        used+=ed_fm_get_param(ED_FM_ENGINE_1_FUEL_FLOW)*.02;
+        if(before<25&&Engine->getN1PCT()>=25)
+            turning=Aero->getMRomega()>0&&p["DBG_CLUTCH_TRANSFER_TORQUE"]>0&&p["ENG_OIL_PRESSURE_PSI"]>0;
+    }
+    requireDamage(audioFlags()==57&&turning&&catches==1&&peak>730&&peak<826&&Engine->getN1PCT()>=58,
+        "Normal start lights once, builds oil pressure and drives the freewheel by 25% N1");
+    requireDamage(used>0&&std::abs(used+consumeFuelMass())<1e-8,"Integrated kg/s export matches tank mass loss");
+    const double nr=Aero->getMRomega();
+    starter(false);
+    for(int i=0;i<300;++i)ed_fm_simulate(.02);
+    requireDamage(audioFlags()==33&&p["ENG_STARTER_ENGAGED"]==0&&p["ENG_IGNITER_POWERED"]==0&&p["ENG_COMBUSTION"]==1
+        &&ed_fm_get_param(ED_FM_ENGINE_1_STARTER_RELATED_TORQUE)==0&&ed_fm_get_param(ED_FM_ENGINE_1_COMBUSTION)==1
+        &&Engine->getN1PCT()==64&&Aero->getMRomega()>nr,"Release at 58% allows continued rotor acceleration through idle");
+    requireDamage(p["FLIGHT_RPM_REQUIRED"]==0&&p["ENG_OUT_WARN"]==0,"Ground idle does not trip low Nr");
+    EFMdata->altitudeMSL=EFMdata->surfaceAlt+3;
+    ed_fm_simulate(.02);
+    requireDamage(p["FLIGHT_RPM_REQUIRED"]==1&&p["ENG_OUT_WARN"]==1,"Low Nr on airborne rollback with GEN off");
+    EFMdata->altitudeMSL=EFMdata->surfaceAlt;
+    throttle(-1);ed_fm_simulate(.02);
+    requireDamage(p["ENG_COMBUSTION"]==0&&Engine->getTOT()>100&&Engine->getFuelFlow()==0&&Engine->getEngTorque()==0,
+        "Cutoff removes fuel and power with retained heat");
+    for(int i=0;i<1800;++i)ed_fm_simulate(.02);
+    requireDamage(Engine->getN1PCT()==0&&p["ENG_THERMAL_METAL_C"]>20&&Aero->getMRomega()>0,
+        "Shutdown preserves metal heat and allows independent rotor coast");
+    starter(true);
+    for(int i=0;i<1200&&Engine->getN1PCT()<25;++i) {
+        if(Engine->getN1PCT()>=12)throttle(0);
+        ed_fm_simulate(.02);
+    }
+    const double caught=Engine->getN1PCT();
+    requireDamage(caught>=25&&p["ENG_COMBUSTION"]==1&&Aero->getN2PCT()<Aero->getMRomega()/OmegaT*100,
+        "Warm restart catches with a coasting rotor ahead of N2");
+    starter(false);
+    for(int i=0;i<100;++i)ed_fm_simulate(.02);
+    requireDamage(Engine->getN1PCT()<caught&&p["ENG_COMBUSTION"]==1&&p["ENG_IGNITER_POWERED"]==0,
+        "Premature release after catch leaves a decaying fuelled start");
+    const double abortTemp=Engine->getTOT();
+    throttle(-1);starter(true);
+    for(int i=0;i<500;++i)ed_fm_simulate(.02);
+    requireDamage(Engine->getTOT()<abortTemp-300&&Engine->getN1PCT()>12&&p["ENG_COMBUSTION"]==0
+        &&Engine->getFuelFlow()==0,"Cutoff and dry motoring cool an aborted start");
+    cold();
+    // Pre-discharge only the electrical model, then attempt a normal start.
+    for(int i=0;i<1000&&Electrics->getBatteryChargePercent()>1.8;++i)Electrics->update(1,0);
+    for(int i=0;i<1000;++i) {
+        if(Engine->getN1PCT()>=12)throttle(0);
+        ed_fm_simulate(.02);
+    }
+    requireDamage(Electrics->getBatteryChargePercent()==0&&p["ENG_STARTER_ENGAGED"]==0
+        &&p["ENG_COMBUSTION"]==0&&Engine->getN1PCT()<12,"Exhausted battery cannot complete a start");
+    // Test both sides of the transition to the running fuel schedule. In
+    // particular a normal catch just below 58% used to decline indefinitely.
+    for(double release:{56.5,57.9,58.1,59.4,60.0}) {
+        cold();
+        for(int i=0;i<2500&&Engine->getN1PCT()<release;++i) {
+            if(Engine->getN1PCT()>=12)throttle(0);
+            ed_fm_simulate(.02);
+        }
+        const double flow=Engine->getFuelFlow(),temp=Engine->getTOT();
+        requireDamage(Engine->getN1PCT()>=release&&p["ENG_STARTER_ENGAGED"]==1,"Reached starter release speed");
+        starter(false);
+        for(int i=0;i<350;++i) {
+            const double before=Engine->getN1PCT();
+            ed_fm_simulate(.02);
+            const double n1=Engine->getN1PCT();
+            requireDamage(n1>=before&&n1-before<.04&&p["ENG_COMBUSTION"]==1&&p["ENG_STARTER_ENGAGED"]==0
+                &&p["ENG_IGNITER_POWERED"]==0&&p["ELEC_EST_STARTER_AMPS"]==0,
+                "Combustion carries the engine smoothly to idle without electrical assist");
+            requireDamage(Engine->getFuelFlow()<flow+1&&Engine->getTOT()<=temp,
+                "Normal release avoids a second surge in fuel and TOT");
+            requireDamage(std::abs(104*MockCockpit::drawings[INT_N1rpmNeedle]-n1)<1e-5
+                &&std::abs(10*MockCockpit::drawings[INT_N1rpmNeedleSmall]-std::fmod(n1,10.0))<1e-5
+                &&std::abs(ed_fm_get_param(ED_FM_ENGINE_1_CORE_RELATED_RPM)*100-n1)<1e-8,
+                "Main and units N1 arguments agree with the independent core RPM export");
+        }
+        requireDamage(Engine->getN1PCT()==64,"Starter release reaches stable idle");
+    }
+    std::cout<<"PASS: starter and igniter, unlit flow, release race, cold catch, actual rotor acceleration, exported consumption and cutoff\n";
 }
 void fuelLeakIntegrationTests() {
     for(int cell:{61,62}) for(double integrity:{.8,.5,0.0}) for(double dt:{.006,.02,.1}) {
@@ -434,6 +660,8 @@ void damageIntegrationTests() {
     lubricationIntegrationTests();
     finCruiseIncidenceTests();
     fuelFunctionalIntegrationTests();
+    governorPreflightTests();
+    startupIntegrationTests();
     fuelLeakIntegrationTests();
     {
         AircraftFixture fixture;

@@ -128,7 +128,7 @@ AH6L = {
 			can_be_playable  = true,	
 			role = "pilot",
 			role_display_name = _("Pilot"), 
-			--canopy_arg   = 38, -- important for noise effects of open/closed
+			canopy_arg      = 38, -- shared cabin opening; DoorsOn controls the mesh separately
 		},
 		[2] =
 		{	ejection_seat_name	=	0,
@@ -139,7 +139,7 @@ AH6L = {
 			can_be_playable  = true,	
 			role = "instructor",
 			role_display_name = _("Copilot"),
-			--canopy_arg   = 38,
+			canopy_arg      = 38,
 		},
 	},
 

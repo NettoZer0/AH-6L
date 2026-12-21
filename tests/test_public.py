@@ -31,7 +31,7 @@ class PublicChecks(unittest.TestCase):
 
     def test_runtime_manifest_is_complete_and_contains_no_build_artifacts(self):
         names = json.loads((ROOT/'Build/runtime.json').read_text())['files']
-        self.assertEqual(len(names), 420)  # Includes the avionics kit loadout icon.
+        self.assertEqual(len(names), 452)  # Horn, switch clicks and fifteen new sound pairs.
         self.assertEqual(len(set(n.casefold() for n in names)), len(names))
         self.assertIn('LICENSE', names)
         self.assertIn('README.md', names)
@@ -82,7 +82,8 @@ class PublicChecks(unittest.TestCase):
         svg = ET.parse(ROOT/'Assets/Source/Kneeboard/Checklist.svg').getroot()
         self.assertEqual((svg.attrib['width'], svg.attrib['height']), ('900', '1352'))
         text = ' '.join(svg.itertext())
-        for instruction in ('CUTOFF', 'PRESS AND HOLD', 'WAIT FOR 12%', 'THEN TO IDLE',
+        for instruction in ('OFF (normal fuel)', 'CUTOFF', 'PRESS AND HOLD', 'WAIT FOR 12%', 'THEN TO IDLE',
+                            'rotor turning by 25% N1',
                             'RELEASE AT 58-60% N1', 'BEFORE CRANKING.', 'Cutoff does not reset engine damage.'):
             self.assertIn(instruction, text)
 
@@ -160,7 +161,7 @@ class PublicChecks(unittest.TestCase):
         for feature in ('Physical air-density scaling', 'Time-based engine response',
                         'Continuous drivetrain losses', 'Working collective N2 governor trim',
                         'Operating-limit and exceedance tracking', '24-panel',
-                        '96–103%', 'one percentage point per second',
+                        'Base reference **100%**', '96–107.5%', 'one percentage point per second',
                         'blade-torsion/control-compliance research is not part',
                         'The damage model, sounds and modern MFD features are very early WIP',
                         '## Provenance and notices'):

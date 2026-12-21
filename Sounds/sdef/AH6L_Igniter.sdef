@@ -1,0 +1,5 @@
+wave = "Effects/AH6L_Igniter"
+inner_radius = 4
+outer_radius = 12
+position = {-1.1, 0.1, 0.2}
+gain = 1.0

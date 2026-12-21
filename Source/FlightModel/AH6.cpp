@@ -204,6 +204,34 @@ void ed_fm_set_current_state_body_axis(double ax,//linear acceleration component
 }
 
 
+// A healthy run-up from ground idle can take several seconds after the
+// twistgrip reaches full travel. Arm immediately on reaching the band,
+// trimming, lifting collective, losing power or failing to accelerate.
+static double runupRemaining = 0;
+static bool flightRpmRequired(double dt, double previousNr)
+{
+	const double throttle = Engine->getThrottleInput();
+	const double nr = 100.0 * Aero->getMRomega() / OmegaT;
+	const bool airborne = EFMdata->altitudeAGL_ft > 6.0;
+	const bool flightThrottle = throttle > .95;
+	constexpr double runupSeconds = 8.0;
+	if (airborne || nr >= 98.0 || flightControls->CollectiveInput > .05 ||
+		!Engine->isBurning() || Engine->getN1PCT() < 60.0 ||
+		std::abs(Engine->getGovernorReference() - N2Governor::DefaultReference) > 1e-6) {
+		runupRemaining = 0;
+	} else if (throttle <= .05) {
+		runupRemaining = runupSeconds;
+	} else if (flightThrottle && runupRemaining > 0) {
+		// Allow the engine to pick up load initially. Never defer GEN OUT.
+		if (!Electrics->isGeneratorOnline() || !(dt > 0 && dt <= .25) ||
+			(runupRemaining < runupSeconds - .5 && !(nr > previousNr)))
+			runupRemaining = 0;
+		else
+			runupRemaining = std::max(0.0, runupRemaining - dt);
+	}
+	return airborne || (flightThrottle && runupRemaining <= 0);
+}
+
 //====================================================================================
 // ed_fm_simulate
 // This is where your code gets called for each run frame. 
@@ -260,9 +288,10 @@ void ed_fm_simulate(double dt)
 	flightControls->setTrimMode(cockpitAPI.getParamNumber(trimMode) == 1.0
 		? FlightControls::TrimMode::ForceFeedback : FlightControls::TrimMode::Instant);
 	flightControls->update();
+	const double previousNr = 100.0 * Aero->getMRomega() / OmegaT;
 // PROFILE_DISPATCH_BEGIN
-	// Evaluate electrical feed before the engine; fuel shutoff/pump commands
-	// must not leave a stale previous-frame supply enabled.
+	// Solve starter and optional pump power, then sample the mechanical
+	// fuel path before this frame's engine advance.
 	Electrics->setPumpRequested(Fuel->isPumpRequested());
 	Electrics->update(dt, Engine->getN1RPM());
 	Fuel->prepareFeed(Electrics->getEquipmentVoltage(Electrical::Equipment::Pump));
@@ -297,15 +326,16 @@ void ed_fm_simulate(double dt)
 	Fuel->update(Engine->getFuelFlow(), dt);
 	publishDamageCallbacks();
 	{
-		// ENGINE OUT / low rotor warning (MD 530F RFM 1-12, 3-3): light and horn when N1 is below 55% or rotor speed below 453 rpm (95% N2).
-		// Same logic as the OH-6A mod: with N1 below 55% it always shows; the low rotor case only counts once the throttle is at the
-		// flight position (>95%), so the slow rotor at ground idle does not sound the horn. The horn itself is played from
-		// Avionics.lua through ENG_OUT_WARN, and only with the generator on (late generic system, RFM 1-12).
+		// Keep ground idle quiet, but do not disarm low Nr on a throttle
+		// rollback in the air. Use the same airborne proxy as OperatingLimits.
 		static void* P_ENG_OUT_WARN = cockpitAPI.getParamHandle("ENG_OUT_WARN");
+		static void* P_FLIGHT_RPM = cockpitAPI.getParamHandle("FLIGHT_RPM_REQUIRED");
 		static void* P_DBG_THROTTLE = cockpitAPI.getParamHandle("DBG_THROTTLE_PCT");
 		cockpitAPI.setParamNumber(P_DBG_THROTTLE, Engine->getThrottleInput() * 100.0);
-		bool lowN1 = Engine->getN1PCT() < 55.0;
-		bool lowRotor = Aero->getMRomega() * Convert::radSecToRPM < 453.0 && Engine->getThrottleInput() > 0.95;
+		const bool flightRpm = flightRpmRequired(dt, previousNr);
+		cockpitAPI.setParamNumber(P_FLIGHT_RPM, flightRpm ? 1.0 : 0.0);
+		const bool lowN1 = Engine->getN1PCT() < 55.0;
+		const bool lowRotor = flightRpm && Aero->getMRomega() * Convert::radSecToRPM < 453.0;
 		G_Params.cautionLight[CL_EngOut] = G_Params.cautionLight[CL_EngOut] || lowN1 || lowRotor;
 		cockpitAPI.setParamNumber(P_ENG_OUT_WARN, (lowN1 || lowRotor) ? 1.0 : 0.0);
 	}
@@ -406,6 +436,7 @@ bool ed_fm_change_mass(double& delta_mass,
 // These 3 functions called at beginning of every mission, use to initialize systems
 void ed_fm_cold_start()
 {
+    runupRemaining = 0;
     buffetAudio.reset();
     rotorVibration.reset();
     buffetCameraShake.reset();
@@ -425,6 +456,7 @@ void ed_fm_cold_start()
 
 void ed_fm_hot_start()
 {
+    runupRemaining = 0;
     buffetAudio.reset();
     rotorVibration.reset();
     buffetCameraShake.reset();
@@ -444,6 +476,7 @@ void ed_fm_hot_start()
 
 void ed_fm_hot_start_in_air()
 {
+    runupRemaining = 0;
     buffetAudio.reset();
     rotorVibration.reset();
     buffetCameraShake.reset();
@@ -647,6 +680,7 @@ void ed_fm_set_command(int command, float value)
 	
 
 	case (int)device_commands::throttle:
+		if (!std::isfinite(value) || value < -1 || value > 1) break;
 		Engine->throttleInput = value;
 		Fuel->setThrottle(value);
 		break;
@@ -819,21 +853,27 @@ double ed_fm_get_param(unsigned param_enum)
 	case ED_FM_ENGINE_1_OIL_PRESSURE:
 		return Engine->getOilPress_Pa();
 	case ED_FM_ENGINE_1_FUEL_FLOW:
-		return 0;//Helicopter::Engine.getFuelFlow();
+		return Engine->getFuelFlow()/3600.0; // kg/h -> kg/s
+	case ED_FM_ENGINE_1_COMBUSTION:
+		return Engine->isBurning() ? 1.0 : 0.0;
 	case ED_FM_ENGINE_0_TORQUE:
 	case ED_FM_ENGINE_1_TORQUE:					// Engine torque, [N*m]
 		return Engine->getTorque_Nm();
 	case ED_FM_ENGINE_0_STARTER_RELATED_TORQUE:
+		return 0; // no APU
 	case ED_FM_ENGINE_1_STARTER_RELATED_TORQUE:
+		return Electrics->getStarterTorqueRelative();
 	case ED_FM_ENGINE_0_RELATIVE_TORQUE:
 	case ED_FM_ENGINE_1_RELATIVE_TORQUE:		// Relative engine torque
 		return Engine->getTorqueRelative();
 
 	case ED_FM_ENGINE_1_THRUST:
 	case ED_FM_ENGINE_1_RELATED_THRUST:
-        // Reserved audio carrier; not thrust in N. See Tests/BuffetWorldAudio.md.
+        // Reserved audio carrier; not thrust in N. See Systems/BuffetAudio.h.
         // Physical forces are supplied separately by the force callbacks.
-        return buffetAudio.carrier();
+        return buffetAudio.carrier({Electrics->getDCBusVoltage()>12, Electrics->isInverterOnline(),
+            Fuel->isPumpRunning(), Electrics->isStarterEngaged(), Electrics->isIgniterPowered(),
+            Engine->isBurning()});
 	case ED_FM_ENGINE_1_CORE_THRUST:
 	case ED_FM_ENGINE_1_CORE_RELATED_THRUST:
 		return 0;

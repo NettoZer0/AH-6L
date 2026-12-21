@@ -32,7 +32,8 @@ end
 for _,birth in ipairs({'GROUND_COLD','GROUND_HOT','AIR_HOT'})do
     packets={};LockOn_Options.init_conditions.birth_place=birth;post_initialize()
     assert(#packets==1)
-    assert(args[12]==(birth=='GROUND_COLD'and 0 or 1))
+    assert(args[12]==0 and packets[1][1]==device_commands.FuelPumpSw)
+    assert(packets[1][2]==devices.FUEL_SYSTEM+2/8)
 end
 for _,v in ipairs({0,1})do
     sent(device_commands.FuelPumpSw,v);sent(device_commands.FuelShutoffSw,v)

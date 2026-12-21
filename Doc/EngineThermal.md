@@ -10,8 +10,9 @@ These are provisional C30-family installation estimates, not an OEM engine deck.
 
 - Electrical supplies **starter branch voltage** and **generator shaft watts**.
   Its source/load/battery solver and calibration are unchanged.
-- Existing N1/governor/power scheduling supplies delivered shaft demand. The
-  thermal model does not add another gearbox, generator or rotor torque.
+- N1, the governor and the [low-speed torque schedule](FuelAndEngine.md)
+  supply delivered shaft demand. The thermal model does not add another
+  gearbox, generator or rotor torque.
 - Fuel control supplies a mass-rate estimate; fuel energy and effective compressor
   breathing determine gas heating. A metal state retains thermal history,
   and a flow-dependent first-order instrument represents indicated TOT.
@@ -60,11 +61,16 @@ temperatures are simulated.
 
 ### Starting, aborted starts and shutdown
 
-Existing starter/idle/cutoff controls are retained. Cranking depends on starter
-branch voltage and a bounded cold-oil drag factor. Starting fuel is a metered
-quantity related to fuel-control opening and spool speed, not a prescribed
-temperature curve. Normal sea-level cold-start tests are calibrated toward the
-reference 760–820°C range and 20–40 s behavior: **not enforced targets or guarantees**.
+Cranking depends on starter branch voltage and a bounded cold-oil drag factor.
+The starting fuel schedule uses gas-producer speed, ambient pressure and
+temperature, starter strength, and twistgrip opening with a 0.15 s metering
+time constant. Only burning fuel adds heat. The model approximates the smaller
+gas inventory at low compressor pressure by scaling gas heat capacity with
+`clamp((N1 / 64%)², 0.065, 1)`. The energy residual uses the same capacity
+for both sides of each step. This assumes inventory changes carry local
+enthalpy. Retained metal capacity and the instrument response are unchanged.
+The normal sea-level comparison range is 760–820°C with roughly 20–40 s
+to starter release; these are provisional calibration checks.
 
 With the stop deliberately released, the final portion below idle can meter
 starting fuel before reaching idle. Advancing farther can overfuel the start.

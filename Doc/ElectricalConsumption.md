@@ -33,7 +33,7 @@ allow it; it is not a separately modeled local ON/OFF switch.
 
 | Group | Input W | DC A at 28 V | Demand and basis |
 | --- | --- | --- | --- |
-| `PUMP` | 84 | 3.00 | Start fuel pump selected; resistance equivalent, EST |
+| `PUMP` | 84 | 3.00 | Optional start pump selected; defaults OFF, resistance equivalent, EST |
 | `GOVERNOR` | 2 / 14 | 0.07 / 0.50 | Normal / trim request at N1 ≥58%; zero below that speed, EST |
 | `ATTITUDE` | 28 | 1.00 | Attitude switch ON; DC-only instrument in this installation, EST |
 | `HEADING` | 6 DC + 12 at 26 V AC | 0.21 DC; AC conversion below | Bus-powered DC electronics and AC reference; both supplies needed for indication, EST |
@@ -155,6 +155,9 @@ These three groups are special paths, not fixed-watt equipment loads.
 - **Starter:** the fall from 150 to 69 A is linear over 0–15% N1 at reference
   voltage. At rest this is 4,200 W at 28 V, but battery cranking sags the bus and
   changes current, power and engine acceleration. START inhibits generation.
+  The combined starter/igniter branch uses estimated thresholds above 12 V
+  for starter engagement and at least 18 V for ignition. The current budget
+  includes ignition in the existing aggregate starter load.
 - **Generator:** 200 A is a capacity, not constant consumption or guaranteed idle
   output. At 28 V, electrical output draws shaft power as `28 × generator A / 0.80`:
   80 A output costs about **2.80 kW**, 200 A about **7.00 kW**. Those are source

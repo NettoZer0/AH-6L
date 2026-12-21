@@ -112,13 +112,13 @@ unchanged. Its average normal-flash budget follows TOP/BOTH and mode requests,
 not the delivered flash pulse; lighting kill removes this request too.
 
 Opening a group removes its demand **and** its delivered function: instruments
-blank or lose their power gate, radios stop receiving, the pump loses engine-feed
-power, governor trim is inhibited, lights extinguish, and affected weapons cannot
+blank or lose their power gate, radios stop receiving, the electric start pump
+stops, governor trim is inhibited, lights extinguish, and affected weapons cannot
 fire. WEAPONS also inhibits both gun paths. GEN/INV openings remove those conversion
 sources independently of their panel switch. INTERCOM removes the modeled receive
 mixer/routing; this is not a claim of control over an unavailable simulator
-microphone/VOIP API. A running engine's mechanical fuel supply is not an electrical
-wire network, and opening pump power does not invent a new mechanical failure.
+microphone/VOIP API. The optional pump defaults off. [Normal engine fuel
+delivery](FuelAndEngine.md) is independent of the pump circuit.
 
 The inherited model has no separate breaker-pull animations. Its static mesh does,
 however, contain identifiable heads: **30 main-panel and 22 raised radio-panel
@@ -149,7 +149,9 @@ without a visible `=` text marker, while keeping the battery current's sign.
 Valid voltages
 survive unavailable current data, with `---` amps and CURRENT DATA N/A. Old FM or
 old modern-component interfaces do not become apparently valid zero head loads.
-GEN OUT follows generator availability even when deliberately switched off.
+The GEN OUT light and MFD indication follow generator availability even when
+deliberately switched off. The [GEN OUT horn](CabinAudio.md) requires both
+GEN selection and an offline generator.
 The ELEC page is read-only and is not an independently backed-up emergency display.
 
 Existing functional supply requirements remain: attitude uses DC; heading and

@@ -37,7 +37,7 @@ class ElectricSystem {
         put("ELEC_MODEL_SCHEMA",1);
     }
     void reset(bool hot) {
-        starterPressed=false;pumpRequested=hot;generatorSwOn=inverterSwOn=masterRadioSwOn=hot;
+        starterPressed=false;pumpRequested=false;generatorSwOn=inverterSwOn=masterRadioSwOn=hot;
         powerSelSw=hot?1.f:0.f;ammeter=0;network.reset();snapshot={};
         requests=Electrical::Requests{};
         // Reject old mission packets until the Lua owner commits a new sequence.
@@ -119,6 +119,12 @@ public:
     void setStarterButton(float v) {if(std::isfinite(v))starterPressed=v>0;}
     void setPumpRequested(bool on) {pumpRequested=on;}
     bool isStarterEngaged() const {return starterPressed&&getEquipmentVoltage(Electrical::Equipment::Starter)>12;}
+    bool isIgniterPowered() const {return isStarterEngaged()&&getEquipmentVoltage(Electrical::Equipment::Starter)>=18;}
+    bool isInverterOnline() const {return snapshot.inverterOnline;}
+    double getStarterTorqueRelative() const {
+        // Motor current as torque proxy relative to the rated stalled current.
+        return isStarterEngaged()?std::clamp(snapshot.starterA/Electrical::StarterStallAmps,0.0,1.0):0;
+    }
     double getDCBusVoltage() const {return DCbusVoltage;}
     double getEquipmentVoltage(Electrical::Equipment e) const {return equipmentVoltage[Electrical::index(e)];}
     double getGeneratorShaftWatts() const {return snapshot.generatorShaftW;}
@@ -152,6 +158,7 @@ public:
         publishBuses();
         put("AH6L_DMG_BATTERY_AVAILABLE",batteryAvailable()?1:0);
         put("ELEC_GENERATOR_ONLINE",snapshot.generatorOnline?1:0);
+        put("ELEC_GENERATOR_EXPECTED",generatorSwOn&&!starterPressed&&n1>=Electrical::GeneratorCutIn?1:0);
         put("ELEC_BATTERY_CHARGE_PCT",getBatteryChargePercent());
         put("ELEC_BATTERY_AH",network.remainingAh());
         put("ELEC_GENERATOR_SELECTED",generatorSwOn?1:0);put("ELEC_BATTERY_CONNECTED",battery?1:0);

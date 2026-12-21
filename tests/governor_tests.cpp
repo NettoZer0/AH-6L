@@ -9,9 +9,10 @@ static bool near(double a, double b) { return std::abs(a-b) < 1e-9; }
 
 void governorTests() {
     using namespace N2Governor;
+    check(DefaultReference==100 && MinimumReference==96 && MaximumReference==107.5);
     for (double dt : {.001, .003, .006, .012, .02, .1, .25}) {
         Trim trim;
-        check(near(trim.reference(), 98));
+        check(near(trim.reference(), DefaultReference));
         check(!trim.command(3000, 1));
         trim.command(PilotCommand, 1);
         double elapsed=0;
@@ -19,24 +20,24 @@ void governorTests() {
             const double step=std::min(dt, 2-elapsed);
             trim.advance(step, true); elapsed+=step;
         }
-        check(near(trim.reference(), 100));
+        check(near(trim.reference(), DefaultReference+2));
         trim.command(PilotCommand, 0);
-        trim.advance(dt, true); check(near(trim.reference(), 100));
+        trim.advance(dt, true); check(near(trim.reference(), DefaultReference+2));
         trim.command(CopilotCommand, -1);
         for (int i=0; i<10000; ++i) trim.advance(dt, true);
         check(near(trim.reference(), MinimumReference));
         trim.command(CopilotCommand, 1);
-        for (int i=0; i<10000; ++i) trim.advance(dt, true);
+        for (int i=0; i<12000; ++i) trim.advance(dt, true);
         check(near(trim.reference(), MaximumReference));
-        trim.reset(); check(near(trim.reference(), 98) && trim.direction()==0);
+        trim.reset(); check(near(trim.reference(), DefaultReference) && trim.direction()==0);
     }
     Trim trim;
     trim.command(PilotCommand, 1); trim.command(CopilotCommand, 1);
-    trim.advance(.1, true); check(near(trim.reference(), 98.1)); // not twice the rate
+    trim.advance(.1, true); check(near(trim.reference(), DefaultReference+.1)); // not twice the rate
     trim.command(CopilotCommand, -1);
-    trim.advance(.1, true); check(near(trim.reference(), 98.1));
+    trim.advance(.1, true); check(near(trim.reference(), DefaultReference+.1));
     trim.command(PilotCommand, 0);
-    trim.advance(.1, true); check(near(trim.reference(), 98));
+    trim.advance(.1, true); check(near(trim.reference(), DefaultReference));
     for (int owner : {PilotCommand, CopilotCommand}) {
         for (double value : {-1., 0., 1.}) {
             trim.release(); trim.command(owner, value); check(trim.direction()==int(value));
@@ -50,9 +51,9 @@ void governorTests() {
     for (double dt : {0., -.01, .251, std::numeric_limits<double>::infinity(),
                       std::numeric_limits<double>::quiet_NaN()}) {
         trim.command(PilotCommand, 1); trim.advance(dt, true);
-        check(trim.direction()==0 && near(trim.reference(), 98));
-        trim.advance(.1, true); check(near(trim.reference(), 98));
+        check(trim.direction()==0 && near(trim.reference(), DefaultReference));
+        trim.advance(.1, true); check(near(trim.reference(), DefaultReference));
     }
     trim.command(PilotCommand, 1); trim.advance(.1, false);
-    trim.advance(.1, true); check(near(trim.reference(), 98));
+    trim.advance(.1, true); check(near(trim.reference(), DefaultReference));
 }

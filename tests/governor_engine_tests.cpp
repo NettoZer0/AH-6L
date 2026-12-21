@@ -37,42 +37,42 @@ void governorEngineTests() {
     auto hot = [&]() { engine.initHot(); electric.initHot(); electric.update(.006, 1); };
     auto tick = [&](bool fuel=true) { data.update(.006); engine.update(.006, fuel, 100); };
     hot();
-    check(near(engine.getGovernorReference(), 98));
-    check(near(engine.getGovernorTargetN2(), 98));
+    check(near(engine.getGovernorReference(), DefaultReference));
+    check(near(engine.getGovernorTargetN2(), DefaultReference));
     controls.CollectiveInput=.4;
-    check(near(engine.getGovernorTargetN2(), 100));
+    check(near(engine.getGovernorTargetN2(), DefaultReference+2));
     controls.CollectiveInput=1;
-    check(near(engine.getGovernorTargetN2(), 100));
+    check(near(engine.getGovernorTargetN2(), DefaultReference+2));
     check(!engine.governorCommand(3000, 1));
     engine.governorCommand(PilotCommand, 1);
     for (int i=0; i<100; ++i) tick();
-    check(near(engine.getGovernorReference(), 98.6));
-    check(near(parameters["N2_GOV_REFERENCE_PCT"], 98.6));
-    check(near(parameters["N2_GOV_TARGET_PCT"], 100.6));
+    check(near(engine.getGovernorReference(), DefaultReference+.6));
+    check(near(parameters["N2_GOV_REFERENCE_PCT"], DefaultReference+.6));
+    check(near(parameters["N2_GOV_TARGET_PCT"], DefaultReference+2.6));
     engine.governorCommand(PilotCommand, 0); tick();
-    check(near(engine.getGovernorReference(), 98.6));
+    check(near(engine.getGovernorReference(), DefaultReference+.6));
     // Actual electrical power loss cancels a hold, not the retained reference.
     engine.governorCommand(CopilotCommand, -1);
     electric.setPowerSw(0); electric.setGeneratorSw(0); electric.update(.006, 1); tick();
-    check(near(engine.getGovernorReference(), 98.6));
+    check(near(engine.getGovernorReference(), DefaultReference+.6));
     electric.setPowerSw(1); electric.update(.006, 1); tick();
-    check(near(engine.getGovernorReference(), 98.6));
+    check(near(engine.getGovernorReference(), DefaultReference+.6));
     for (double throttle : {0., .95, -1., std::numeric_limits<double>::quiet_NaN()}) {
         hot(); engine.throttleInput=throttle;
         engine.governorCommand(PilotCommand, 1); tick();
-        check(near(engine.getGovernorReference(), 98));
+        check(near(engine.getGovernorReference(), DefaultReference));
         engine.throttleInput=1; tick();
-        check(near(engine.getGovernorReference(), 98));
+        check(near(engine.getGovernorReference(), DefaultReference));
     }
     hot(); engine.governorCommand(PilotCommand, 1); tick(false);
-    check(near(engine.getGovernorReference(), 98)); tick();
-    check(near(engine.getGovernorReference(), 98));
+    check(near(engine.getGovernorReference(), DefaultReference)); tick();
+    check(near(engine.getGovernorReference(), DefaultReference));
     engine.initCold(); electric.initHot();
     engine.governorCommand(PilotCommand, 1); tick();
-    check(near(engine.getGovernorReference(), 98));
+    check(near(engine.getGovernorReference(), DefaultReference));
     hot(); engine.governorCommand(PilotCommand, 1); tick();
-    engine.initCold(); check(near(engine.getGovernorReference(), 98));
-    hot(); tick(); check(near(engine.getGovernorReference(), 98));
+    engine.initCold(); check(near(engine.getGovernorReference(), DefaultReference));
+    hot(); tick(); check(near(engine.getGovernorReference(), DefaultReference));
     // Reference drives the existing N1/torque loop, not a cosmetic parameter.
     controls.CollectiveInput=.4;
     auto response = [&](int direction) {
@@ -85,11 +85,14 @@ void governorEngineTests() {
     const auto lower=response(-1), base=response(0), higher=response(1);
     check(lower.first<base.first && base.first<higher.first);
     check(lower.second<base.second && base.second<higher.second);
-    hot(); engine.governorCommand(PilotCommand, 1); tick();
-    engine.initHot(); tick(); check(near(engine.getGovernorReference(), 98));
+    hot(); engine.governorCommand(PilotCommand, 1);
+    for (int i=0; i<1400; ++i) tick();
+    check(near(engine.getGovernorReference(), MaximumReference));
+    check(near(engine.getGovernorTargetN2(), MaximumReference)); // anticipation cannot exceed the upper stop
+    engine.initHot(); tick(); check(near(engine.getGovernorReference(), DefaultReference));
     engine.governorCommand(PilotCommand, 1);
     damage.plannedComponentFailure("engine_core_failure"); tick();
-    check(damage.componentState().engineOut() && near(engine.getGovernorReference(), 98));
+    check(damage.componentState().engineOut() && near(engine.getGovernorReference(), DefaultReference));
     // Actual engine at the closed idle stop: a zero N2 feedback value does not
     // gate the N1/accessory-driven generator. Not a rotor-brake/flight fixture.
     damage.init();hot();engine.throttleInput=0;
@@ -252,7 +255,7 @@ void engineThermalIntegrationTests() {
         parameters["ELEC_REQUEST_SCHEMA"]=0;parameters["ELEC_REQUEST_SEQ"]=0;
     };
     struct Start { double seconds=0,peak=0;bool sustained=false; };
-    auto start=[&](bool gpu,double throttle,double oat=15) {
+    auto start=[&](bool gpu,double throttle,double oat=15,double admitAt=15,double dt=.01) {
         resetElectricalInputs();
         const double temperatureK=oat+273.15;
         EFMData data;data.setAtmosphere(0,temperatureK,340,101325/(287.05*temperatureK),101325);
@@ -261,11 +264,11 @@ void engineThermalIntegrationTests() {
         electric.setStarterButton(1);
         TurboshaftEngine engine(data,controls,electric);engine.initCold();engine.throttleInput=-1;
         Start result;
-        for(int i=0;i<10000;++i) {
-            electric.update(.01,engine.getN1RPM());
-            if(engine.getN1PCT()>=15)engine.throttleInput=throttle;
-            data.update(.01);engine.update(.01,electric.getDCBusVoltage()>=18,0);
-            result.seconds+=.01;result.peak=std::max(result.peak,engine.getTOT());
+        while(result.seconds<65) {
+            electric.update(dt,engine.getN1RPM());
+            if(engine.getN1PCT()>=admitAt)engine.throttleInput=throttle;
+            data.update(dt);engine.update(dt,true,0);
+            result.seconds+=dt;result.peak=std::max(result.peak,engine.getTOT());
             if(engine.getN1PCT()>=58){result.sustained=true;break;}
         }
         check(parameters["ENG_THERMAL_SCHEMA"]==1&&parameters["ENG_THERMAL_SEQ"]>0
@@ -276,6 +279,13 @@ void engineThermalIntegrationTests() {
     check(battery.sustained&&gpu.sustained&&battery.seconds>gpu.seconds);
     check(battery.peak>740&&battery.peak<850&&gpu.peak>740&&gpu.peak<850);
     check(overfuel.peak>battery.peak+100); // same source engine, not a prescribed TOT target
+    const auto normal=start(false,0,15,12),early=start(false,0,15,5),partial=start(false,-.16,15,12);
+    check(normal.sustained&&normal.seconds>25&&normal.seconds<45&&early.peak>normal.peak+50);
+    check(!partial.sustained&&partial.peak<normal.peak);
+    for(double dt:{.006,.02,.05}) {
+        const auto varied=start(false,0,15,12,dt);
+        check(varied.sustained&&std::abs(varied.seconds-normal.seconds)<.3&&std::abs(varied.peak-normal.peak)<8);
+    }
     for(double oat:{-12.,40.,50.}) {
         const auto coldOrHot=start(false,0,oat);
         check(coldOrHot.sustained&&std::isfinite(coldOrHot.peak));
