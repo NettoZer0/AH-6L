@@ -119,7 +119,7 @@ rotor blades, wake flow, tail aerodynamics and engine/drivetrain loads.
 - **Working collective N2 governor trim:** hold either pilot/copilot switch or a
   keyboard/HOTAS binding (unassigned by default) to increase/decrease the governed-RPM
   reference; release to stop adjusting. Base reference **100%**, adjustment **96–107.5%** at
-  **one percentage point per second**, with the existing **0–2-point collective
+  **2.5 percentage points per second**, with the existing **0–2-point collective
   anticipation** retained. Adjustment requires a running, fuelled engine, throttle
   above 95% and DC power. This changes governor demand, not shaft speed directly
   or available engine power. The combined target is capped at 107.5%. With GEN
@@ -162,7 +162,11 @@ blade-torsion/control-compliance research is not part of this model.
   Equipment demand changes battery endurance and generator shaft load; ratings
   and source curves remain partly estimated. The [consumption reference](Doc/ElectricalConsumption.md)
   lists every device/group, operating modes and approximate current at 28 V.
-- **Manual electrical isolation:** keyboard/HOTAS breakers cover 34 integration
+- [Before-start checks](Doc/FuelAndEngine.md#before-start-two-cockpit-tests):
+  test the caution panel or hold the spring-loaded re-ignition switch for
+  the RE-IGN lamp, recorded ignition ticks and a small DC load. Automatic
+  in-flight relight is outside the modeled test.
+- **Manual electrical isolation:** keyboard/HOTAS breakers cover 35 integration
   groups. [Between-seat breaker click targets](Doc/BreakerPanel.md) provide
   left-click OPEN/right-click CLOSED on supported heads, sharing those latched
   states. No pull animations or automatic overload trips; native picking/VR

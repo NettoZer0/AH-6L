@@ -1,0 +1,5 @@
+wave = "Effects/AH6L_Rotor"
+position = {-0.013, 0.853, 0.0}
+inner_radius = 27
+outer_radius = 1500
+gain = 1.0

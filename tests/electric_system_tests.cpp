@@ -42,6 +42,14 @@ void electricSystemTests() {
     // Append-only strobe group: estimated average flash draw, not pulse aliasing.
     static_assert(index(Equipment::Starter)==30&&index(Equipment::Generator)==31&&index(Equipment::Inverter)==32);
     static_assert(index(Equipment::Strobe)==33);
+    static_assert(index(Equipment::AutoReign)==34);
+    {
+        Network network;Input test;test.external=true;
+        test.requests.demand[index(Equipment::AutoReign)]=1;
+        auto on=network.step(.1,test);balanced(on);check(same(on.dcA,2.2));
+        test.requests.closed[index(Equipment::AutoReign)]=false;
+        auto off=network.step(.1,test);balanced(off);check(off.dcA==0);
+    }
     {
         Network strobes;Input request;request.external=true;
         request.requests.demand[index(Equipment::Strobe)]=1;

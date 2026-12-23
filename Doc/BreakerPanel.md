@@ -29,12 +29,13 @@ separate simulator check; offline routing tests do not establish these.
 
 ## Mapping to existing integration groups
 
-26 heads control 23 existing groups. This is an explicit black-box module mapping,
+27 heads control 24 existing groups. This is an explicit black-box module mapping,
 not evidence of real aircraft branch wiring, nameplate load or independent feeds.
 
 | Printed label(s) | Existing modeled group |
 | --- | --- |
 | GEN | GENERATOR |
+| AUTO REIGN | AUTO_REIGN; isolates the manual TEST independently of starting ignition |
 | N2 GOV | GOVERNOR electrical/trim group, not the mechanical fuel governor |
 | #1 VDS, #2 VDS | Shared VIDS group: both displays, not independent feeds |
 | CLOCK on either panel | Shared CLOCK group |
@@ -49,7 +50,7 @@ not evidence of real aircraft branch wiring, nameplate load or independent feeds
 | ARC-186 VHF/FM / ARC-182 V/UHF / ARC-210 V/UHF | ARC186 / ARC182 / ARC210 |
 | RAD ALT / TACAN / TRIMBL / ARGUS | RADALT / TACAN / GPS / ARGUS |
 
-26 other heads only report their unmodeled/unsupported scope: AUTO REIGN, TRIM,
+25 other heads only report their unmodeled/unsupported scope: TRIM,
 TOT, TRG (as printed), N2, NR, MAP LTS, HOWELL MON, ANTI ICE, BLEED AIR,
 ENG OUT, OIL TEMP, SABER, SATCOM, 1KY-, 2KY-, IFF XPNDR, ENC ALT, ARINC, LASER,
 ARGUS 26VAC, both DIR GYRO 26VAC labels, DIR GYRO 115VAC, DHI 26VAC and AIR SPEED
@@ -86,7 +87,7 @@ the exact original SHA-256. The connector candidate has 508 transforms / 245 con
 
 `BreakerPanel.lua` defines click targets; `ElectricalRequests.lua` routes them to
 the existing breaker state owner. The original mapped groups require no solver
-change; the new STROBE group requires the matching rebuilt FM. Runtime selection
+change; STROBE and AUTO_REIGN require the matching rebuilt FM. Runtime selection
 includes both panel Lua modules. The cockpit EDM itself is unchanged by that mapping.
 
 Tests cover exact preservation/regeneration, cap grids, target separation, actual

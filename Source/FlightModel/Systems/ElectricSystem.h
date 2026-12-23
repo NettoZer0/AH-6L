@@ -19,6 +19,7 @@ class ElectricSystem {
     double requestSequence=-1,requestAge=1e9;
     double outputSequence=0;
     bool requestValid=false;
+    bool reignitionTestActive=false;
     Electrical::Network network;
     Electrical::Requests requests;
     Electrical::Snapshot snapshot;
@@ -36,6 +37,11 @@ class ElectricSystem {
         put("ELEC_LOAD_SCHEMA",1);put("ELEC_LOAD_VALID",valid&&requestValid&&snapshot.valid?1:0);
         put("ELEC_MODEL_SCHEMA",1);
     }
+    void publishReignitionTest(bool active) {
+        reignitionTestActive=active;
+        G_Params.cautionLight[CL_ReIGN]=active;
+        put("ENG_REIGN_TEST_ACTIVE",active?1:0);
+    }
     void reset(bool hot) {
         starterPressed=false;pumpRequested=false;generatorSwOn=inverterSwOn=masterRadioSwOn=hot;
         powerSelSw=hot?1.f:0.f;ammeter=0;network.reset();snapshot={};
@@ -44,6 +50,7 @@ class ElectricSystem {
         requestSequence=cockpitAPI.getParamNumber(requestSeq);requestAge=1e9;requestValid=false;
         DCbusVoltage=RadioVoltage=hot?28:0;ACbus115Voltage=hot?115:0;ACbus26Voltage=hot?26:0;
         equipmentVoltage.fill(hot?28:0);
+        publishReignitionTest(false);
         outputSequence=0;put("ELEC_SAMPLE_SEQ",0);
         publishValidity(false);
         publishBuses();
@@ -120,6 +127,7 @@ public:
     void setPumpRequested(bool on) {pumpRequested=on;}
     bool isStarterEngaged() const {return starterPressed&&getEquipmentVoltage(Electrical::Equipment::Starter)>12;}
     bool isIgniterPowered() const {return isStarterEngaged()&&getEquipmentVoltage(Electrical::Equipment::Starter)>=18;}
+    bool isReignitionTestActive() const {return reignitionTestActive;}
     bool isInverterOnline() const {return snapshot.inverterOnline;}
     double getStarterTorqueRelative() const {
         // Motor current as torque proxy relative to the rated stalled current.
@@ -148,6 +156,12 @@ public:
         Electrical::Input in;in.n1=n1;in.battery=battery;in.generator=generatorSwOn;
         in.external=gpu;in.radio=masterRadioSwOn;in.inverter=inverterSwOn;
         in.starter=starterPressed;in.requests=requests;
+        // A momentary TEST must expire with its request. During cranking
+        // the same exciters are already included in the starter budget.
+        const auto test=Electrical::index(Electrical::Equipment::AutoReign);
+        const bool testing=requestValid && requests.demand[test]==1 && requests.closed[test];
+        const bool cranking=starterPressed && requests.closed[Electrical::index(Electrical::Equipment::Starter)];
+        in.requests.demand[test]=testing && !cranking ? 1 : 0;
         // Normal FM steps are tiny; bounded substeps also keep offline long-time
         // tests honest about changing charge acceptance and terminal voltage.
         double remaining=dt;
@@ -156,6 +170,7 @@ public:
         DCbusVoltage=snapshot.voltage;RadioVoltage=masterRadioSwOn?DCbusVoltage:0;
         ACbus115Voltage=115*snapshot.acScale;ACbus26Voltage=26*snapshot.acScale;
         publishBuses();
+        publishReignitionTest(testing && snapshot.valid && equipmentVoltage[test]>=18);
         put("AH6L_DMG_BATTERY_AVAILABLE",batteryAvailable()?1:0);
         put("ELEC_GENERATOR_ONLINE",snapshot.generatorOnline?1:0);
         put("ELEC_GENERATOR_EXPECTED",generatorSwOn&&!starterPressed&&n1>=Electrical::GeneratorCutIn?1:0);

@@ -38,11 +38,15 @@ static void updateBuffetAudio(double dt)
         cockpitAPI.getParamHandle(names[4]),cockpitAPI.getParamHandle(names[5]),cockpitAPI.getParamHandle(names[6])};
     BuffetAudio::Inputs audio;
     audio.pitch=flightControls->PitchInput; audio.roll=flightControls->RollInput;
+    audio.collective=flightControls->CollectiveInput;
+    audio.tailDriven=damageModel->tailDriveConnected() && damageModel->tailRotorBladeIntegrity()>0;
     audio.nr=Aero->getMRomega()/OmegaT*100;
     audio.ct=cockpitAPI.getParamNumber(handles[0]); audio.mu=cockpitAPI.getParamNumber(handles[1]);
     audio.axialOverHover=cockpitAPI.getParamNumber(handles[2]); audio.target=cockpitAPI.getParamNumber(handles[3]);
     audio.tailAngle=cockpitAPI.getParamNumber(handles[4]); audio.tailVx=cockpitAPI.getParamNumber(handles[5]);
     audio.tailVz=cockpitAPI.getParamNumber(handles[6]);
+    static void* doorsFitted=cockpitAPI.getParamHandle("AH6L_AUDIO_DOORS_FITTED");
+    audio.doorsFitted=cockpitAPI.getParamNumber(doorsFitted)==1.0;
     buffetAudio.update(dt,audio);
     static void* cyclicLevel=cockpitAPI.getParamHandle("AH6L_AUDIO_CYCLIC");
     static void* regimeLevel=cockpitAPI.getParamHandle("AH6L_AUDIO_REGIME");
@@ -595,6 +599,10 @@ void ed_fm_set_command(int command, float value)
 
 	switch ((int)device_id) // sort inputs by device
 	{
+	case 0: // Raw press/release from the Caution Lights Test binding.
+		if (command == (int)device_commands::CautionTest && (value == 0 || value == 1))
+			Lighting->setCommand(command, value);
+		break;
 	case LIGHTING_DEVICE:
 		Lighting->setCommand(command, value);
 		break;

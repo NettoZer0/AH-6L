@@ -37,6 +37,34 @@ deck, operating checklist or validated performance envelope.
   Repair stops leakage without restoring lost fuel. The MFD still requires
   observed auxiliary depletion before including it in endurance estimates.
 
+## Before start: two cockpit tests
+
+With BATT on and the throttle at cutoff:
+
+1. Hold **Caution Lights Test**. All 16 caution lamps, including RE-IGN,
+   illuminate. Release to see the current cautions again. This checks the
+   panel alone.
+2. Hold **Auto Re-ignition** at **TEST**. Listen for a switch click followed
+   by a quieter series of ticks. **RE-IGN** lights alongside any existing
+   cautions. The starter stays still, N1 stays at zero and no fuel is admitted.
+   Release the switch: it springs back to **ARMED** with a second click,
+   the ticking stops and the test indication clears.
+
+The keyboard/HOTAS actions are **Lighting Panel → Caution Lights Test** and
+**Systems → Auto Re-ignition Test**. Both are press-and-hold controls.
+Opening **AUTO REIGN** cuts the exciter test; **WARN LTS** isolates the
+lamps. With battery power alone, watch **BATT** or **DC TOTAL** amps on the
+[ELEC page](ElectricalSystem.md#elec-page-and-power-boundaries). The analog
+ammeter displays starter and generator current.
+
+In a running turbine the flame normally sustains itself. On related
+[MD 500 installations](https://www.faa.gov/sites/faa.gov/files/2022-11/MD369.pdf)
+(§9-15), the armed system can energize the ignition exciter when it senses
+a possible flameout. The exciter repeatedly discharges through the igniter.
+Relight still requires fuel and sufficient airflow. Trigger and reset logic
+vary by installation. This simulator models the manual test only; returning
+to ARMED does not enable an automatic in-flight restart.
+
 ## Starting in the simulator
 
 Use the [cutoff and idle-stop controls](ThrottleControls.md). Cold initialization

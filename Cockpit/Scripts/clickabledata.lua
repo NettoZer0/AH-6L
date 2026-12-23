@@ -25,6 +25,9 @@ elements["PNT_16"] = multiposition_switch(_("FQI Selector, MAIN/AFT/BIT/FTI"),de
 
 
 -- Engines
+elements["PNT_13"] = default_button(_("Auto Re-ignition, hold TEST / release to ARMED"), devices.EFM_HELPER, device_commands.ReignitionTest, 13)
+elements["PNT_13"].stop_value = {0}
+elements["PNT_13"].sound = nil -- SwitchClicks follows both ends of the travel.
 elements["PNT_154"]	= default_axis_limited(_("Throttle"),devices.EFM_HELPER,device_commands.throttle,154,nil,0.1,true,false,{-1,1})
 elements["PNT_155"]	= default_2_position_tumb(_("Throttle Cutoff"),	devices.EFM_HELPER, device_commands.throttleIdleCutoff, 155)
 elements["PNT_158"] = springloaded_3_pos_tumb(_("Pilot N2 Governor, DECREASE / INCREASE (hold)"), devices.EFM_HELPER, device_commands.P_N2GovTrim, device_commands.P_N2GovTrim, 158)
@@ -72,6 +75,7 @@ elements["PNT_29"]	= default_axis_limited(_("Post Lights Knob"), 		 devices.LIGH
 elements["PNT_33"]	= default_axis_limited(_("AMS Backlighting Knob"), 		 devices.LIGHTING, device_commands.AMSBacklightKnob, 33, 1)
 
 elements["PNT_69"]	= default_button(_("Caution Lights Test, PUSH TO TEST"), devices.LIGHTING, device_commands.CautionTest, 69)
+elements["PNT_69"].sound = nil -- SwitchClicks plays the recorded press for mouse and bindings.
 
 --Avionics
 elements["PNT_45"]	= default_axis(_("Altimeter Setting Knob"), devices.AVIONICS, device_commands.AltimeterSet, 45, 0.0, 0.6667, false, true)

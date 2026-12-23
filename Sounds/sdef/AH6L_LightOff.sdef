@@ -1,5 +1,5 @@
 wave = "Effects/AH6L_LightOff"
-inner_radius = 4
-outer_radius = 12
+inner_radius = 3.5
+outer_radius = 1000
 position = {-1.2, 0.2, 0}
 gain = 1.0

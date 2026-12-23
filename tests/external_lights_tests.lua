@@ -75,6 +75,9 @@ assert(args[24]==0 and args[25]==0 and external[191]==0 and external[192]==0,'Mi
 -- Actual cockpit targets, not the stale commented 27/10 associations.
 e.dofile(scripts..'clickabledata.lua')
 local mode,selection=e.elements.PNT_24,e.elements.PNT_25
+local testButton=e.elements.PNT_69
+assert(testButton.device==e.devices.LIGHTING and testButton.action[1]==c.CautionTest)
+assert(testButton.arg[1]==69 and testButton.use_release_message[1] and testButton.sound==nil)
 assert(mode.device==e.devices.LIGHTING and mode.action[1]==c.CovertLight and mode.arg[1]==24)
 assert(mode.arg_lim[1][1]==-1 and mode.arg_lim[1][2]==1)
 assert(selection.device==e.devices.LIGHTING and selection.action[1]==c.AntiCollision and selection.arg[1]==25)
@@ -84,7 +87,7 @@ assert(e.elements.PNT_27.device==e.devices.VIDS and e.elements.PNT_10.device==e.
 -- Both real keyboard/HOTAS profiles expose exactly the same new unassigned IDs.
 local catalogue=e.dofile(scripts..'CockpitBindings.lua')
 local actions=catalogue.actions();local additions={}
-for _,a in ipairs(actions)do if a.control.slot>=109 then additions[a.id]=a end end
+for _,a in ipairs(actions)do if a.control.slot==109 or a.control.slot==110 then additions[a.id]=a end end
 local helper={listen_command=function()end}
 e.dispatch_action=function()error('Lighting must not dispatch an EFM-only command')end
 local route=e.dofile(scripts..'Systems/CockpitInput.lua')(catalogue,e.devices,c,helper)

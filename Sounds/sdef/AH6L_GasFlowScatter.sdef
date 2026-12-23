@@ -1,0 +1,5 @@
+wave = "Effects/AH6L_GasFlowScatter"
+position = {1.6,0.15,0}
+inner_radius = 2
+outer_radius = 5
+gain = 1.35100019

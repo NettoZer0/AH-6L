@@ -9,6 +9,12 @@
 *.props text eol=lf
 *.targets text eol=lf
 *.sln text eol=crlf
+# Preserve the tested line endings of these generated sound definitions.
+Sounds/sdef/AH6L_BurnScatter.sdef text eol=crlf
+Sounds/sdef/AH6L_CoreWhineScatter.sdef text eol=crlf
+Sounds/sdef/AH6L_ForwardDisc.sdef text eol=crlf
+Sounds/sdef/AH6L_GasFlowScatter.sdef text eol=crlf
+Sounds/sdef/AH6L_TurbineScatter.sdef text eol=crlf
 *.blend binary
 *.edm binary
 *.fbx binary

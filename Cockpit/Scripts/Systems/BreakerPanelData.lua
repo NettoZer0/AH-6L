@@ -2,7 +2,7 @@
 -- Shared labels control the same integration group; nil groups have no electrical effect.
 return {
     {connector="AH6L_CB_MAIN_R1_C1",label="GEN",group="GENERATOR"},
-    {connector="AH6L_CB_MAIN_R1_C2",label="AUTO REIGN"},
+    {connector="AH6L_CB_MAIN_R1_C2",label="AUTO REIGN",group="AUTO_REIGN"},
     {connector="AH6L_CB_MAIN_R1_C3",label="N2 GOV",group="GOVERNOR"},
     {connector="AH6L_CB_MAIN_R1_C4",label="TRIM"},
     {connector="AH6L_CB_MAIN_R1_C5",label="TOT"},

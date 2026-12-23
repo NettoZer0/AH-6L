@@ -1,5 +1,5 @@
 wave = "Effects/AH6L_StarterMotor"
-inner_radius = 4
-outer_radius = 12
+inner_radius = 8
+outer_radius = 120
 position = {-0.8, 0.2, -0.2}
 gain = 1.0

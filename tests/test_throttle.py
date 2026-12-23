@@ -43,7 +43,7 @@ class ThrottleInputChecks(unittest.TestCase):
         self.assertNotIn('function control.toggleBypass', (ROOT/'Cockpit/Scripts/Systems/ThrottleInput.lua').read_text())
         commands = re.findall(r'^\s*(\w+)\s*=\s*counter\(\)', lua.split('count = 3020')[1], re.M)
         self.assertEqual(commands[:3], ['starterButton', 'throttleIdleCutoff', 'throttle'])
-        self.assertEqual(commands[-3:], ['ARC210_squelch', 'P_N2GovTrim', 'CP_N2GovTrim'])
+        self.assertEqual(commands[124:128], ['ARC210_squelch', 'P_N2GovTrim', 'CP_N2GovTrim', 'ReignitionTest'])
 
     def test_detent_option_has_default_and_dialog_widget(self):
         options = (ROOT/'Options/optionsDb.lua').read_text()

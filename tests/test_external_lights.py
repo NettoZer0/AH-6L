@@ -349,8 +349,7 @@ class ExternalLightChecks(unittest.TestCase):
     def test_strobe_group_is_append_only_and_real_breaker_is_connected(self):
         source = (ROOT/'Source/FlightModel/Systems/ElectricalLoads.h').read_text()
         names = re.findall(r'\{"([A-Z0-9_]+)"', source)
-        self.assertEqual(len(names), 34)
-        self.assertEqual(names[30:], ['STARTER', 'GENERATOR', 'INVERTER', 'STROBE'])
+        self.assertEqual(names[30:34], ['STARTER', 'GENERATOR', 'INVERTER', 'STROBE'])
         panel = json.loads((ROOT/'Assets/Source/BreakerPanel/layout.json').read_text())
         self.assertEqual(panel['panels']['MAIN'][1][5]['group'], 'STROBE')
 

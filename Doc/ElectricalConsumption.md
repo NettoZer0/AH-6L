@@ -46,6 +46,7 @@ allow it; it is not a separately modeled local ON/OFF switch.
 | `FQI` | 5 | 0.18 | Bus-powered fuel quantity indication, EST |
 | `CLOCK` | 3 | 0.11 | Bus-powered clock; no separate backup battery modeled, EST |
 | `CAUTION` | 10 | 0.36 | Bus-powered electronics/lamp allowance, not per illuminated lamp, EST |
+| `AUTO_REIGN` | 61.6 | 2.20 | TEST held, average DC input for two 1.1 A exciters, [PROXY](ElectricalSystem.md#public-rating-references-and-validation) |
 
 Heading/ARGUS DC demand remains requested when the inverter is off, even though
 their missing AC reference prevents normal indication. GPS/navigation remains
@@ -157,7 +158,10 @@ These three groups are special paths, not fixed-watt equipment loads.
   changes current, power and engine acceleration. START inhibits generation.
   The combined starter/igniter branch uses estimated thresholds above 12 V
   for starter engagement and at least 18 V for ignition. The current budget
-  includes ignition in the existing aggregate starter load.
+  includes ignition in the existing aggregate starter load. Holding TEST
+  during cranking adds no second exciter load. On battery alone the manual
+  test draws about 2.4 A at 25.7 V, with roughly 0.04 V of bus sag. These
+  are model estimates. The lamp test uses the existing CAUTION allowance.
 - **Generator:** 200 A is a capacity, not constant consumption or guaranteed idle
   output. At 28 V, electrical output draws shaft power as `28 × generator A / 0.80`:
   80 A output costs about **2.80 kW**, 200 A about **7.00 kW**. Those are source
@@ -206,7 +210,7 @@ The authoritative aircraft-owned inputs are
 [`ElectricalNetwork.h`](../Source/FlightModel/Systems/ElectricalNetwork.h),
 [`ElectricSystem.h`](../Source/FlightModel/Systems/ElectricSystem.h) and
 [`ElectricalRequests.lua`](../Cockpit/Scripts/Systems/ElectricalRequests.lua).
-Together they define all **34 groups** above. The circuit-breaker grouping is an
+Together they define all **35 groups** above. The circuit-breaker grouping is an
 integration model, not an OEM wiring diagram. See [breaker controls](BreakerPanel.md).
 
 Source/numerical and mocked-Lua regressions check load selection, power laws,

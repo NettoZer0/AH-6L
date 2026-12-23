@@ -24,15 +24,20 @@ throttle. Let the dual tach settle. At the default setting expect roughly
    the horn stops before lifting collective. Releasing the switch holds the
    selected reference; it does not recenter the speed.
 
-Watch actual Nr. The rotor lags the switch, and the displayed number can
+Use short taps for fine adjustments. A 0.2-second tap changes the reference
+by half a percentage point. Allow Nr to settle before correcting again.
+The rotor lags the switch, and the displayed number can
 round to a limit before the horn changes. Engine out and GEN OUT share
 the [same horn](CabinAudio.md).
 
 ## Model behaviour and limits
 
-- Default base reference: **100%**. Adjustment range: **96–107.5%**, at **one percentage
-  point per simulation second**. These are module settings, not a measured AH-6J
-  trim-servo calibration or approved real-aircraft operating limits.
+- Default base reference: **100%**. Adjustment range: **96–107.5%**, at
+  **2.5 percentage points per simulation second** in either direction.
+  The reference takes 1.6 seconds to reach its lower stop from default and
+  4.6 seconds to traverse the full range. Actual rotor response varies with
+  load. These are provisional simulation settings; the aircraft's trim
+  motor rate and real operating limits have not been established here.
 - The existing collective anticipation remains: **0–2 percentage points** are added
   to the base reference as collective rises from zero to 40% travel. The
   combined target is capped at **107.5%** to avoid stacking extra demand

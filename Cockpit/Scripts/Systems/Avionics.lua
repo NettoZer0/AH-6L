@@ -131,6 +131,7 @@ local switches = dofile(LockOn_Options.script_path.."Systems/SwitchClicks.lua")
 -- DoorsOn is a mission fit option. Its visual argument (1003) indicates
 -- installed doors; DCS's external canopy argument (38) indicates openness.
 local cabinOpening
+local audioDoors = get_param_handle("AH6L_AUDIO_DOORS_FITTED")
 local function readCabinOpening()
 	local getter = get_aircraft_property_or_nil or get_aircraft_property
 	if type(getter) == "function" then
@@ -150,6 +151,7 @@ local function updateCabinOpening()
 		opening = type(installed) == "number" and installed > 0.5 and installed <= 1 and 0 or 1
 	end
 	set_aircraft_draw_argument_value(38, opening)
+	audioDoors:set(1 - opening)
 end
 
 function post_initialize()

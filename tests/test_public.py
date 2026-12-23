@@ -31,7 +31,7 @@ class PublicChecks(unittest.TestCase):
 
     def test_runtime_manifest_is_complete_and_contains_no_build_artifacts(self):
         names = json.loads((ROOT/'Build/runtime.json').read_text())['files']
-        self.assertEqual(len(names), 440)
+        self.assertEqual(len(names), 483)
         self.assertEqual(len(set(n.casefold() for n in names)), len(names))
         self.assertIn('LICENSE', names)
         self.assertIn('README.md', names)
@@ -161,7 +161,7 @@ class PublicChecks(unittest.TestCase):
         for feature in ('Physical air-density scaling', 'Time-based engine response',
                         'Continuous drivetrain losses', 'Working collective N2 governor trim',
                         'Operating-limit and exceedance tracking', '24-panel',
-                        'Base reference **100%**', '96–107.5%', 'one percentage point per second',
+                        'Base reference **100%**', '96–107.5%', '2.5 percentage points per second',
                         'blade-torsion/control-compliance research is not part',
                         'The damage model, sounds and modern MFD features are very early WIP',
                         '## Provenance and notices'):

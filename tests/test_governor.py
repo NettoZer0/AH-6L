@@ -15,7 +15,7 @@ class GovernorChecks(unittest.TestCase):
         header = (ROOT/'Source/FlightModel/Systems/GovernorTrim.h').read_text()
         lua = (ROOT/'Cockpit/Scripts/command_defs.lua').read_text()
         commands = re.findall(r'^\s*(\w+)\s*=\s*counter\(\)', lua.split('count = 3020', 1)[1], re.M)
-        self.assertEqual(commands[-3:], ['ARC210_squelch', 'P_N2GovTrim', 'CP_N2GovTrim'])
+        self.assertEqual(commands[124:127], ['ARC210_squelch', 'P_N2GovTrim', 'CP_N2GovTrim'])
         for cpp, name in [('PilotCommand', 'P_N2GovTrim'), ('CopilotCommand', 'CP_N2GovTrim')]:
             value = int(re.search(r'constexpr int '+cpp+r' = (\d+);', header)[1])
             self.assertEqual(value, 3021+commands.index(name))

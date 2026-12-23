@@ -13,7 +13,9 @@ local function noop() end
 local function zero() return 0 end
 local params, sounds = {}, {}
 e.get_param_handle = function(name)
-    return {get=function() return params[name] or 0 end,set=noop}
+    return {get=function() return params[name] or 0 end,set=function(_,value)
+        if name=="AH6L_AUDIO_DOORS_FITTED" then params[name]=value end
+    end}
 end
 e.GetSelf = function() return {performClickableAction=noop} end
 e.GetDevice = function() return {set_argument_value=noop} end
@@ -26,15 +28,17 @@ local args = {}
 e.get_cockpit_draw_argument_value = function(arg) return args[arg] or 0 end
 e.create_sound_host = function(_,route)
     return {create_sound=function(_,name)
-        if route=="3D" then
-            assert(name=="AH6L_Contactor")
+        if route=="3D" and name~="AH6L_ReignTicks" then
+            assert(name=="AH6L_Contactor" or name=="AH6L_Toggle" or name=="AH6L_ToggleDown" or
+                   name=="AH6L_ReignTest" or name=="AH6L_ReignReturn" or
+                   name=="AH6L_CutoffOpen" or name=="AH6L_CutoffLock" or name=="AH6L_CautionTest")
             local click={starts=0,stop=noop}
             function click:play_once() self.starts=self.starts+1 end
             sounds[name]=click
             return click
         end
-        assert(route=="HEADPHONES")
-        assert(name=="AH6L_EngineWarning","All alerts share the original horn")
+        assert((route=="HEADPHONES" and name=="AH6L_EngineWarning") or
+               (route=="3D" and name=="AH6L_ReignTicks"),"Keep ignition ticks out of the headset alerts")
         local sound = {playing=false, starts=0, continuations=0}
         function sound:stop() self.playing=false end
         function sound:play_continue()
@@ -55,11 +59,12 @@ end
 e.dofile(scripts.."Systems/Avionics.lua")
 local function spawn(expected)
     opening = nil
+    params.AH6L_AUDIO_DOORS_FITTED=nil
     e.post_initialize()
-    assert(opening == expected)
+    assert(opening == expected and params.AH6L_AUDIO_DOORS_FITTED==1-expected)
     opening = nil
     e.update()
-    assert(opening == expected)
+    assert(opening == expected and params.AH6L_AUDIO_DOORS_FITTED==1-expected)
 end
 for _,case in ipairs({{true,0},{1,0},{false,1},{0,1}}) do
     visible = case[2] -- opposite mesh reading during initialization
@@ -75,6 +80,7 @@ spawn(1)
 visible = 1
 e.update()
 assert(opening == 0, "Pick up a late mesh reading when the property is unavailable")
+assert(params.AH6L_AUDIO_DOORS_FITTED==1)
 e.get_aircraft_property = nil
 spawn(0)
 visible = nil
@@ -163,11 +169,16 @@ end
 print("PASS: one repeating horn, four causes, overlap, clearing, power and exact MFD boundaries")
 
 -- Observe real avionics updates, including the initial animation and spring return.
-local function expect(count, why, ticks)
-    local click=sounds.AH6L_Contactor
-    local before=click.starts
+local function expect(count, why, ticks, kind)
+    local before={}
+    for name,sound in pairs(sounds) do before[name]=sound.starts end
     for i=1,ticks or 1 do e.update() end
-    assert(click.starts-before==count,why)
+    for name,sound in pairs(sounds) do
+        if name~="AH6L_EngineWarning" then
+            local wanted=name=="AH6L_"..(kind or "Contactor") and count or 0
+            assert(sound.starts-before[name]==wanted,why.." "..name)
+        end
+    end
 end
 e.LockOn_Options.init_conditions.birth_place="GROUND_HOT"
 spawn(1)
@@ -178,14 +189,14 @@ expect(1,"BATT down with generator holding DC")
 args[17]=1
 expect(1,"BATT up with generator holding DC")
 args[18]=0
-expect(1,"Generator down")
+expect(1,"Generator down",1,"ToggleDown")
 expect(0,"Steady switches do not replay",8)
 params.DC_Bus_Voltage=0
-expect(1,"DC dropout leads the animation")
+expect(0,"DC dropout waits for the animation")
 args[17]=.4
 expect(0,"Mid-animation")
 args[17]=0
-expect(0,"One click for BATT down and DC dropout")
+expect(1,"One click for BATT down and DC dropout")
 args[17]=1
 expect(1,"BATT up leads DC pickup")
 params.DC_Bus_Voltage=24
@@ -194,25 +205,107 @@ args[17],params.DC_Bus_Voltage=0,0
 expect(1,"Simultaneous motion and bus change")
 expect(0,"Settle",6)
 params.DC_Bus_Voltage=28
-expect(1,"Independent bus pickup")
+expect(1,"Independent bus pickup",5)
 params.DC_Bus_Voltage=0
-expect(1,"Independent bus dropout")
+expect(1,"Independent bus dropout",5)
+params.DC_Bus_Voltage=28
+expect(0,"DC pickup before GEN",3)
+args[18]=1
+expect(1,"GEN up after DC pickup",1,"Toggle")
+expect(0,"No delayed BATT click",5)
+args[18]=0
+expect(1,"GEN down ahead of DC dropout",1,"ToggleDown")
+params.DC_Bus_Voltage=0
+expect(0,"No contactor after GEN down",5)
+args[18],params.DC_Bus_Voltage=1,28
+expect(1,"Simultaneous GEN and pickup",1,"Toggle")
+args[18],params.DC_Bus_Voltage=0,0
+expect(1,"Simultaneous GEN and dropout",1,"ToggleDown")
 expect(0,"Dark cockpit",6)
 for _,arg in ipairs({10,11,12,14,15,17,18,19,20,21,23,24,25,26,34,59,61,63,65,66,68,
                       86,90,100,101,102,103,104,105,113,114,115,116,117,118,144,158,159,164,165}) do
     args[arg]=.5;expect(0,"Travel "..arg)
-    args[arg]=1;expect(1,"Up "..arg)
+    args[arg]=1;expect(1,"Up "..arg,1,arg==17 and "Contactor" or "Toggle")
     expect(0,"Held "..arg,5)
-    args[arg]=0;expect(1,"Down "..arg)
+    args[arg]=0;expect(1,"Down "..arg,1,arg==17 and "Contactor" or "ToggleDown")
 end
 for _,arg in ipairs({17,23,24,26,63,86,101,102,103,104,158,164}) do
-    args[arg]=-1;expect(1,"Lower detent "..arg)
-    args[arg]=0;expect(1,"Center return "..arg)
+    args[arg]=-1;expect(1,"Lower detent "..arg,1,arg==17 and "Contactor" or "ToggleDown")
+    args[arg]=0;expect(1,"Center return "..arg,1,arg==17 and "Contactor" or "Toggle")
 end
-for _,arg in ipairs({16,28,31,67,69,73,87,150,151,152,154,155,167,170,171}) do
+for _,arg in ipairs({16,28,31,67,73,87,150,151,152,154,167,170,171}) do
     args[arg]=1;expect(0,"Other mechanism "..arg)
 end
 for _,value in ipairs({0/0,math.huge,-2,1.7,.55,0}) do
     args[19]=value;expect(0,"Invalid or incomplete movement")
 end
 print("PASS: both directions on 40 toggles, spring returns, dark cockpit, DC pairing and silent spawn")
+
+assert(sounds.AH6L_CautionTest)
+args[69]=.5;expect(0,"Caution test travel")
+args[69]=1;expect(1,"Caution test with power off",1,"CautionTest")
+expect(0,"Holding the test button",40)
+for _,value in ipairs({.5,0/0,-1,1,0}) do
+    args[69]=value;expect(0,"No retrigger during travel or release")
+end
+params.DC_Bus_Voltage=28
+expect(1,"Bus pickup alone",6)
+args[69]=1;expect(1,"Second press with power",1,"CautionTest")
+spawn(1)
+expect(0,"Silent initialization with test button down",10)
+args[69]=0;expect(0,"Release after spawn")
+print("PASS: one dedicated Caution Lights Test click on press only")
+
+local ticks=assert(sounds.AH6L_ReignTicks)
+assert(sounds.AH6L_ReignTest and sounds.AH6L_ReignReturn)
+args[13]=.5;expect(0,"Re-ignition switch in transit")
+args[13]=1;expect(1,"TEST contact",1,"ReignTest")
+assert(not ticks.playing,"Mechanical travel alone cannot start the exciter")
+params.ENG_REIGN_TEST_ACTIVE=1
+expect(1,"Powered test begins",1,"ReignTicks")
+expect(0,"Test loops without repeated switch throws",40)
+assert(ticks.playing and ticks.continuations==41)
+params.ENG_STARTER_ENGAGED=1;expect(0,"Starter sounder takes over ignition")
+assert(not ticks.playing)
+params.ENG_STARTER_ENGAGED=0;expect(1,"Still holding TEST after cranking",1,"ReignTicks")
+args[69]=1;expect(1,"Lamp check during TEST",1,"CautionTest")
+args[69]=0;expect(0,"Lamp check release leaves ticks alone")
+assert(ticks.playing)
+params.ENG_REIGN_TEST_ACTIVE=0;expect(0,"Breaker opened")
+assert(not ticks.playing)
+params.ENG_REIGN_TEST_ACTIVE=1;expect(1,"Power restored",1,"ReignTicks")
+args[13]=0;expect(1,"Spring return",1,"ReignReturn")
+assert(not ticks.playing,"Release stops ticks even before the FM catches up")
+params.ENG_REIGN_TEST_ACTIVE=0
+params.DC_Bus_Voltage=0;expect(1,"DC loss",6)
+args[13]=1;expect(1,"Unpowered TEST",1,"ReignTest")
+expect(0,"No ticks on a dead bus",10)
+args[13]=0;expect(1,"Unpowered return",1,"ReignReturn")
+print("PASS: two recorded auto re-ignition contacts, powered ticking and independent lamp test")
+
+-- Drive argument 155 from the production throttle controller, including re-entry.
+local commands={throttleIdleCutoff=155,throttle=154}
+local input
+e.dispatch_action=noop
+local dev={performClickableAction=function(_,arg,value)
+    args[arg]=value
+    if arg==155 then input.observeStop(value) else input.observeThrottle(value) end
+end}
+input=e.dofile(scripts.."Systems/ThrottleInput.lua")(dev,commands,37.5)
+e.LockOn_Options.init_conditions.birth_place="GROUND_COLD"
+spawn(1)
+input.reset(true)
+args[155]=1
+expect(0,"Silent cold release",10)
+input.axis(1);input.observeStop(0);expect(0,"Rejected closure below idle")
+input.axis(.25);expect(1,"Automatic return at idle",1,"CutoffLock")
+input.axis(.25);expect(0,"No repeated return")
+input.hold(1);expect(1,"Hold opens stop",1,"CutoffOpen")
+input.hold(1);input.axis(1);input.hold(0);expect(0,"Remains open below idle")
+input.manual(0);expect(1,"Manual upward crossing",1,"CutoffLock")
+input.toggleStop();expect(1,"Toggle release",1,"CutoffOpen")
+for _,value in ipairs({.4,-1,0/0,1.5,1}) do
+    args[155]=value;expect(0,"Ignore travel and invalid idle-stop states")
+end
+dev:performClickableAction(155,0);expect(1,"Mouse relock",1,"CutoffLock")
+print("PASS: separate idle-stop release and automatic return, cold spawn, holds and corrections")

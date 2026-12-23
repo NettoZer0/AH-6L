@@ -45,7 +45,7 @@ show zero amps while energized. MASTER RADIO gates radio/intercom loads only.
 
 ## Equipment configuration
 
-For a complete player-facing table of all 34 groups, operating modes and
+For a complete player-facing table of all 35 groups, operating modes and
 approximate 28 V currents, see [Electrical consumption](ElectricalConsumption.md).
 
 `Source/FlightModel/Systems/ElectricalLoads.h` is the auditable load catalogue.
@@ -78,6 +78,7 @@ some current below the voltage at which an instrument can operate.
 | Pitot heat | 100 W at 28 V when selected | EST electrical heater only; no new icing simulation |
 | Left / right electric gun drive | 600 W each at 28 V while requested | EST; installed M134/GAU store, eligible trigger, not ARM alone |
 | Starter | 150 A at 28 V at rest, reducing to 69 A by 15% N1 | EST retained motor schedule, now voltage-dependent |
+| Auto re-ignition TEST | 61.6 W average, 2.2 A at 28 V | PROXY: two 1.1 A exciter inputs; 18 V functional threshold estimated as for starting ignition |
 
 Physical switches/modes determine requested demand independently of voltage-gated
 `ON` indicators. A brownout therefore cannot remove the load merely because its
@@ -106,9 +107,10 @@ failures**, and closing a breaker does not change its equipment's local switch.
 Groups: PUMP, GOVERNOR, ATTITUDE, HEADING, ARGUS, GPS, TACAN, ARC186, ARC182,
 ARC210, INTERCOM, RADALT, RWR, VIDS, FQI, CLOCK, CAUTION, LANDING, POSITION,
 RADIO LIGHTS, PANEL LIGHTS, AMS LIGHTS, WEAPONS, LEFT GUN, RIGHT GUN,
-MFD PILOT, MFD COPILOT, KEYPAD, SENSOR, PITOT, STARTER, GENERATOR, INVERTER and STROBE.
-STROBE is appended after the original 33 groups so saved breaker input IDs stay
-unchanged. Its average normal-flash budget follows TOP/BOTH and mode requests,
+MFD PILOT, MFD COPILOT, KEYPAD, SENSOR, PITOT, STARTER, GENERATOR, INVERTER,
+STROBE and AUTO REIGN. The last two groups retain all earlier breaker input IDs.
+AUTO REIGN supplies the [manual re-ignition test](FuelAndEngine.md#before-start-two-cockpit-tests).
+The STROBE average normal-flash budget follows TOP/BOTH and mode requests,
 not the delivered flash pulse; lighting kill removes this request too.
 
 Opening a group removes its demand **and** its delivered function: instruments
@@ -126,7 +128,7 @@ breakers**. The click-only candidate adds 52 small measured connector boxes with
 re-exporting or moving the original cockpit geometry. See [BreakerPanel.md](BreakerPanel.md).
 
 **Left-click OPEN; right-click CLOSED**, with text feedback and no pull/push motion.
-26 heads control 23 existing integration groups; 26 unsupported/independently
+27 heads control 24 existing integration groups; 25 unsupported/independently
 unmodeled circuits only report that limitation and have no electrical effect.
 Shared clock, VDS and ICS labels explicitly operate shared modeled groups, not
 independent feeds. Native picking/occlusion/VR acceptance remains pending. This
@@ -169,6 +171,10 @@ native component/FM/Lua candidate; native acceptance remains pending.
 - [ARGUS manufacturer comparison](https://www.eventidier.com/argus/spec0797.htm)
 - [Public MX-15 March 2018 sheet](https://www.militarysystems-tech.com/sites/militarysystems/files/supplier_docs/PDS-MX-15-March-2018.pdf)
 - [Related current MD530F equipment](https://www.mdhelicopters.com/models/md-530f/)
+- [M250 engine configurations](https://docs.marketpath.com/415fcc1e-33b0-41f6-ba6b-55d1178dfa87/document/432fda8a-5f15-40f9-9b25-d6139d9cd5ee/m250-engine-designations-and-applications.pdf)
+  and [Champion CH92133 exciter](https://www.championaerospace.com/wp-content/uploads/2022/07/CH92133-M250-Ignition-Exciter-Competitive-Analysis-April-2017.pdf).
+  The model assumes two typical inputs for a dual-ignition C30 configuration.
+  Actual AH-6L exciter fit and current are unverified.
 
 Breaker ratings are not operating current; RF watts are not radio electrical
 input; average power is not maximum. Related-aircraft ratings do not establish an

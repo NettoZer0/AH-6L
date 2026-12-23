@@ -1,49 +1,152 @@
 # Cabin sounds and headset alerts
 
-Both seats use synthesized engine sounds from cranking through flight.
-While the cockpit is active, the aircraft's old startup, engine and turbine
-loops are silent. Exterior playback retains those loops. The **DoorsOn**
-mission property still affects world sounds such as the rotor and airflow.
-The new engine layers and headset warnings are independent of door
-fit. Levels, pitch, warning patterns and switch logic are provisional
-simulator choices. The exact military installation remains unverified.
+Both seats and exterior views share the synthesized engine sound when
+the flight model supplies engine state. The **DoorsOn** mission option
+determines how much of the outside sound reaches the crew.
+
+## Doors and listening position
+
+- **Outside the airframe:** The starter motor, compressor, light-off,
+  combustion, exhaust flow and power turbine play on the world sound host.
+  The exhaust source sits at the nozzle. Rotor slap, wash and whistle
+  originate at the hub. The faster buzz comes from the tail rotor hub.
+  Blade thump comes from the main hub and a second short-range source
+  on the forward disc. Both share pitch and playback timing with the
+  blade slap loop. DCS filters these sounds in cockpit view
+  with doors fitted, especially at high frequencies.
+- **At a distance:** The running engine starts fading beyond 3.5 m.
+  The hub thump reaches its peak about 2 m from the source and the
+  main rotor layers have a 27 m reference distance. This lets the
+  rotor dominate at normal F2 distances while keeping the turbine
+  prominent in the cabin and close to the engine. The tail source peaks
+  8 m from its hub and starts fading beyond 21 m.
+- **Inside the cabin:** The drive whine, accessory train, electrical
+  equipment, starter relay and exciter stay on the cockpit host. Gear
+  mesh represents vibration transmitted through the structure. It stays
+  centred as you turn your head. Warnings use the headphone channel.
+  Four short-range reflections near the windscreen soften the change
+  in compressor, combustion, gas flow and turbine levels as you turn.
+  With doors fitted, a 3D cockpit host reinforces these engine layers,
+  the starter motor, its upper sweep and the combustion onset. A centred
+  blade pulse conveys vibration through the airframe in both door fits.
+  DCS applies canopy filtering to the world rotor. With the doors removed,
+  local rotor layers bring the rumble, blade impacts, wash and tail buzz
+  forward in the cockpit mix. These rise with rotor speed after light-off.
+- **Moving your head:** Turning toward a 3D source can make it louder.
+  Leaning past the door frame leaves the cockpit mix active in the tested
+  desktop views. The aircraft uses canopy argument 38 for the opening
+  and argument 1003 for the door meshes. It does not apply a second door
+  filter or switch sounds at a head-position threshold.
+
+For a listening comparison, match the DCS **Cockpit** and **World**
+volume sliders and keep the same camera position and direction. In F1,
+Cockpit also affects world sounds heard through the cabin opening. In an
+external view, World controls those same sources. The open cockpit targets
+about 14 dB more airborne rotor at the seat than the world sources alone.
+That estimate depends on the listening position and simulator mixing.
+The external camera omits local rotor, mechanical and electrical sounds.
+
+**After switching from F1 to F2**, allow the DCS exterior fade to finish
+before comparing door fits. The default fade lasts four seconds. It can
+sound substantially quieter at first when leaving a closed cockpit.
+The door signal changes only the local reinforcement. The aircraft keeps
+the world sources running at the same gain and pitch in both configurations
+and leaves the simulator fade and user settings alone.
+Source ranges, level trims and warning patterns are provisional simulator
+choices. The exact military installation remains unverified.
 
 ## What to listen for
 
-- Two- and three-position toggle switches use the BATT click in both
-  directions, including spring returns and movement with power off. The
-  sound follows the cockpit animation. Knobs, covers, pushbuttons, pull
-  handles and the throttle idle stop are separate mechanisms.
-- DC bus pickup and dropout also produce the click. A BATT or GEN throw
-  and its associated DC change produce a single click. The inverter and
+- The BATT/OFF/EXT selector has a heavier snap in both directions. GEN
+  and the other toggles share distinct up and down clicks. The direction
+  follows the movement into each detent, including spring returns and
+  movement with power off.
+- **Caution Lights Test** has its own mechanical click on press, even
+  with power off. Holding or releasing the button is silent. Other
+  pushbuttons, knobs, covers and pull handles are excluded from these clicks.
+- **Auto Re-ignition** uses separate recordings for the TEST contact and
+  spring return to ARMED. With power, seven quieter recorded pulses loop
+  in about 0.68 seconds while held. The timing follows the recording;
+  the mix raises the ticks slightly for audibility. With power off, only
+  the two mechanical contacts sound. See [both tests](FuelAndEngine.md#before-start-two-cockpit-tests).
+- Opening the throttle idle stop gives a bright click with a short rebound.
+  The returning collar has a stronger second contact, including when
+  advancing from cutoff to idle. Holding the release keeps the stop open.
+  Initializing with the stop already open is silent.
+- Independent DC bus pickup and dropout produce the heavier click after
+  a brief wait for switch animation. A BATT or GEN throw and its
+  associated DC change produce just the switch's own click. The inverter and
   optional start pump hum only while operating. Normal starts use pump OFF.
 - The starter relay clicks on engagement and release. The motor follows
   starter engagement and gas-producer speed, including dry cranking,
   cooling after an abort and a second attempt with N1 still turning.
   The powered exciter is heavily muffled behind the starter motor.
-- A low pulse marks the start of combustion. Metering fuel alone cannot
-  trigger it. Combustion continues through idle and run-up until flameout.
+- A low pulse followed by a brief rising rumble marks the start of
+  combustion. Metering fuel alone cannot trigger it. An aborted start
+  cuts the rumble short. Sustained combustion continues through idle and
+  run-up until flameout.
   The upper cranking sweep fades between 12% and 20% N1. The lower core
   whine follows N1 through acceleration and coast-down, with a gentler
-  pitch rise above 44% N1. Between 20% and 58% N1 the cabin mix brings
-   the lower whine up by 6 dB and the rushing gas flow by about 0.4 dB, leaving
+  pitch rise above 44% N1. Between 20% and 58% N1 the mixer brings
+  the lower whine up by 6 dB and the rushing gas flow by about 0.4 dB, leaving
   the early sweep and starter unchanged. A hot spawn or a cockpit view change
   should resume the appropriate loops without replaying light-off.
 - After light-off, gas flow grows with N1 through starter release and
   idle. The drivetrain whine and a higher turbine sound rise with Nr as
-  the rotor accelerates. The turbine sound uses broad upper bands and
-  stays separate from the cranking sweep. Holding steady speeds holds the mix.
+  the rotor accelerates. The turbine loop includes moving harmonics near
+  4.1 and 5.3 kHz at nominal speed. These follow the same pitch as its
+  lower tones. The upper cranking sweep stays separate. Holding steady
+  speeds holds the mix.
 - Fuel cutoff stops the combustion rumble. A high accessory whir falls
   quickly with N1, while lower mechanical tones descend more slowly.
   A quieter rotor-side whine follows Nr even after the core stops.
   Once the rotor freewheels, the sounder estimates turbine pitch from
   the change in N1 since cutoff. These sounds approximate several rotating
   components. They do not measure generator drag, N2 or torque directly.
-  The tail requires a running engine at cutoff and uninterrupted cockpit
-  audio. Dry motoring cancels it. Electrical shutdown alone does not.
+  The turbine rundown requires a running engine at cutoff and a continuous
+  engine state feed. It survives changes of view. Dry motoring cancels it.
+  Electrical shutdown alone does not.
 
 See [Fuel and engine](FuelAndEngine.md) for the start sequence and
 [Electrical system](ElectricalSystem.md) for power and breaker behavior.
+
+## Rotor sound in flight
+
+The hub combines a low rumble with a continuous beat. A broader impact
+adds a pressure pulse and a sharper leading edge. Both follow the same
+159 pulses per loop, about 40 per second at nominal speed. Listen for a
+sharper attack during pickup, deceleration, loaded turns and shallow
+descending approaches. The emphasis should relax in steady hover or
+after unloading. The broader air rush follows airspeed more closely
+and has much less rhythmic modulation.
+
+The two-blade tail sound has 94.6 pulses per second at nominal speed.
+It follows rotor speed through freewheel and becomes easier to distinguish
+at low speed between sharper main-blade impacts. Loss of the tail drive
+or both tail blades silences both the spatial source and its open-cabin
+reinforcement. DCS handles spatial propagation and Doppler.
+
+The flight model uses thrust coefficient, in-plane and axial flow,
+and changes in load, collective and in-plane speed to estimate blade
+emphasis. This is a listening approximation. It does not identify
+individual blade–vortex interactions or feed forces back into the model.
+
+### Slap during rapid cyclic movement and buffet
+
+The high-load rotor beat grows louder during rapid cyclic movement, the vortex
+ring state (VRS) inflow cue and airflow over the horizontal tail. The
+cyclic cue releases quickly when the stick stops moving. VRS and tail
+buffet share a slower envelope. These are provisional auditory cues;
+hearing the slap alone cannot identify a particular flight condition.
+
+The strongest active cue reinforces the same hub beat and blade accent
+heard at full load. These layers follow the rotor from run-up, so a short
+cyclic input or a transition into sustained buffet changes their level
+without restarting the blade sequence. The mix accounts for the sound
+already present when the waves line up. At maximum intensity the open
+cockpit eases the underlying local main rotor back about 2 dB.
+The usual doors-off level returns as the cue subsides. Engine sounds and
+the separate tail rotor buzz keep their normal levels.
 
 ## Headset warnings
 
@@ -81,14 +184,33 @@ that the generator is offline. Other active warnings keep the horn sounding.
 ## Integration and tests
 
 The FM and sounder share a tagged value on the existing reserved thrust
-outputs. Tag 7 packs the two buffet levels (seven bits each, square-root
-encoded) and six state bits: DC, inverter, pump, starter, igniter and
-combustion. The cockpit switch script reads DC voltage directly to pair
-the contactor with the animation. The sounder also accepts the older buffet-only tag 5. Keep
-the FM and scripts together. Audio never commands the drivetrain or controls.
+outputs. Avionics publishes `AH6L_AUDIO_DOORS_FITTED` from the same
+decision that drives argument 38. The FM uses tag 7 for doors removed
+and tag 6 for doors fitted. The six state bits remain DC, inverter,
+pump, starter, starting ignition and combustion. The cockpit switch script
+reads DC voltage directly to pair the contactor with the animation. It
+follows argument 13 and `ENG_REIGN_TEST_ACTIVE` for the TEST loop. While
+cranking, the engine sounder alone plays the exciter.
 
-The cabin source gains stay below 3. Higher settings produced invalid gain
-errors during a DCS ground run. The core sample carries twice its earlier
+In the new layout, the low bit of the value scaled by 2²⁴ is set.
+The two square-root encoded buffet levels use five bits each. Four bits
+carry blade emphasis (0–14) or flag a stopped tail (15). The sounder
+also accepts the earlier seven-bit buffet levels with the marker clear,
+and the buffet-only tag 5. Without blade telemetry it estimates emphasis
+from speed. Keep the FM and scripts together. Verify the new packet in
+DCS before accepting the mix, including transient buffet at low levels.
+
+The inherited exterior engine loops are a fallback for sounder instances
+that have never received either engine tag. A valid tag with all switches off still
+selects the synthesized engine. Losing the feed silences those sources
+until it recovers, without substituting the fallback or replaying light-off.
+
+The sounder keeps live source gains below 3. DCS reported invalid gains
+for cabin sounds on the ground and for blade slap and wash at speed.
+The slap loop runs quietly between accents to keep its timing aligned.
+The local blade loops share the hub start threshold on run-up. Cockpit
+re-entry can change their phase relative to the continuing world loops.
+The core sample carries twice its earlier
 amplitude with compensating gain applied throughout the speed range.
 The numerical and Lua tests cover simulated states, source selection and
 cleanup. They cannot establish audibility in DCS. Check both seats and door

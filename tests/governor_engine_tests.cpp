@@ -46,17 +46,18 @@ void governorEngineTests() {
     check(!engine.governorCommand(3000, 1));
     engine.governorCommand(PilotCommand, 1);
     for (int i=0; i<100; ++i) tick();
-    check(near(engine.getGovernorReference(), DefaultReference+.6));
-    check(near(parameters["N2_GOV_REFERENCE_PCT"], DefaultReference+.6));
-    check(near(parameters["N2_GOV_TARGET_PCT"], DefaultReference+2.6));
+    const double trimmed=DefaultReference+1.5; // 0.6 s at 2.5 points/s
+    check(near(engine.getGovernorReference(), trimmed));
+    check(near(parameters["N2_GOV_REFERENCE_PCT"], trimmed));
+    check(near(parameters["N2_GOV_TARGET_PCT"], trimmed+2));
     engine.governorCommand(PilotCommand, 0); tick();
-    check(near(engine.getGovernorReference(), DefaultReference+.6));
+    check(near(engine.getGovernorReference(), trimmed));
     // Actual electrical power loss cancels a hold, not the retained reference.
     engine.governorCommand(CopilotCommand, -1);
     electric.setPowerSw(0); electric.setGeneratorSw(0); electric.update(.006, 1); tick();
-    check(near(engine.getGovernorReference(), DefaultReference+.6));
+    check(near(engine.getGovernorReference(), trimmed));
     electric.setPowerSw(1); electric.update(.006, 1); tick();
-    check(near(engine.getGovernorReference(), DefaultReference+.6));
+    check(near(engine.getGovernorReference(), trimmed));
     for (double throttle : {0., .95, -1., std::numeric_limits<double>::quiet_NaN()}) {
         hot(); engine.throttleInput=throttle;
         engine.governorCommand(PilotCommand, 1); tick();

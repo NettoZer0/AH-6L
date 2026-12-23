@@ -10,6 +10,7 @@ static bool near(double a, double b) { return std::abs(a-b) < 1e-9; }
 void governorTests() {
     using namespace N2Governor;
     check(DefaultReference==100 && MinimumReference==96 && MaximumReference==107.5);
+    check(RatePercentPerSecond==2.5);
     for (double dt : {.001, .003, .006, .012, .02, .1, .25}) {
         Trim trim;
         check(near(trim.reference(), DefaultReference));
@@ -20,9 +21,9 @@ void governorTests() {
             const double step=std::min(dt, 2-elapsed);
             trim.advance(step, true); elapsed+=step;
         }
-        check(near(trim.reference(), DefaultReference+2));
+        check(near(trim.reference(), DefaultReference+5));
         trim.command(PilotCommand, 0);
-        trim.advance(dt, true); check(near(trim.reference(), DefaultReference+2));
+        trim.advance(dt, true); check(near(trim.reference(), DefaultReference+5));
         trim.command(CopilotCommand, -1);
         for (int i=0; i<10000; ++i) trim.advance(dt, true);
         check(near(trim.reference(), MinimumReference));
@@ -33,9 +34,9 @@ void governorTests() {
     }
     Trim trim;
     trim.command(PilotCommand, 1); trim.command(CopilotCommand, 1);
-    trim.advance(.1, true); check(near(trim.reference(), DefaultReference+.1)); // not twice the rate
+    trim.advance(.1, true); check(near(trim.reference(), DefaultReference+.25)); // not twice the rate
     trim.command(CopilotCommand, -1);
-    trim.advance(.1, true); check(near(trim.reference(), DefaultReference+.1));
+    trim.advance(.1, true); check(near(trim.reference(), DefaultReference+.25));
     trim.command(PilotCommand, 0);
     trim.advance(.1, true); check(near(trim.reference(), DefaultReference));
     for (int owner : {PilotCommand, CopilotCommand}) {

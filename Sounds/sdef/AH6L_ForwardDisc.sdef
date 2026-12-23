@@ -1,0 +1,5 @@
+wave = "Effects/AH6L_ForwardDisc"
+position = {1.85,0.853,0}
+inner_radius = 2.5
+outer_radius = 5
+gain = 1.6978181728

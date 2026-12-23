@@ -37,7 +37,8 @@ class ElectricalChecks(unittest.TestCase):
         lua = (ROOT/'Cockpit/Scripts/Systems/ElectricalCatalogue.lua').read_text()
         self.assertEqual(re.findall(r'\{"([A-Z0-9_]+)"', header),
                          re.findall(r"'([A-Z0-9_]+)'", lua.split('local M=')[0]))
-        self.assertEqual(len(set(re.findall(r'\{"([A-Z0-9_]+)"', header))), 34)
+        self.assertEqual(len(set(re.findall(r'\{"([A-Z0-9_]+)"', header))), 35)
+        self.assertEqual(re.findall(r'\{"([A-Z0-9_]+)"', header)[34], 'AUTO_REIGN')
         for profile in ('keyboard', 'joystick'):
             self.assertIn('Systems/ElectricalCatalogue.lua', (ROOT/'Input'/profile/'default.lua').read_text())
 

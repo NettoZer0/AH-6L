@@ -195,4 +195,5 @@ device_commands = { -- commands for lua
 	ARC210_squelch = counter(),
 	P_N2GovTrim = counter(), -- pilot collective: spring-loaded decrease/neutral/increase
 	CP_N2GovTrim = counter(), -- copilot collective; independent held-command ownership
+	ReignitionTest = counter(), -- momentary TEST; electrical demand follows argument 13
 }

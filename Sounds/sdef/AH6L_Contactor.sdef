@@ -2,4 +2,4 @@ wave = "Effects/AH6L_Contactor"
 inner_radius = 4
 outer_radius = 12
 position = {0.3, -0.2, 0}
-gain = 0.64
+gain = 0.904

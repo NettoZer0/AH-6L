@@ -1,7 +1,9 @@
 wave = "Effects/AH6L_Rotor"
-inner_radius = 100
-position = {0.0, 0.0, 0.0}
-gain = 1.0
+inner_radius = 27
+position = {-0.013, 0.853, 0.0}
+gain = 1.65
+silent_radius = 0
+peak_radius = 1.95
 outer_radius = 1500
 direction = {0, 1, 0}
 cone_inner_angle = 60

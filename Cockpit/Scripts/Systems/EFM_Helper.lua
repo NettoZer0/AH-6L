@@ -63,6 +63,7 @@ function post_initialize()
 	SHOW_CONTROLS:set(0)
 	dev:performClickableAction(device_commands.P_N2GovTrim,0)
 	dev:performClickableAction(device_commands.CP_N2GovTrim,0)
+	dev:performClickableAction(device_commands.ReignitionTest,0)
     local birth = LockOn_Options.init_conditions.birth_place
 	throttleInput.reset(birth=="GROUND_COLD")
     if birth=="AIR_HOT" or birth=="GROUND_HOT" then

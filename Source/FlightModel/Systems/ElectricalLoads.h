@@ -11,7 +11,7 @@ enum class Equipment : std::size_t {
     Arc210, Intercom, Radalt, Rwr, Vids, Fqi, Clock, Caution, Landing,
     Position, RadioLights, PanelLights, AmsLights, Weapons, LeftGun, RightGun,
     MfdPilot, MfdCopilot, Keypad, Sensor, Pitot, Starter, Generator, Inverter,
-    Strobe, Count // Append only: existing cockpit/breaker identities are retained.
+    Strobe, AutoReign, Count // Append only: existing cockpit/breaker identities are retained.
 };
 constexpr std::size_t Count=static_cast<std::size_t>(Equipment::Count);
 constexpr std::size_t index(Equipment e) { return static_cast<std::size_t>(e); }
@@ -58,7 +58,8 @@ inline constexpr std::array<Load,Count> Loads{{
     {"STARTER",0,0,0,0,Bus::DC,Law::Resistance,"EST N1-dependent motor"},
     {"GENERATOR",0,0,0,0,Bus::DC,Law::Electronics,"200 A user-selected nameplate; EST output curve"},
     {"INVERTER",0,0,0,0,Bus::DC,Law::Electronics,"EST efficiency/capacity"},
-    {"STROBE",40,40,0,0,Bus::DC,Law::Electronics,"EST average normal-flash input; 20 W per beacon, no IR model"}
+    {"STROBE",40,40,0,0,Bus::DC,Law::Electronics,"EST average normal-flash input; 20 W per beacon, no IR model"},
+    {"AUTO_REIGN",61.6,61.6,0,0,Bus::DC,Law::Electronics,"PROXY two 1.1 A exciter loads at 28 V during TEST"}
 }};
 struct Requests {
     std::array<double,Count> demand{}; // 0 OFF, 0..1 dimmer/standby, 1 ACTIVE, 2 TX/peak

@@ -37,6 +37,24 @@ dofile(LockOn_Options.script_path..'Systems/EFM_Helper.lua')
 post_initialize()
 assert(args[158]==0 and args[164]==0)
 assert(#dispatched==0, 'Initialization must not trim the governor')
+local test=elements.PNT_13
+assert(device_commands.ReignitionTest==3148 and test.device==devices.EFM_HELPER and test.arg[1]==13)
+assert(test.animated[1] and test.action[1]==3148 and test.stop_action[1]==3148)
+assert(test.arg_value[1]==1 and test.stop_value[1]==0 and test.use_release_message[1] and not test.sound)
+local testID=11000+111*16
+assert(listeners[testID] and args[13]==0)
+for _,v in ipairs({1,1,0}) do
+    SetCommand(testID,v)
+    update()
+    assert(args[13]==v and params.ELEC_REQUEST_AUTO_REIGN==v and #dispatched==0)
+end
+for _,bad in ipairs({.5,1.2,-1,0/0}) do
+    args[13]=bad;update();assert(params.ELEC_REQUEST_AUTO_REIGN==0)
+end
+args[13]=0
+SetCommand(3602,1);assert(params.ELEC_CB_AUTO_REIGN_OPEN==1)
+SetCommand(3702,1);assert(params.ELEC_CB_AUTO_REIGN_OPEN==0)
+updates={}
 local actions=catalogue.actions()
 local all={}
 for _,a in ipairs(actions) do assert(not all[a.id]); all[a.id]=true end
@@ -88,13 +106,17 @@ for _,kind in ipairs({'keyboard','joystick'}) do
     join=function(target, values) for _,v in ipairs(values) do target[#target+1]=v end end
     _=function(s) return s end
     local profile=realDofile(folder..'default.lua')
-    local count=0
+    local count,tests=0,0
     for _,row in ipairs(profile.keyCommands) do
+        if row.down==testID then
+            assert(row.up==testID and row.value_up==0 and row.value_down==1 and not row.combos)
+            tests=tests+1
+        end
         if row.name:find('N2 Governor',1,true) then
             assert(not row.combos and row.up==row.down and row.value_up==0)
             count=count+1
         end
     end
-    assert(count==4)
+    assert(count==4 and tests==1)
 end
 print('PASS: governor registry, clickables, bindings, overlap/release and helper initialization/connectors')

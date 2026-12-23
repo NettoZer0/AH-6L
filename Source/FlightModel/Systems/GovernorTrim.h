@@ -15,7 +15,7 @@ constexpr double DefaultReference = 100.0;
 constexpr double MinimumReference = 96.0;
 constexpr double MaximumReference = 107.5;
 // Module implementation choice, not a measured AH-6J servo calibration.
-constexpr double RatePercentPerSecond = 1.0;
+constexpr double RatePercentPerSecond = 2.5;
 
 class Trim {
     double reference_ = DefaultReference;

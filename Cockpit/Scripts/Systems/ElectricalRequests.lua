@@ -66,6 +66,7 @@ return function(dev)
         return true
     end
     function M:update()
+        local reignition=arg(13)
         local r={PUMP=on(12),GOVERNOR=(math.abs(arg(158))+math.abs(arg(164))>0 and 2 or 1),
             ATTITUDE=on(20),HEADING=1,ARGUS=1,GPS=on(73),TACAN=arg(123)>.1 and 1 or 0,
             ARC186=on(90),ARC182=on(98),ARC210=0,INTERCOM=1,RADALT=1,RWR=on(144),
@@ -76,7 +77,8 @@ return function(dev)
             MFD_PILOT=0,MFD_COPILOT=0,KEYPAD=0,SENSOR=0,PITOT=on(11),STARTER=0,GENERATOR=0,INVERTER=0,
             -- Average normal-flash demand, independent of flash phase/delivered power.
             -- No modeled IR emitter/demand is invented for the CVRT position.
-            STROBE=arg(24)<-.5 and (arg(25)>.5 and .5 or 1) or 0}
+            STROBE=arg(24)<-.5 and (arg(25)>.5 and .5 or 1) or 0,
+            AUTO_REIGN=reignition>=.9 and reignition<=1 and 1 or 0}
         -- ARC210 function index 1 is OFF; TEST/TR+G/TR/ADF use electronics.
         local mode=math.floor(arg(107)*6+.5)
         r.ARC210=(mode==0 or mode>=2)and 1 or 0

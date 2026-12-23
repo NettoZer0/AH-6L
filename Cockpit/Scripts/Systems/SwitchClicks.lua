@@ -9,7 +9,10 @@ local toggles = {
     158,159,164,165,               -- both collective grips
 }
 local bus = get_param_handle("DC_Bus_Voltage")
-local host, click
+local testActive = get_param_handle("ENG_REIGN_TEST_ACTIVE")
+local cranking = get_param_handle("ENG_STARTER_ENGAGED")
+local host, contactor, toggleUp, toggleDown, release, lock, cautionTest
+local reignTest, reignReturn, reignTicks
 local positions, powered, settling, unmatched, remaining
 local switches = {}
 
@@ -21,26 +24,70 @@ local function detent(value)
     -- Between detents: keep the last known position.
 end
 
+-- Report a change only after observing both ends of the travel.
+local function binaryChange(arg)
+    local pos = detent(get_cockpit_draw_argument_value(arg))
+    if pos ~= 0 and pos ~= 1 then return end
+    local previous = positions[arg]
+    positions[arg] = pos
+    if previous ~= nil and previous ~= pos then return pos end
+end
+
+local function play(sound)
+    if sound then
+        sound:stop()
+        sound:play_once()
+    end
+end
+
 function switches.initialize()
-    if click then click:stop() end
+    if contactor then contactor:stop() end
+    if toggleUp then toggleUp:stop() end
+    if toggleDown then toggleDown:stop() end
+    if release then release:stop() end
+    if lock then lock:stop() end
+    if cautionTest then cautionTest:stop() end
+    if reignTest then reignTest:stop() end
+    if reignReturn then reignReturn:stop() end
+    if reignTicks then reignTicks:stop() end
     -- Match the engine sounder's cockpit host and the original BATT pickup.
     host = create_sound_host("AH6L_SWITCHES", "3D", -.7, -.5, 0)
-    click = host:create_sound("AH6L_Contactor")
+    contactor = host:create_sound("AH6L_Contactor")
+    toggleUp = host:create_sound("AH6L_Toggle")
+    toggleDown = host:create_sound("AH6L_ToggleDown")
+    release = host:create_sound("AH6L_CutoffOpen")
+    lock = host:create_sound("AH6L_CutoffLock")
+    cautionTest = host:create_sound("AH6L_CautionTest")
+    reignTest = host:create_sound("AH6L_ReignTest")
+    reignReturn = host:create_sound("AH6L_ReignReturn")
+    reignTicks = host:create_sound("AH6L_ReignTicks")
     positions, powered = {}, nil
     settling, unmatched, remaining = .2, nil, 0
 end
 
 function switches.update(dt)
-    local moved, powerSwitch = false, false
+    local battery, generator, up, down = false, false, false, false
     for _,arg in ipairs(toggles) do
         local pos = detent(get_cockpit_draw_argument_value(arg))
         if pos ~= nil then
-            if positions[arg] ~= nil and positions[arg] ~= pos then
-                if arg == 17 or arg == 18 then powerSwitch = true else moved = true end
+            local from = positions[arg]
+            if from ~= nil and from ~= pos then
+                if arg == 17 then
+                    battery = true
+                else
+                    if arg == 18 then generator = true end
+                    -- A spring return to centre can travel either way.
+                    if pos > from then up = true else down = true end
+                end
             end
             positions[arg] = pos
         end
     end
+    -- Observe the effective stop, including the automatic return at idle.
+    -- A held release or a rejected close below idle leaves it in place.
+    local stop = binaryChange(155)
+    local testButton = binaryChange(69)
+    local reign = binaryChange(13)
     local volts = bus:get()
     local changed = false
     if type(volts) == "number" and volts >= 0 and volts <= 40 then
@@ -54,22 +101,44 @@ function switches.update(dt)
         return
     end
 
-    -- The DC contactor can change a few frames before or after BATT/GEN
-    -- reaches its stop. Merge only those paired events, never two throws.
-    remaining = remaining - dt
-    if changed and powerSwitch then
-        moved, unmatched = true, nil
-    elseif changed or powerSwitch then
-        local event = changed and "bus" or "switch"
-        if remaining >= 0 and unmatched and unmatched ~= event then
-            unmatched = nil
+    if testButton == 1 then play(cautionTest) end
+    if reign ~= nil then play(reign == 1 and reignTest or reignReturn) end
+    -- The switch can move with no DC. Only the powered test runs the
+    -- recorded pulse train; DCS loops it independently of the 20 Hz update.
+    if reignTicks then
+        -- Cranking already has its own muffled exciter in the engine sounder.
+        if positions[13] == 1 and testActive:get() == 1 and cranking:get() ~= 1 then
+            reignTicks:play_continue()
         else
-            moved, unmatched, remaining = true, event, .15
+            reignTicks:stop()
         end
     end
-    if moved and click then
-        click:stop()
-        click:play_once()
+    if stop ~= nil then
+        if stop == 1 then play(release) else play(lock) end
+    end
+    if up then play(toggleUp) end
+    if down then play(toggleDown) end
+    if battery then play(contactor) end
+
+    -- A bus change may lead or follow BATT/GEN by a few frames. Wait for
+    -- the actual throw before deciding whether a separate DC click is due.
+    remaining = remaining - dt
+    if battery or generator then
+        if changed or unmatched == "bus" then
+            unmatched = nil
+        else
+            unmatched, remaining = "switch", .15
+        end
+    elseif changed then
+        if unmatched == "switch" then
+            unmatched = nil
+        else
+            if unmatched == "bus" then play(contactor) end
+            unmatched, remaining = "bus", .15
+        end
+    elseif remaining <= 0 and unmatched then
+        if unmatched == "bus" then play(contactor) end
+        unmatched = nil
     end
 end
 

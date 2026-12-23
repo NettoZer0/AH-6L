@@ -227,11 +227,19 @@ void governorPreflightTests() {
         return nr;
     };
     auto throttle=[](float v){ed_fm_set_command(static_cast<int>(device_commands::throttle),v);};
-    auto trim=[&](int command,int direction,int ticks){
+    auto trim=[&](int command,int direction,int ticks,double reference){
         ed_fm_set_command(command,static_cast<float>(direction));
-        for(int i=0;i<ticks;++i)step();
-        ed_fm_set_command(command,0);
-        for(int i=0;i<800;++i)step();
+        const bool startsLow=p["EFM_NR_RPM"]<98;
+        int crossing=0;
+        for(int i=0;i<ticks+800;++i){
+            if(i==ticks)ed_fm_set_command(command,0);
+            const double nr=step();
+            if(!crossing && (nr<98)!=startsLow)crossing=i+1;
+            requireDamage(nr>95 && nr<107.5,"Ground trim sweep stays within expected transient bounds");
+        }
+        requireDamage(std::abs(Engine->getGovernorReference()-reference)<1e-7,"Trim release holds the selected reference");
+        if(reference==96 || startsLow)
+            requireDamage(crossing>=160 && crossing<=230,"Low Nr check and recovery respond within about two seconds");
         requireDamage(p["FLIGHT_RPM_REQUIRED"]==1 && p["ELEC_GENERATOR_ONLINE"]==1 && p["ENG_OUT_WARN"]==0,
                       "Isolate the rotor horn from GEN OUT and engine out");
         return p["EFM_NR_RPM"];
@@ -241,9 +249,9 @@ void governorPreflightTests() {
         const double nr=step();
         requireDamage(nr>98 && nr<105,"Default minimum-collective governor stays clear of both horn thresholds");
     }
-    requireDamage(trim(N2Governor::PilotCommand,-1,450)<98,"Pilot can reach low Nr on the ground");
-    requireDamage(trim(N2Governor::CopilotCommand,1,1200)>105,"Copilot can reach high Nr on the ground");
-    const double restored=trim(N2Governor::PilotCommand,-1,750);
+    requireDamage(trim(N2Governor::PilotCommand,-1,160,96)<98,"Pilot can reach low Nr on the ground");
+    requireDamage(trim(N2Governor::CopilotCommand,1,460,107.5)>105,"Copilot can reach high Nr on the ground");
+    const double restored=trim(N2Governor::PilotCommand,-1,300,100);
     requireDamage(restored>98 && restored<105,"Returning to the default clears the rotor horn");
     throttle(0);
     for(int i=0;i<5000;++i)step();
@@ -280,6 +288,158 @@ void governorPreflightTests() {
     requireDamage(p["EFM_NR_RPM"]==0 && p["EFM_N2_RPM"]==0,"Cold reset clears both tachs");
     std::cout<<"PASS: coupled ground governor, low and high rotor checks, recovery and powered run-up\n";
 }
+void rotorAudioTests() {
+    BuffetAudio::State state;
+    BuffetAudio::Inputs input;
+    input.nr=100; input.ct=.0053; input.collective=.45;
+    const auto run=[&](int frames){
+        for(int i=0;i<frames;++i)state.update(.01,input);
+        return state.blades.level;
+    };
+    const double hover=run(200);
+    requireDamage(hover>.05 && hover<.2,"Steady hover retains a light beat without a hot-start surge");
+    input.collective+=.18;
+    requireDamage(run(15)>hover+.35,"Collective pickup emphasizes the blades at zero speed");
+    requireDamage(std::abs(run(300)-hover)<.002,"Pickup accent decays while collective is held");
+    input.mu=.14;
+    const double transit=run(300);
+    input.axialOverHover=-.4;
+    requireDamage(run(100)>transit+.5,"Shallow approach at the same speed");
+    input.axialOverHover=-1.7;
+    requireDamage(std::abs(run(300)-transit)<.002,"Deep descent does not saturate blade slap");
+    input.axialOverHover=0; input.ct=.0085;
+    requireDamage(run(300)>transit+.4,"Sustained loaded turn at the same speed");
+    input.ct=.0053;
+    run(300);
+    input.mu=.11;
+    requireDamage(run(15)>transit+.2,"Deceleration accent");
+    input.ct=std::numeric_limits<double>::quiet_NaN();
+    requireDamage(run(300)<.001,"Invalid flow lets the transient decay");
+    input.ct=.0053;input.nr=0;
+    requireDamage(run(1)==0,"Rotor stop resets blade emphasis");
+
+    // The two independent sounder fields must cover all three events.
+    // Supply synthetic telemetry to isolate each observer from flight forces.
+    state.reset();
+    input={};
+    input.nr=100;input.ct=.0053;
+    const double vh=std::sqrt(input.ct/2.);
+    input.target=vh;
+    run(20);
+    input.roll=.4;
+    run(5);
+    requireDamage(state.cyclic>.4 && state.regime==0,"Rapid cyclic drives the fast slap alone");
+    run(100);
+    requireDamage(state.cyclic<.005,"Holding cyclic releases the fast slap");
+    input.axialOverHover=-1;
+    const double baseline=LowSpeedInflow::evaluate(input.ct,0,-vh).induced;
+    input.target=baseline;
+    run(50);
+    requireDamage(state.regime==0,"Descent alone does not trigger the VRS cue");
+    input.target=baseline+.21*vh;
+    run(150);
+    requireDamage(state.regime>.95 && state.cyclic<.005,"VRS inflow cue drives the sustained slap");
+    input.target=vh;input.axialOverHover=0;
+    run(500);
+    requireDamage(state.regime<.005,"Recovery clears the VRS cue");
+    input.tailAngle=22;input.tailVx=50;
+    run(150);
+    requireDamage(state.regime>.8 && state.regime<=.85 && state.cyclic<.005,
+                  "Horizontal-tail wake drives the sustained slap independently");
+    input.nr=0;
+    run(1);
+    requireDamage(state.cyclic==0 && state.regime==0,"Rotor stop clears both buffet cues");
+
+    for(bool fitted:{false,true}) for(unsigned flags=0;flags<64;++flags)
+        for(unsigned accent=0;accent<=15;++accent) {
+            state.doorsFitted=fitted;
+            state.tailDriven=accent!=15;
+            state.blades.level=accent==15 ? 0 : accent/14.;
+            state.cyclic=1;state.regime=.25;
+            const double value=state.carrier({bool(flags&1),bool(flags&2),bool(flags&4),
+                bool(flags&8),bool(flags&16),bool(flags&32)});
+            const unsigned packet=static_cast<unsigned>(value*16777216);
+            requireDamage(value==static_cast<float>(value) && packet%2==1 &&
+                packet/2097152==(fitted?6u:7u) && packet/32768%64==flags &&
+                packet/2048%16==accent && packet/64%32==16 && packet/2%32==31,
+                "Rotor audio packet preserves tag, six flags, accent and both buffet levels");
+        }
+    std::cout<<"PASS: rotor audio loading, pickup, approach, deceleration, recovery and float32 transport\n";
+}
+void panelTestIntegrationTests() {
+    AircraftFixture fixture;
+    auto& p=MockCockpit::parameters;
+    auto& draw=MockCockpit::drawings;
+    ed_fm_set_internal_fuel(100);
+    ed_fm_cold_start();
+    for(const auto& equipment:Electrical::Loads) {
+        p[std::string("ELEC_REQUEST_")+equipment.name]=0;
+        p[std::string("ELEC_CB_")+equipment.name+"_OPEN"]=0;
+    }
+    const auto button=[](float v){ed_fm_set_command(static_cast<int>(device_commands::CautionTest),v);};
+    const auto step=[&](bool test){
+        p["ELEC_REQUEST_SCHEMA"]=1;
+        p["ELEC_REQUEST_AUTO_REIGN"]=test?1:0;
+        p["ELEC_REQUEST_SEQ"]=std::abs(p["ELEC_REQUEST_SEQ"])+1;
+        ed_fm_simulate(.02);
+    };
+    constexpr int lamp=411+CL_ReIGN;
+    static_assert(lamp==412);
+    step(true);
+    requireDamage(draw[lamp]==0 && p["ENG_REIGN_TEST_ACTIVE"]==0 && p["ELEC_AUTO_REIGN_AMPS"]==0,
+                  "Dark cockpit has no test power");
+    Electrics->setPowerSw(1);
+    step(false);
+    const double volts=Electrics->getDCBusVoltage(), amps=p["ELEC_EST_BATTERY_AMPS"];
+    button(1);step(false);
+    for(int i=0;i<CL_MaxNumber;++i)requireDamage(draw[411+i]==1,"Binding illuminates the whole panel");
+    requireDamage(p["ENG_IGNITER_POWERED"]==0 && p["ELEC_AUTO_REIGN_AMPS"]==0,"Lamp check cannot fire exciter");
+    button(0);step(false);
+    requireDamage(draw[lamp]==0,"Release clears the lamp check");
+    for(int i=0;i<50;++i)step(true);
+    requireDamage(draw[lamp]==1 && draw[411+CL_IFF]==0 && p["ENG_REIGN_TEST_ACTIVE"]==1 && p["ENG_IGNITER_POWERED"]==1,
+                  "Powered TEST energizes ignition and its own lamp");
+    requireDamage(Engine->getN1PCT()==0 && Engine->getFuelFlow()==0 && p["ENG_COMBUSTION"]==0
+                  && p["ENG_STARTER_ENGAGED"]==0 && p["ELEC_EST_STARTER_AMPS"]==0,
+                  "TEST does not crank the starter or start fuel flow");
+    const double load=p["ELEC_AUTO_REIGN_AMPS"];
+    requireDamage(std::abs(load*Electrics->getDCBusVoltage()-61.6)<.001
+                  && p["ELEC_EST_BATTERY_AMPS"]>amps+2 && Electrics->getDCBusVoltage()<volts,
+                  "Test exciter draws from battery and sags the bus");
+    std::cout<<"RE-IGN TEST: "<<load<<" A, battery bus drop "<<volts-Electrics->getDCBusVoltage()<<" V\n";
+    p["ELEC_CB_CAUTION_OPEN"]=1;step(true);
+    requireDamage(draw[lamp]==0 && p["ENG_REIGN_TEST_ACTIVE"]==1,"WARN LTS isolates only the indication");
+    p["ELEC_CB_CAUTION_OPEN"]=0;
+    button(static_cast<float>(LIGHTING_DEVICE)+.375f);step(true);
+    requireDamage(draw[411+CL_IFF]==1,"Mouse lamp check overlaps TEST");
+    button(static_cast<float>(LIGHTING_DEVICE)+.25f);step(true);
+    requireDamage(draw[411+CL_IFF]==0 && draw[lamp]==1,"Releasing lamp check restores the active indication");
+    p["ELEC_CB_AUTO_REIGN_OPEN"]=1;step(true);
+    requireDamage(draw[lamp]==0 && p["ELEC_AUTO_REIGN_AMPS"]==0 && p["ENG_IGNITER_POWERED"]==0,
+                  "AUTO REIGN breaker isolates the test");
+    p["ELEC_CB_AUTO_REIGN_OPEN"]=0;step(true);
+    requireDamage(draw[lamp]==1,"Breaker closure resumes held test");
+    Electrics->setPowerSw(0);step(true);
+    requireDamage(draw[lamp]==0 && p["ELEC_AUTO_REIGN_AMPS"]==0 && p["ENG_REIGN_TEST_ACTIVE"]==0,
+                  "Losing DC during TEST cuts the exciter");
+    Electrics->setPowerSw(1);step(true);
+    requireDamage(draw[lamp]==1 && p["ENG_REIGN_TEST_ACTIVE"]==1,"Held TEST responds to restored DC");
+    step(false);
+    requireDamage(draw[lamp]==0 && p["ELEC_AUTO_REIGN_AMPS"]==0 && p["ENG_REIGN_TEST_ACTIVE"]==0,
+                  "Spring return stops the test");
+    step(true);
+    for(int i=0;i<30;++i)ed_fm_simulate(.02);
+    requireDamage(draw[lamp]==0 && p["ELEC_AUTO_REIGN_AMPS"]==0,"A stale request cannot hold TEST on");
+    Electrics->setStarterButton(1);step(true);
+    requireDamage(p["ENG_IGNITER_POWERED"]==1 && p["ELEC_EST_STARTER_AMPS"]>0 && p["ELEC_AUTO_REIGN_AMPS"]==0,
+                  "Cranking already pays for the exciter");
+    step(false);
+    requireDamage(p["ENG_IGNITER_POWERED"]==1 && draw[lamp]==0,"TEST release leaves starter ignition alone");
+    step(true);ed_fm_hot_start();
+    requireDamage(p["ENG_REIGN_TEST_ACTIVE"]==0 && !G_Params.cautionLight[CL_ReIGN],"Reset clears TEST");
+    p["ELEC_REQUEST_AUTO_REIGN"]=0;
+    std::cout<<"PASS: panel lamp test and powered re-ignition test, loads, breakers and release\n";
+}
 void startupIntegrationTests() {
     auto& p=MockCockpit::parameters;
     const auto throttle=[](float v){ed_fm_set_command(static_cast<int>(device_commands::throttle),v);};
@@ -299,6 +459,16 @@ void startupIntegrationTests() {
     requireDamage(audioFlags()==33,"Hot spawn has DC and combustion before first electrical solve");
     ed_fm_simulate(.02);
     requireDamage(audioFlags()==35&&p["ELEC_GENERATOR_ONLINE"]==1,"Hot generator and inverter running");
+    p["AH6L_AUDIO_DOORS_FITTED"]=1;
+    ed_fm_simulate(.02);
+    const double fitted=ed_fm_get_param(ED_FM_ENGINE_1_RELATED_THRUST);
+    requireDamage(fitted>=.75 && fitted<.875 && fitted==static_cast<float>(fitted)
+        && fitted==ed_fm_get_param(ED_FM_ENGINE_1_THRUST)
+        && static_cast<unsigned>(fitted*8388608)%1048576/16384==35,
+        "Fitted-door tag preserves engine flags in both sounder outputs");
+    p["AH6L_AUDIO_DOORS_FITTED"]=0;
+    ed_fm_simulate(.02);
+    requireDamage(audioFlags()==35,"Open cabin restores the original audio tag");
     p["ELEC_CB_GENERATOR_OPEN"]=1;
     ed_fm_simulate(.02);
     requireDamage(p["ELEC_GENERATOR_ONLINE"]==0&&p["ELEC_GENERATOR_EXPECTED"]==1,"Generator loss with GEN still selected");
@@ -657,10 +827,12 @@ void lubricationIntegrationTests() {
 }
 
 void damageIntegrationTests() {
+    rotorAudioTests();
     lubricationIntegrationTests();
     finCruiseIncidenceTests();
     fuelFunctionalIntegrationTests();
     governorPreflightTests();
+    panelTestIntegrationTests();
     startupIntegrationTests();
     fuelLeakIntegrationTests();
     {
@@ -821,6 +993,9 @@ void damageIntegrationTests() {
             Aero->aeroForces.clear(); Aero->aeroMoments.clear(); Aero->updateExperimental(0);
         }
         ed_fm_on_damage(56,0);
+        updateBuffetAudio(.01);
+        requireDamage(static_cast<unsigned>(ed_fm_get_param(ED_FM_ENGINE_1_THRUST)*16777216)/2048%16==15,
+                      "Drive loss silences the tail sound even with the main rotor turning");
         for(int i=0;i<10;++i) {
             Aero->aeroForces.clear(); Aero->aeroMoments.clear(); Aero->updateExperimental(0);
             requireDamage(MockCockpit::parameters["DBG_TR_WAKE_THRUST"]==0&&MockCockpit::parameters["POST_TR_INDUCED_FTPS"]==0

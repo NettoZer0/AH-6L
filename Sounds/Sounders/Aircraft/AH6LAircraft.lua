@@ -30,9 +30,9 @@ function aircraft:createAPUcpt(APUhostCpt, path)
 	end
 end
 
-function aircraft:createEnginesCpt(hostCpt)
+function aircraft:createEnginesCpt(hostCpt, host2D)
 	for k, v in pairs(self.engines) do
-		v:createSoundsCpt(hostCpt)
+		v:createSoundsCpt(hostCpt, host2D)
 	end
 end
 
@@ -50,7 +50,7 @@ function aircraft:createCockpit()
 	
 	self.cockpit.initialized = true
 	
-	self:createEnginesCpt(self.cockpit.host)
+	self:createEnginesCpt(self.cockpit.host, self.cockpit.hostCpt2D)
 	
 	self.cockpit.sndGbreath     = ED_AudioAPI.createSource(self.cockpit.hostCpt2D, "Aircrafts/Cockpits/GBreath")
 	self.cockpit.sndGbreathEnd  = ED_AudioAPI.createSource(self.cockpit.hostCpt2D, "Aircrafts/Cockpits/GBreath_End")

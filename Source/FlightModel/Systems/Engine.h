@@ -376,7 +376,8 @@ public:
         if (engineState==ENG_Ignition && N1_PCT>=RUNNING_SCHEDULE_PCT)
             engineState=ENG_Running;
         const bool combustion = isBurning();
-        publishStart(starter,ignition);
+        // TEST reports exciter power without commanding starter torque or fuel.
+        publishStart(starter,ignition || p_ElectricSystem->isReignitionTestActive());
         // Residual gas-producer rotation is not fuelled shaft power. Rotor/N2
         // inertia and freewheel behaviour remain owned by the drivetrain.
         double EnginePower_HP = combustion ? fn_engHP.interpnf1(N1_PCT) * getPowerDerate() : 0.0;

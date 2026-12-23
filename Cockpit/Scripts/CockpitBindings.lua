@@ -140,6 +140,7 @@ M.controls = {
     control(109, 'AntiCollision', 'LIGHTING', 25, 'Strobe Selection', 'Lighting Panel', 'binary', {labels={'BOTH','TOP'}}),
     control(110, 'CovertLight', 'LIGHTING', 24, 'Strobe Mode', 'Lighting Panel', 'selector',
         {values={-1,0,1}, labels={'NORM','OFF','CVRT (visible suppressed; IR not modeled)'}}),
+    control(111, 'ReignitionTest', 'EFM_HELPER', 13, 'Auto Re-ignition Test', 'Systems', 'hold'),
 }
 
 -- Clickable animation alone is not an implemented system. Keep these visible
