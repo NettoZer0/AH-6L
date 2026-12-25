@@ -19,6 +19,7 @@
 //---------------------------------------------------------------------------
 #include "AH6.h"
 #include "FlightModel/RotorVisualAnimation.h"
+#include "Systems/HoverStability.h"
 #include <string>
 #if defined(AH6L_SKID_TEST_COMMANDS)
 #include "Diagnostics/SkidDamageTestCommands.h"
@@ -260,6 +261,20 @@ void ed_fm_simulate(double dt)
 	flightControls->setTrimMode(cockpitAPI.getParamNumber(trimMode) == 1.0
 		? FlightControls::TrimMode::ForceFeedback : FlightControls::TrimMode::Instant);
 	flightControls->update();
+
+	// Hover stabilization (always on, no options): airspeed-faded rate damping and
+	// cyclic centre softening. Exactly stock at and above 32 kt. See HoverStability.h.
+	{
+		// Both trim modes store the cyclic position held at trim in pitchTrim/rollTrim
+		// (instant: captured output; FFB: captured stick position = output).
+		const auto hover = HoverStability::apply(
+			flightControls->pitchOutput, flightControls->rollOutput, flightControls->pedalOutput,
+			flightControls->pitchTrim, flightControls->rollTrim,
+			Aero->getRollRate(), Aero->getPitchRate(), Aero->getYawRate(), Aero->getBodyVelocityXFps(), Aero->getBodyVelocityYFps());
+		flightControls->pitchOutput = hover.pitch;
+		flightControls->rollOutput = hover.roll;
+		flightControls->pedalOutput = hover.pedal;
+	}
 // PROFILE_DISPATCH_BEGIN
 	// Evaluate electrical feed before the engine; fuel shutoff/pump commands
 	// must not leave a stale previous-frame supply enabled.

@@ -257,6 +257,13 @@ public:
     }
 
     double getPitchDeg() const { return ThetaB * 57.29578; }
+    // Hover stabilization inputs (see Systems/HoverStability.h): body rates in rad/s
+    // (p + = roll right, q + = nose up, r + = nose right) and body airspeed ft/s.
+    double getRollRate() const { return p; }
+    double getPitchRate() const { return q; }
+    double getYawRate() const { return r; }
+    double getBodyVelocityXFps() const { return VXB; }
+    double getBodyVelocityYFps() const { return VYB; }
     double getRollDeg() const { return PhiB * 57.29578; }
     double getMRomega()
     {
