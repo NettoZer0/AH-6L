@@ -67,6 +67,15 @@ end
 -- Queue clickable selection to exercise its asynchronous confirmation guard.
 local e=environment()
 local params={Radio_Bus_Voltage=28}
+local starts,stops,level=0,0,0
+e.create_sound_host=function(_,kind)
+    eq(kind,'HEADPHONES')
+    return {create_sound=function(_,name)
+        eq(name,'AH6L_ADFStatic')
+        return {play_continue=function()starts=starts+1 end,stop=function()stops=stops+1 end,
+            update=function(_,pitch,gain)eq(pitch,1);level=gain end}
+    end}
+end
 local args,listeners,queued,menus,logs={},{},{},{},{}
 local radios={[17]={on=true,hz=121.5e6},[18]={on=true,hz=251e6},[24]={on=true,hz=305e6}}
 local selected,clock=0,0
@@ -130,6 +139,15 @@ end
 local function choose(value)e.SetCommand(e.device_commands.P_ICS_Mode,value/7)end
 local function menu()e.SetCommand(selectedAction.down,selectedAction.value_down)end
 e.post_initialize();drain();e.update()
+eq(starts,0)
+params.ARC186_DF_NOISE=1;e.update();e.update()
+eq(starts,1);assert(math.abs(level-.72)<1e-6)
+params.ARC186_DF_NOISE=1/6;e.update();assert(math.abs(level-.12)<1e-6)
+e.SetCommand(e.device_commands.P_ICS_MON1,0);e.update();eq(stops,1)
+params.ARC182_DF_NOISE=1;params.ARC210_DF_NOISE=1;e.update();eq(starts,2);eq(level,.8)
+params.ELEC_CB_INTERCOM_OPEN=1;e.update();eq(stops,2)
+params.ELEC_CB_INTERCOM_OPEN=0;params.ARC182_DF_NOISE=0;params.ARC210_DF_NOISE=0
+params.ARC186_DF_NOISE=0;e.SetCommand(e.device_commands.P_ICS_MON1,.9);e.update();eq(starts,2)
 assert(listeners[schema.command_menu]);eq(selected,17)
 menu();eq(#menus,1);eq(menus[1],17)
 e.SetCommand(schema.command_menu,0);eq(#menus,1) -- No release-triggered second menu.
@@ -145,7 +163,9 @@ params.Radio_Bus_Voltage=28;radios[17].on=false;menu();eq(#menus,count)
 assert(logs[#logs]:find('reason=RADIO_OFF',1,true))
 radios[17].on=true;radios[17].hz=110e6;menu();eq(#menus,count) -- ARC-186 receive-only.
 assert(logs[#logs]:find('ARC186_RECEIVE_ONLY',1,true))
-radios[17].hz=121.5e6;menu();eq(#menus,count+1)
+radios[17].hz=121.5e6;params.ARC186_DF_SELECTED=1;menu();eq(#menus,count)
+assert(logs[#logs]:find('ARC186_RECEIVE_ONLY',1,true))
+params.ARC186_DF_SELECTED=0;menu();eq(#menus,count+1)
 
 -- Specific radio actions must wait for the actual selector callback, not open
 -- immediately on the previously selected radio. Expired requests stay closed.

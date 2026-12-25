@@ -18,6 +18,29 @@ end
 function M.publish(name,value,set)
     if type(value)=='string'then set(M.flag(name),M.supports(value)and 1 or 0)end
 end
+-- One visible variant per head. Build controllers from owned Lua arrays;
+-- DCS's native element array getters cannot be appended to safely.
+local colours={{100,255,135,255},{255,190,70,255},{82,210,255,255},{255,255,255,255}}
+function M.ink(prefix)
+    local p='AH6LMFDL_'..(prefix:find('COPILOT',1,true) and 'COPILOT' or 'PILOT')..'_'
+    local fonts,materials={},{}
+    return function(name,useColour,params,controllers,isText,emit)
+        for i=0,useColour and #colours or 0 do
+            local a,c={},{}
+            for j,v in ipairs(params or {}) do a[j]=v end
+            for j,v in ipairs(controllers or {}) do c[j]=v end
+            if useColour then
+                a[#a+1]=p..'COLR';c[#c+1]={'parameter_in_range',#a-1,i-.1,i+.1}
+            end
+            a[#a+1]=p..'INK';c[#c+1]={'opacity_using_parameter',#a-1}
+            if i>0 then
+                if isText and not fonts[i] then fonts[i]=M.make(colours[i],prefix..'TINT_'..i) end
+                if not isText and not materials[i] then materials[i]=MakeMaterial(nil,colours[i]) end
+            end
+            emit(i==0 and name or name..'_TINT_'..i,a,c,isText and fonts[i] or materials[i])
+        end
+    end
+end
 -- Call with author-owned fields, NOT a native element: native array getters are
 -- opaque. Each copy is constructed before Add and retains every ink/clip gate.
 function M.add(fields,fonts)

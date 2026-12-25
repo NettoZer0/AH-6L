@@ -31,6 +31,19 @@ The instructions follow the aircraft's [ARGUS controller](../Cockpit/Scripts/ARG
 - **Separate meanings of AUTO:** AUTO map range changes zoom; AUTO waypoint
   sequencing advances the active GPS point. Closing the ARGUS menu/INFO resumes
   eligible sequencing; the final point never wraps.
+- **RES P.P.:** Hold AUX for three seconds to open the ARGUS menu. With a
+  valid GPS leg, press SEL to restart cross-track guidance at the current
+  position. The destination and stored route stay unchanged. Selecting a new
+  leg clears the reset. A linked HSD follows the reset.
+- **TACAN:** In the same menu, INFO switches X/Y; ARR selects GPS or TACAN
+  guidance. Tune the channel on the TACAN panel. The closest visible matching
+  station wins. Mobile stations need an enabled mission route beacon action
+  and a live unit position. Later route actions are estimated from proximity
+  to their fix. Trigger-only or scripted transmitter changes are unsupported.
+- **ARC-186 localizer:** With the radio overlay enabled, tune a localizer
+  channel (odd tenths, 108.10–111.95 MHz). LOC takes overlay priority until
+  retuned or powered off. The lateral cue uses the front course and terrain
+  visibility. There is no glideslope or automatic approach coupling.
 - **Separate time scope:** ROUTE / GPS END uses the remaining GPS route, even
   when TACAN main guidance is selected. Time uses current groundspeed; received
   TACAN slant range is not silently replaced by a GPS distance. ADF has no range
@@ -38,9 +51,10 @@ The instructions follow the aircraft's [ARGUS controller](../Cockpit/Scripts/ARG
 - **Two ADF-capable radio selections:** ARC-182 DF and ARC-210 ADF feed the
   independent pointer; the [source selector](../Cockpit/Scripts/Radios/ADFSource.lua)
   resolves both-selected cases using ICS selection, not reception quality. Menu
-  AUX+ENR toggles either radio overlay, not just TACAN. Missing reception while
-  DF/ADF is selected does not fall back to TACAN. Native backend/reception is
-  required; these are V/UHF bearings, not LF/MF NDB navigation.
+  AUX+ENR toggles the radio overlay. The pointer slews to received bearings.
+  A searching pointer without a valid bearing is not guidance. Missing
+  reception while DF/ADF is selected does not fall back to TACAN. Native
+  reception is required for these V/UHF bearings.
 - **Editing is staged:** USER coordinates use degrees/decimal minutes. USER
   points, stored plans and active routes are snapshots, not live links. Saved
   users/plans survive a unit power cycle, not a new mission. The 100-user,

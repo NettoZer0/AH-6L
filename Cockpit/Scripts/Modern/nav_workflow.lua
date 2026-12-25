@@ -230,6 +230,7 @@ return function(Entry,Coordinates,Text)
                         local index,message=services.store();h.notice=message
                         if index then h.page='LIST';h.browse=index end
                     else h.notice='TARGET UNAVAILABLE'end
+                elseif key=='R4'then h.raster=not h.raster
                 elseif key=='R5'then h.page='HSD'end
             elseif h.page=='LIST'then
                 local count=#state.route
@@ -267,7 +268,7 @@ return function(Entry,Coordinates,Text)
                 f.R4=state.auto and'MAN SEQ'or'AUTO SEQ';f.R5=state.direct and'RESUME FPL'or''
                 f.R6=target and string.format('TGT %03d\nSLAVE TGP',targetIndex)or'TGT LIST'
             elseif h.page=='SETUP'then
-                f.L1='NEW WPT';f.L2='WPT LIST';f.L3='STORE TGT';f.R5='HSD'
+                f.L1='NEW WPT';f.L2='WPT LIST';f.L3='STORE TGT';f.R4=h.raster and 'MAP OFF' or 'MAP ON';f.R5='HSD'
                 f.DETAIL='TYPE IN SCRATCHPAD / THEN SELECT FIELD\nAUTO SEQUENCE IS NAVIGATION ONLY\nNO AUTOFLIGHT OR AUTO FIRING'
             elseif h.page=='LIST'then
                 f.L1='PREV PAGE';f.L2='PREV';f.L3='NEXT';f.L4='NEXT PAGE';f.L5='SET TGT'

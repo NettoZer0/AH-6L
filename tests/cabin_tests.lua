@@ -28,9 +28,10 @@ local args = {}
 e.get_cockpit_draw_argument_value = function(arg) return args[arg] or 0 end
 e.create_sound_host = function(_,route)
     return {create_sound=function(_,name)
-        if route=="3D" and name~="AH6L_ReignTicks" then
+        local grip=name=="AH6L_GripOpen" or name=="AH6L_GripClose"
+        if route=="3D" and name~="AH6L_ReignTicks" and not grip then
             assert(name=="AH6L_Contactor" or name=="AH6L_Toggle" or name=="AH6L_ToggleDown" or
-                   name=="AH6L_ReignTest" or name=="AH6L_ReignReturn" or
+                   name=="AH6L_ReignTest" or name=="AH6L_ReignReturn" or name=="AH6L_GripStop" or
                    name=="AH6L_CutoffOpen" or name=="AH6L_CutoffLock" or name=="AH6L_CautionTest")
             local click={starts=0,stop=noop}
             function click:play_once() self.starts=self.starts+1 end
@@ -38,8 +39,12 @@ e.create_sound_host = function(_,route)
             return click
         end
         assert((route=="HEADPHONES" and name=="AH6L_EngineWarning") or
-               (route=="3D" and name=="AH6L_ReignTicks"),"Keep ignition ticks out of the headset alerts")
+               (route=="3D" and (name=="AH6L_ReignTicks" or grip)),"Keep mechanical audio out of the headset")
         local sound = {playing=false, starts=0, continuations=0}
+        function sound:update(pitch,gain)
+            assert(grip and pitch>=.88 and pitch<=1 and gain>0 and gain<=1)
+            self.pitch,self.gain=pitch,gain
+        end
         function sound:stop() self.playing=false end
         function sound:play_continue()
             if not self.playing then self.starts=self.starts+1 end
@@ -169,13 +174,15 @@ end
 print("PASS: one repeating horn, four causes, overlap, clearing, power and exact MFD boundaries")
 
 -- Observe real avionics updates, including the initial animation and spring return.
-local function expect(count, why, ticks, kind)
+local function expect(count, why, ticks, kind, ...)
     local before={}
+    local expected={["AH6L_"..(kind or "Contactor")]=count}
+    for _,other in ipairs({...}) do expected["AH6L_"..other]=count end
     for name,sound in pairs(sounds) do before[name]=sound.starts end
     for i=1,ticks or 1 do e.update() end
     for name,sound in pairs(sounds) do
         if name~="AH6L_EngineWarning" then
-            local wanted=name=="AH6L_"..(kind or "Contactor") and count or 0
+            local wanted=expected[name] or 0
             assert(sound.starts-before[name]==wanted,why.." "..name)
         end
     end
@@ -233,7 +240,7 @@ for _,arg in ipairs({17,23,24,26,63,86,101,102,103,104,158,164}) do
     args[arg]=-1;expect(1,"Lower detent "..arg,1,arg==17 and "Contactor" or "ToggleDown")
     args[arg]=0;expect(1,"Center return "..arg,1,arg==17 and "Contactor" or "Toggle")
 end
-for _,arg in ipairs({16,28,31,67,73,87,150,151,152,154,167,170,171}) do
+for _,arg in ipairs({16,28,31,67,73,87,150,151,152,167,170,171}) do
     args[arg]=1;expect(0,"Other mechanism "..arg)
 end
 for _,value in ipairs({0/0,math.huge,-2,1.7,.55,0}) do
@@ -283,7 +290,7 @@ expect(0,"No ticks on a dead bus",10)
 args[13]=0;expect(1,"Unpowered return",1,"ReignReturn")
 print("PASS: two recorded auto re-ignition contacts, powered ticking and independent lamp test")
 
--- Drive argument 155 from the production throttle controller, including re-entry.
+-- Drive arguments 154 and 155 from the production throttle controller, including re-entry.
 local commands={throttleIdleCutoff=155,throttle=154}
 local input
 e.dispatch_action=noop
@@ -295,17 +302,74 @@ input=e.dofile(scripts.."Systems/ThrottleInput.lua")(dev,commands,37.5)
 e.LockOn_Options.init_conditions.birth_place="GROUND_COLD"
 spawn(1)
 input.reset(true)
-args[155]=1
+args[154],args[155]=-1,1
 expect(0,"Silent cold release",10)
 input.axis(1);input.observeStop(0);expect(0,"Rejected closure below idle")
-input.axis(.25);expect(1,"Automatic return at idle",1,"CutoffLock")
+input.axis(.25);expect(1,"Automatic return at idle",1,"CutoffLock","GripOpen")
 input.axis(.25);expect(0,"No repeated return")
 input.hold(1);expect(1,"Hold opens stop",1,"CutoffOpen")
-input.hold(1);input.axis(1);input.hold(0);expect(0,"Remains open below idle")
-input.manual(0);expect(1,"Manual upward crossing",1,"CutoffLock")
+input.hold(1);input.axis(1);input.hold(0);expect(1,"Remains released at cutoff",1,"GripClose","GripStop")
+input.manual(0);expect(1,"Manual upward crossing",1,"CutoffLock","GripOpen")
 input.toggleStop();expect(1,"Toggle release",1,"CutoffOpen")
 for _,value in ipairs({.4,-1,0/0,1.5,1}) do
     args[155]=value;expect(0,"Ignore travel and invalid idle-stop states")
 end
 dev:performClickableAction(155,0);expect(1,"Mouse relock",1,"CutoffLock")
 print("PASS: separate idle-stop release and automatic return, cold spawn, holds and corrections")
+
+local left,right=sounds.AH6L_GripOpen,sounds.AH6L_GripClose
+assert(left and right and sounds.AH6L_GripStop)
+input.legacyAxis(-.8);expect(1,"Legacy axis opening",1,"GripOpen")
+input.manual(.998);expect(1,"Keyboard upper limit",1,"GripStop")
+expect(0,"Quiet full travel",6)
+assert(not left.playing and not right.playing)
+for _,v in ipairs({1,.995,.99,.999,1}) do
+    input.manual(v); expect(0,"Upper stop jitter")
+end
+input.legacyAxis(.5);expect(1,"Legacy axis closing",1,"GripClose")
+input.axis(1);expect(0,"Blocked at idle, no end contact")
+assert(args[154]==0)
+expect(0,"No friction after settling",5)
+assert(not right.playing)
+input.hold(1);expect(1,"Stationary hardware releases into cutoff",1,"CutoffOpen","GripClose","GripStop")
+expect(0,"Quiet at cutoff",5)
+for _,v in ipairs({-.998,-.99,-1,-.997,-1}) do
+    input.manual(v);expect(0,"Lower stop jitter")
+end
+input.manual(-.95);expect(1,"Slow opening below idle",1,"GripOpen")
+local slow,low=left.gain,left.pitch
+assert(math.abs(slow-.3^.55)<1e-6 and math.abs(low-(.88+.12*math.sqrt(.3)))<1e-6)
+input.manual(-.4);expect(0,"Faster turn raises level without restart")
+assert(left.gain>slow and left.gain==1 and left.pitch>low and left.pitch==1)
+for _,v in ipairs({-.2,0,.1,.4,.8}) do
+    input.manual(v);expect(0,"Continuous opening through idle")
+    assert(left.playing and not right.playing)
+end
+input.manual(1);expect(1,"Physical upper end",1,"GripStop")
+input.manual(.9);expect(1,"Immediate reversal",1,"GripClose")
+assert(right.playing and not left.playing)
+assert(math.abs(right.gain-(200/225)^.55)<1e-6 and right.pitch<1)
+for _,v in ipairs({.5,.2,0,-.3,-.9}) do
+    input.manual(v);expect(0,"Continuous return through idle")
+    assert(right.playing and not left.playing)
+end
+input.manual(-1);expect(1,"Physical lower end",1,"GripStop")
+expect(0,"No repeated impact or sustained rubbing",10)
+assert(not right.playing)
+for _,v in ipairs({0/0,math.huge,-2,1.1,.4,.402,.397,.4}) do
+    args[154]=v;expect(0,"Bad input, reacquisition or stationary noise")
+end
+input.manual(.405);expect(0,"Sub-threshold keyboard step")
+input.manual(.41);expect(1,"Accumulated keyboard steps",1,"GripOpen")
+for i=1,10 do
+    input.manual(.41+i*.005);expect(0,"Steady slow steps without restarts")
+    assert(left.playing and math.abs(left.gain-.05^.55)<1e-6)
+end
+expect(0,"Slow motion stops",4)
+assert(not left.playing)
+input.manual(.48);expect(1,"Resume opening",1,"GripOpen")
+args[154]=1
+spawn(1)
+assert(not left.playing)
+expect(0,"Spawn with grip fully open",8)
+print("PASS: directional throttle friction, speed, reversal, idle crossing, separate contacts and jitter")

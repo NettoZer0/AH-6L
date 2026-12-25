@@ -44,4 +44,6 @@ indicators[#indicators + 1] = {"ccControlsIndicatorBase", LockOn_Options.script_
 dofile(LockOn_Options.common_script_path.."KNEEBOARD/declare_kneeboard_device.lua")
 
 -- Independent model-free TGP screen; ARGUS and main viewport unchanged.
+local charts=dofile(LockOn_Options.script_path.."Modern/charts.lua")
+pcall(charts.mount)
 dofile(LockOn_Options.script_path.."TGP/register.lua")

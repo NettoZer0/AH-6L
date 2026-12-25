@@ -27,6 +27,19 @@ scripts together; mismatched input APIs are refused rather than silently ignored
 
 ## Using the radios
 
+- **ARC-210:** Press CHAN/FREQ or the existing Cursor button to select the
+  digit. Turn CHAN/FREQ to tune. Display and LOAD retain their existing pages
+  and functions. The new knob press is also bindable.
+- **ARC-186:** OFF / TR / DF. Existing power bindings still select TR; DF has
+  its own binding. DF is receive-only in the cockpit router. LOAD has mechanical
+  travel only. Localizer guidance remains frequency-selected.
+- **Headset static:** ARC-186 DF, ARC-182 DF and ARC-210 ADF follow radio
+  volume, the corresponding ICS monitor and master volume. ARC-182 SQUELCH
+  and ARC-186 NORM reduce the noise to one sixth of the open level; use OFF
+  or SQ DIS respectively to open it. TONE retains squelch. Static is a
+  synthesized monitoring cue and does not indicate reception. Only the
+  ARC-182 and ARC-210 supply ARGUS ADF bearings.
+
 1. Supply electrical/radio-master power, switch on the desired radio and set
    frequency and modulation appropriate to the station you want to contact.
 2. Select that radio on the ICS panel and use **RAlt + `\`** or your assigned HOTAS

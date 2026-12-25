@@ -18,6 +18,7 @@ function M.attach(s)
     end
     function s:previousPlanPoint()
         if self.direct then return end
+        if self.resetOrigin and self.resetOrigin.index==self.activePlanIndex then return self.resetOrigin end
         local target=self.route[self.selected];local i=target and self:planIndex(target.id)
         if not i or i<2 or self.flightPlan[i].breakBefore then return end
         return self:findId(self.flightPlan[i-1].id)

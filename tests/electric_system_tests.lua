@@ -180,6 +180,9 @@ equipment[7].count=1;equipment[6].count=0;owner:update()
 assert(values.ELEC_REQUEST_SENSOR==0 and values.ELEC_REQUEST_KEYPAD==1 and values.ELEC_REQUEST_MFD_PILOT>0)
 equipment[6].count=1;owner:update()
 assert(values.ELEC_REQUEST_ARC182==1 and values.ELEC_REQUEST_ARC210==1 and values.ELEC_REQUEST_LANDING==1)
+values.AH6L_PTT_HELD=1;values.AH6L_PTT_ROUTED_DEVICE=17
+owner:update();assert(values.ELEC_REQUEST_ARC186==1,'DF must not request transmitter power')
+args[90]=.5;owner:update();assert(values.ELEC_REQUEST_ARC186==2)
 values.AH6L_PTT_HELD=1;values.AH6L_PTT_ROUTED_DEVICE=18;owner:update();assert(values.ELEC_REQUEST_ARC182==2)
 args[98]=.75;owner:update();assert(values.ELEC_REQUEST_ARC182==1,'DF request is not TX')
 args[98]=.25

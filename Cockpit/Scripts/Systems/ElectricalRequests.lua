@@ -87,7 +87,7 @@ return function(dev)
         -- Routed *logical cockpit* PTT, not a claim about native VOIP/SRS TX.
         local owner=get('AH6L_PTT_ROUTED_DEVICE')
         local radio=({[17]='ARC186',[18]='ARC182',[24]='ARC210'})[owner]
-        local txMode=radio=='ARC186' or(radio=='ARC182'and(arg(98)==.25 or arg(98)==.5))
+        local txMode=(radio=='ARC186'and arg(90)==.5) or(radio=='ARC182'and(arg(98)==.25 or arg(98)==.5))
             or(radio=='ARC210'and(mode==3 or mode==4))
         if radio and txMode and get('AH6L_PTT_HELD')==1 and r[radio]>0 then r[radio]=2 end
         local complete=true;local sensorRequested=false

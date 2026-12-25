@@ -58,6 +58,7 @@ env.dofile("Aircraft/Planes/AH-6L.lua")
 local e=env.AH6L.engines[1]
 local world=e.exterior
 local air=e.airborne
+local cabinTrim=10^(-6/20)
 for _,key in ipairs({"CoreWhine","CoreSweep","StarterMotor","Burn","LightOff","GasFlow","Turbine",
                      "CoreWhineScatter","BurnScatter","GasFlowScatter","TurbineScatter"}) do
     assert(air[key].host=="world" and air[key].name=="AH6L_"..key)
@@ -134,7 +135,9 @@ local function checkBuffet(gain,fitted)
         assert(source.pitch==clock.pitch)
         if target==0 then assert(source.gain==0) end
         local added=(shared+source.gain)^2-shared^2
-        assert(math.abs(added-target^2)<1e-6 or (source.gain==2.95 and added<target^2))
+        local trim=e.inCockpit and cabinTrim or 1
+        target=target*trim
+        assert(math.abs(added-target^2)<1e-6 or (source.gain==2.95*trim and added<target^2))
     end
     local hub=.5734*1.65*live(world.thump)+.4266*1.2*live(world.slap)
     for _,name in ipairs({"BuffetHub","BuffetSlap"}) do
@@ -160,6 +163,7 @@ tick(.2,25)
 assert(air.StarterMotor.starts==starterStarts and s.StarterRelay.starts==0)
 local function checkEngineGain(source,base)
     local trim=source.host=="world" and .96 or 1
+    if source~=s.StarterRelay and source~=s.Igniter and source~=air.LightOff then trim=trim*cabinTrim end
     assert(math.abs(source.gain/base-2.81838293*trim)<1e-7,source.name.." unexpected gain")
 end
 tick(0,0)
@@ -170,8 +174,9 @@ assert(s.Contactor==nil,"The switch controller owns the contactor; never double 
 assert(s.Inverter.playing and s.Pump.playing)
 assert(s.Inverter.gain==.19 and s.Pump.gain==.32)
 local direct=.91*.93
-assert(math.abs(world.thump.gain*.89-math.sqrt(.6)*1.5*.91*.93)<1e-7 and world.whistle.gain==math.sqrt(.6)*.1*.91)
-assert(math.abs(world.disc.gain*.89-math.sqrt(.6)*1.5*.91*.85)<1e-7)
+assert(math.abs(world.thump.gain*.89-math.sqrt(.6)*1.5*.91*.93*cabinTrim)<1e-7)
+assert(world.whistle.gain==math.sqrt(.6)*.1*.91*cabinTrim)
+assert(math.abs(world.disc.gain*.89-math.sqrt(.6)*1.5*.91*.85*cabinTrim)<1e-7)
 -- Count the next attempt separately from the exterior motoring test.
 local relayStarts=s.StarterRelay.starts
 local coreStarts=air.CoreWhine.starts
@@ -213,8 +218,8 @@ for _,n in ipairs({.2,.3,.4,.5,.58}) do
         local spool=(n-.12)/.52
         local coreDb=n==.2 and 9 or 15
         local flowGain=n==.2 and 10^(9/20) or 2.94
-        assert(math.abs(2*air.CoreWhine.gain-(.7+.29*spool)*10^(coreDb/20)*.96*direct)<1e-6)
-        assert(math.abs(air.GasFlow.gain-.9*spool^.8*flowGain*.89*direct)<1e-6)
+        assert(math.abs(2*air.CoreWhine.gain-(.7+.29*spool)*10^(coreDb/20)*.96*direct*cabinTrim)<1e-6)
+        assert(math.abs(air.GasFlow.gain-.9*spool^.8*flowGain*.89*direct*cabinTrim)<1e-6)
     end
     flow,core=air.GasFlow.gain,air.CoreWhine.gain
 end
@@ -235,13 +240,13 @@ for _,nr in ipairs({.35,.52,.75,.98}) do
 end
 for _,n in ipairs({.64,.76,.94,1,1.2}) do
     tick(n,33,1.1)
-    assert(math.abs(2*air.CoreWhine.gain-.99*10^(15/20)*.96*direct)<1e-6)
+    assert(math.abs(2*air.CoreWhine.gain-.99*10^(15/20)*.96*direct*cabinTrim)<1e-6)
     checkEngineGain(air.Burn,direct)
     checkEngineGain(s.DriveWhine,.50)
     checkEngineGain(s.Accessory,.36*.50)
-    assert(math.abs(air.Turbine.gain-2.94*.96*direct)<1e-7 and s.GearMesh.gain==2.94*.18)
+    assert(math.abs(air.Turbine.gain-2.94*.96*direct*cabinTrim)<1e-7 and s.GearMesh.gain==2.94*.18*cabinTrim)
     local expectedFlow=.9+.1*math.min(1,(n-.64)/.24)
-    assert(air.GasFlow.gain>=flow and math.abs(air.GasFlow.gain-expectedFlow*2.94*.89*direct)<1e-6)
+    assert(air.GasFlow.gain>=flow and math.abs(air.GasFlow.gain-expectedFlow*2.94*.89*direct*cabinTrim)<1e-6)
     flow=air.GasFlow.gain
     assert(air.Burn.playing and air.CoreWhine.playing and air.Burn.starts==1 and air.CoreWhine.starts==coreStarts+1)
     assert(air.CoreWhine.pitch>lastPitch and air.CoreWhine.pitch<2)
@@ -273,6 +278,7 @@ env.onEvent_cockpitDestroy()
 assert(oldMesh.destroyed and not next(s))
 tick(.38,0,.73)
 assert(air.Turbine.playing and air.Turbine.starts==1 and air.Turbine.pitch==coastPitch)
+assert(math.abs(air.Turbine.gain*cabinTrim-coastGain)<1e-7)
 env.onEvent_cockpitCreate()
 tick(.38,0,.73)
 assert(s.GearMesh.playing and s.DriveWhine.playing and air.Turbine.gain==coastGain)
@@ -352,8 +358,17 @@ local catches=air.LightOff.starts
 tick(.8,35,1)
 assert(air.Burn.playing and air.Turbine.playing and air.LightOff.starts==catches)
 local turbineStarts=air.Turbine.starts
+local exteriorGains={}
+for _,bank in ipairs({world,air})do
+    for _,source in pairs(bank)do
+        if source.playing and source~=air.LightOff then exteriorGains[source]=source.gain end
+    end
+end
 env.onEvent_cockpitCreate()
 tick(.8,35,1)
+for source,gain in pairs(exteriorGains)do
+    assert(source.playing and math.abs(source.gain-gain*cabinTrim)<1e-7,source.name.." cockpit trim")
+end
 assert(air.Turbine.starts==turbineStarts and air.LightOff.starts==catches)
 assert(s.StarterRelay.starts==0 and s.GearMesh.playing)
 local blades=world.thump.starts
@@ -408,7 +423,9 @@ local function buffetStep(cyclic,regime,gain,nr)
 end
 buffetStep(0,0,0)
 local openMain,openTail,frame=s.OpenDisc.gain,s.OpenTail.gain,s.RotorFrame.gain
-assert(math.abs(10*math.log10(1+(openMain*1.8/1.05)^2)-14)<1e-6)
+-- The open-seat boost is relative to the world hub at the same listener.
+local hubScale=world.thump.gain/(1.5*.91*.93/.89)
+assert(math.abs(10*math.log10(1+(openMain*1.8/(1.05*hubScale))^2)-14)<1e-6)
 buffetStep(3,3,0)
 buffetStep(4,0,5*(4/31)^2)
 buffetStep(3,0,5*(3/31)^2)
@@ -439,7 +456,7 @@ local function rotorPacket(tag,blade,speed,nr)
     local gain=5.1*(16/31)^2
     checkBuffet(gain,tag==6)
     assert(s.RotorFrame.playing and s.RotorFrame.pitch==world.thump.pitch)
-    assert(math.abs(s.RotorFrame.gain-(tag==6 and 2.72 or 2.65))<1e-7)
+    assert(math.abs(s.RotorFrame.gain-(tag==6 and 2.72 or 2.65)*cabinTrim)<1e-7)
     if tag==6 then
         for _,key in ipairs(openLayers) do assert(not s[key].playing,key) end
     else
@@ -462,10 +479,10 @@ local localStarts=s.OpenSlap.starts
 assert(world.slap.playing and world.slap.gain<.005 and not world.wash.playing)
 local parkedTail=world.tail.gain
 rotorPacket(7,10,0)
-assert(world.slap.gain>1 and world.wash.playing and world.wash.gain<.4)
+assert(world.slap.gain>cabinTrim and world.wash.playing and world.wash.gain<.4*cabinTrim)
 assert(world.tail.gain<parkedTail and world.tail.pitch==1)
 rotorPacket(7,0,55)
-assert(world.slap.gain<.4 and world.wash.gain>2)
+assert(world.slap.gain<.4*cabinTrim and world.wash.gain>2*cabinTrim)
 rotorPacket(7,14,55,1.44)
 assert(world.slap.gain*1.2<3 and world.wash.gain<3)
 assert(world.thump.gain*1.65<3 and world.disc.gain*1.6978181728<3)
@@ -516,8 +533,10 @@ for name in pairs(created) do assert(played[name],"Unused sound source: "..name)
 local manifest=assert(io.open((AH6L_TEST_ROOT or "./").."Build/runtime.json","r"))
 local files=manifest:read("*a")
 manifest:close()
--- The aircraft mute, switch and warning are owned outside the sounder.
+-- Radio static, aircraft mute, switch and warning are owned outside the sounder.
 local other={AH6L_NONE=true,AH6L_Contactor=true,AH6L_EngineWarning=true,AH6L_CautionTest=true,
+             AH6L_ADFStatic=true,
+             AH6L_GripOpen=true,AH6L_GripClose=true,AH6L_GripStop=true,
              AH6L_ReignTest=true,AH6L_ReignReturn=true,AH6L_ReignTicks=true,
              AH6L_Toggle=true,AH6L_ToggleDown=true,AH6L_CutoffOpen=true,AH6L_CutoffLock=true}
 for name in files:gmatch('"Sounds/sdef/([^"]+)%.sdef"') do

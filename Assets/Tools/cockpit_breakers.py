@@ -1,7 +1,7 @@
-"""Add click-only connectors to a hash-pinned inherited cockpit; never re-export it.
+"""Add click-only connectors and reapply the radio pass on a pinned inherited cockpit.
 
-This deliberately bounded EDM v10 edit preserves every original transform,
-connector, shader, light, animation, render/UV/index byte. No DCS files or official
+The connector step preserves every original transform, connector, shader, light,
+animation and render/UV/index byte. No DCS files or official
 exporter are needed. Unsupported pins/layouts fail closed. Output is external.
 """
 # SPDX-License-Identifier: GPL-3.0-only
@@ -180,7 +180,9 @@ def main():
     layout = json.loads(LAYOUT.read_text())
     require(sha((ROOT/layout['label_texture']).read_bytes()) == layout['label_texture_sha256'],
             'Label artwork changed; review the panel-to-grid mapping')
-    candidate, measurements = build(original(before, layout), layout)
+    from cockpit_radios import animate, strip
+    connectors, measurements = build(original(strip(before), layout), layout)
+    candidate = animate(connectors)
     out.mkdir(parents=True)
     (out/'cockpit_AH-6L.edm').write_bytes(candidate)
     (out/'BreakerPanelData.lua').write_text(runtime_lua(layout), encoding='utf-8', newline='\n')

@@ -63,7 +63,9 @@ entire sensor, and an instrument label must not become an engine mechanical cuto
 `Assets/Source/BreakerPanel/layout.json` records labels, mappings and picking-box
 limits. Labels are read from the existing `AH6L_CPT_2.dds` artwork and mapped through
 render-record 50 UVs to the two measured grids. `Assets/Tools/cockpit_breakers.py`
-only accepts the hash-pinned baseline or its exact generated connector addition.
+accepts the pinned baseline, its exact connector addition, or the latter with
+the reversible `cockpit_radios.py` animation pass. The generator verifies and
+removes that pass before measuring the baseline and reapplies it last.
 
 ```powershell
 py -3 -B Assets/Tools/cockpit_breakers.py --output ../workdir/AH-6L/build/breaker-connectors-01
@@ -79,9 +81,9 @@ mesh, verifies corresponding bases and measures outward normals. Each connector
 uses 6/3/6 mm half-extents with a 1 mm outward standoff. Added controls use command
 IDs 3601–3652 for OPEN and 3701–3752 for CLOSED, with nonanimated argument slots
 2001–2052. Both sides use value 1 for press and value 0 for an inert release.
-Existing keyboard commands, arguments,
-keyboard bindings, all original 456 transforms / 193 connectors, lights, shaders,
-animations and render/UV/index buffers remain unchanged. No full-cockpit import or
+The breaker pass preserves all original 456 transforms / 193 connectors, lights,
+shaders, animations and render/UV/index buffers. The radio pass changes only
+ARC-186 mode and drum alignment and ARC-210 encoder travel. No full-cockpit import or
 lossy re-export is used; the 11,906-byte addition is reversibly removable, yielding
 the exact original SHA-256. The connector candidate has 508 transforms / 245 connectors.
 

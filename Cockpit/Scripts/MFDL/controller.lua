@@ -4,8 +4,17 @@
 local M={}
 local function finite(v)return type(v)=='number'and v==v and math.abs(v)<math.huge end
 local function clamp(v,a,b)return math.max(a,math.min(b,v))end
+local extra={
+    L5={label='BRT +',field='brt',step=.05},L6={label='BRT -',field='brt',step=-.05},
+    R4={label='CONT +',field='contrast',step=.05},R5={label='CONT -',field='contrast',step=-.05},
+    R6={label='COLR'},
+}
+local function adjust(h,key,step)
+    h[key]=clamp(h[key]+step,key=='brt' and .15 or 0,1)
+end
 local function newHead()
-    return {menu='MAIN',sym=1,pnl=.7,mode=0,down={},presses={},held={},headingHeld={},notice='',page=nil}
+    return {menu='MAIN',sym=1,pnl=.7,mode=0,brt=1,contrast=1,colour=0,adapt=1,
+        down={},presses={},held={},headingHeld={},notice='',page=nil}
 end
 function M.new(layout,services)
     local c={heads={},owners={},layout=layout,services=services}
@@ -74,7 +83,7 @@ function M.new(layout,services)
             elseif action=='PNL_DOWN'then h.pnl=clamp(h.pnl-.05,0,1)
             elseif action=='DAY'then h.mode=2
             elseif action=='NIGHT'then h.mode=1
-            elseif action=='DISPLAY_RESET'then h.sym=1;h.pnl=.7;h.mode=2
+            elseif action=='DISPLAY_RESET'then h.sym=1;h.pnl=.7;h.mode=2;h.brt=1;h.contrast=1;h.colour=0
             else self:cancel(side);h.menu=action end
         end
     end
@@ -122,15 +131,18 @@ function M.new(layout,services)
         if not finite(value)then return true end
         local side=math.floor((index-1)/#layout.controls)+1
         local row=layout.controls[(index-1)%#layout.controls+1];local key=row.key;local h=self.heads[side]
-        -- The SYM mouse axis sends successive absolute positions without a
+        -- Brightness axes send successive absolute positions without a
         -- release. Keyboard/HOTAS still use the separate latched step path.
-        if source=='MOUSE'and key=='SYM'then
-            if value<.15 or value>1 then return true end
+        if source=='MOUSE'and (key=='SYM'or key=='BRT')then
+            if value<(key=='SYM'and .15 or .1) or value>1 then return true end
             self:update()
             local s=services.read(side)
             if s.power and s.ready and s.dc then
                 if services.input then services.input(side,key,s,h.menu)end
-                h.sym=value
+                if key=='SYM'then h.sym=value
+                elseif s.page=='TGP'then
+                    if s.sensor then services.cameraBrightness(value)end
+                else h.brt=math.max(.15,value)end
             end
             return true
         end
@@ -166,6 +178,8 @@ function M.new(layout,services)
             elseif s.page=='TGP'and s.sensor then
                 local action=key=='BRT'and(value>0 and 3967 or 3966)or(value>0 and 3969 or 3968)
                 services.root(action,1);services.root(action,0)
+            elseif s.page~='TGP' then
+                adjust(h,key=='BRT' and 'brt' or 'contrast',value*.05)
             end
             return true
         end
@@ -184,6 +198,10 @@ function M.new(layout,services)
             else h.menu=was=='MAIN'and'SETTINGS'or'MAIN'end
             return true
         end
+        if (s.page=='HSD' and s.navpage==1 and key=='R3') or
+            (s.page=='FLT' and s.hover and h.menu=='MAIN' and key=='R4') then
+            h.colour=(h.colour+1)%5;return true
+        end
         if s.page=='HSD'then services.nav(side,key=='L6'and'INIT'or key);return true end
         if s.page=='FLT'then
             if h.menu=='SYSTEMS'then
@@ -191,7 +209,11 @@ function M.new(layout,services)
                 if menu then self:cancel(side);h.menu=menu end
             elseif h.menu=='ENG'or h.menu=='FUEL'or h.menu=='WPN'or h.menu=='LSR'or h.menu=='ELEC'or h.menu=='XMSN'then
                 if services.system then services.system(side,key)end
-            elseif h.menu=='SETTINGS'then self:invoke(side,key,layout.display[key])
+            elseif h.menu=='SETTINGS'then
+                local control=extra[key]
+                if not control then self:invoke(side,key,layout.display[key])
+                elseif control.field then adjust(h,control.field,control.step)
+                else h.colour=(h.colour+1)%5 end
             elseif key=='L1'or(s.hover and(key=='L3'or key=='L4'))then self:invoke(side,key,layout.flt[key])
             elseif not s.hover then
                 local action=({L2='HDG_DOWN',L3='HDG_UP',R1='HSI_MODE'})[key]
@@ -222,8 +244,11 @@ function M.new(layout,services)
             elseif h.menu=='LSR'then out.L1='CODE';return out
             elseif h.menu=='ENG'or h.menu=='WPN'or h.menu=='ELEC'or h.menu=='XMSN'then return out end
             context=h.menu=='SETTINGS'and layout.display or layout.flt
+            if h.menu=='SETTINGS' then for k,row in pairs(extra)do out[k]=row.label end
+            elseif s.hover then out.R4='COLR' end
         elseif s.page=='HSD'then
             for _,row in ipairs(layout.controls)do if row.key:match('^[LR]')then out[row.key]=services.navLabel(side,row.key)or''end end
+            if s.navpage==1 then out.R3='COLR' end
             out.L6='STATUS';return out
         end
         for key,row in pairs(context or{})do

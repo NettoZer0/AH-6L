@@ -11,6 +11,7 @@ local toggles = {
 local bus = get_param_handle("DC_Bus_Voltage")
 local testActive = get_param_handle("ENG_REIGN_TEST_ACTIVE")
 local cranking = get_param_handle("ENG_STARTER_ENGAGED")
+local grip = dofile(LockOn_Options.script_path.."Systems/ThrottleAudio.lua")
 local host, contactor, toggleUp, toggleDown, release, lock, cautionTest
 local reignTest, reignReturn, reignTicks
 local positions, powered, settling, unmatched, remaining
@@ -61,11 +62,13 @@ function switches.initialize()
     reignTest = host:create_sound("AH6L_ReignTest")
     reignReturn = host:create_sound("AH6L_ReignReturn")
     reignTicks = host:create_sound("AH6L_ReignTicks")
+    grip.initialize(host)
     positions, powered = {}, nil
     settling, unmatched, remaining = .2, nil, 0
 end
 
 function switches.update(dt)
+    grip.update(dt, settling > 0)
     local battery, generator, up, down = false, false, false, false
     for _,arg in ipairs(toggles) do
         local pos = detent(get_cockpit_draw_argument_value(arg))

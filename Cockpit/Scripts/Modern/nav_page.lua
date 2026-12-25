@@ -15,12 +15,16 @@ return function(prefix,parent)
         return D.root(name,base,{p..'PAGE_ID'},{{'parameter_in_range',0,id-.1,id+.1}})
     end
     local hsd=page('HSD',0)
+    -- Draw the chart first, including behind the existing title and readouts.
+    local map=D.root('MAP',hsd,{p..'VALID'},{{'parameter_in_range',0,.5,1.5}},{0,Map.MAP_CENTER_Y,0})
+    local charts=dofile(root..'charts.lua')
+    local ok,err=pcall(charts.draw,D,map,p,Map)
+    if not ok and log and log.write then log.write('AH6L_CHART',log.WARNING or 2,tostring(err)) end
     D.text('HSD_TITLE',hsd,'HSD',nil,-.061,.069,L.TITLE,'cyan')
     D.text('DEST',hsd,nil,p..'DEST',.061,.069,L.VALUE,'magenta','RightCenter')
     D.text('BEARING',hsd,nil,p..'BRG',-.061,.056,.0063,'white')
     D.text('DISTANCE',hsd,nil,p..'DIST',.061,.056,.0063,'white','RightCenter')
     D.text('SEQUENCE',hsd,nil,p..'SEQUENCE',0,.056,.0055,'cyan','CenterCenter')
-    local map=D.root('MAP',hsd,{p..'VALID'},{{'parameter_in_range',0,.5,1.5}},{0,Map.MAP_CENTER_Y,0})
     for i,r in ipairs({Map.MAP_RADIUS/2,Map.MAP_RADIUS})do D.circle('RING'..i,map,r,'dim',.0003)end
     -- Planned legs are dashed; direct guidance is a solid, heavier cyan line.
     for i=1,96 do

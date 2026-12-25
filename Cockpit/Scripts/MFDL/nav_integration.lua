@@ -45,7 +45,22 @@ return function(layout,Controller,state,ui,services,env)
         end
         return false,'ACTION UNAVAILABLE'
     end
+    -- Both heads share one camera. Coalesce successive absolute positions
+    -- against the last requested step until the next regular readback.
+    local requestedStep
+    local function cameraBrightness(value)
+        local percent=env.get('AH6LCAMERA_BRIGHTNESS')
+        if type(percent)~='number' or not (percent>=9.99 and percent<=90.01) then return end
+        local current=requestedStep or math.floor(percent/5+.5)
+        local target=math.min(18,math.floor(value*20+.5))
+        local command=target>current and 3967 or 3966
+        requestedStep=target
+        for i=1,math.abs(target-current)do
+            env.root(command,1);env.root(command,0)
+        end
+    end
     controller=Controller.new(layout,{read=read,root=env.root,nav=env.nav,action=action,
+         cameraBrightness=cameraBrightness,
          heading=env.heading,home=env.home,
          input=env.input,
         cancel=function(side)
@@ -58,22 +73,33 @@ return function(layout,Controller,state,ui,services,env)
         if controller:receive(command,value)then self:update();return true end
         return false
     end
-    function adapter:update()
+    function adapter:update(dt)
+        if dt then requestedStep=nil end
         controller:update()
         for side,name in ipairs(names)do
             local head=controller.heads[side];local s=read(side);local p='AH6LMFDL_'..name..'_'
             if env.systems then env.systems:visible(side,head.menu,s.page=='FLT'and s.power and s.ready and s.dc)end
             env.set(p..'MENU',head.menu=='SETTINGS'and 1 or head.menu=='TARGETS'and 2 or 0)
-            -- Give the upper clicks more effect and the low end finer control.
-            -- Electrical demand uses effective brightness; the knob stays put.
-            local brightness=head.sym^1.5*(head.mode==1 and .15 or 1)
+            local target=head.mode==1 and .15 or 1
+            local step=(dt or 0)*1.7
+            head.adapt=head.adapt+math.max(-step,math.min(step,target-head.adapt))
+            local symbols=head.sym^1.5
+            local gain=head.adapt*head.brt
+            local camera=s.page=='TGP'
+            local brightness=gain*symbols
             env.set(p..'SYM_KNOB',head.sym)
             env.set(p..'SYM',brightness)
-            env.set(p..'DIM',1-brightness)
+            env.set(p..'DIM',1-(camera and brightness or gain))
+            env.set(p..'INK',symbols);env.set(p..'COLR',head.colour)
+            env.set(p..'BRT',head.brt);env.set(p..'CONT',head.contrast)
+            env.set(p..'HAZE',(1-head.contrast)*.55)
+            env.set('AH6LNAV_'..name..'_MAP_SHADE',.32+.42*head.contrast)
             env.set(p..'PNL',s.power and head.pnl or 0);env.set(p..'MODE',head.mode/2)
             env.set(p..'NOTICE',env.wrap(head.notice,24,4))
             env.set(p..'DISPLAY_TITLE','DISPLAY SETUP')
-            env.set(p..'DISPLAY_INFO',string.format('%s\nSYM %03d%%   PNL %03d%%\nBRT / CONT: TGP ONLY',head.mode==1 and'NIGHT'or'DAY',math.floor(head.sym*100+.5),math.floor(head.pnl*100+.5)))
+            env.set(p..'DISPLAY_INFO',string.format('%s   %s\nSYM %03.0f%%   PNL %03.0f%%\nBRT %03.0f%%  CONT %03.0f%%',
+                head.mode==1 and'NIGHT'or'DAY',({'STD','GREEN','AMBER','ICE','WHITE'})[head.colour+1],
+                head.sym*100,head.pnl*100,head.brt*100,head.contrast*100))
             for key,label in pairs(controller:labels(side))do env.set(p..key,env.wrap(label,10,2))end
             local points,selected=targets(side);local start=math.floor((selected-1)/8)*8+1
             for row=1,8 do

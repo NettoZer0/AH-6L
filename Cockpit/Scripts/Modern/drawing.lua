@@ -1,8 +1,18 @@
 -- Original common MFD primitives. Build arrays locally; native arrays are opaque.
 return function(prefix,palette)
     local D={}
-    local style=dofile(LockOn_Options.script_path..'Modern/readability.lua')
+    local typography=dofile(LockOn_Options.script_path..'Modern/readability.lua')
     local Fonts=dofile(LockOn_Options.script_path..'Modern/display_fonts.lua')
+    local ink=Fonts.ink(prefix)
+    local nav=prefix:find('NAV_',1,true)
+    local function style(name,color,level,params,controllers,text,emit)
+        if color=='black' or color=='sky' or color=='ground' or color=='yellow' or color=='warning'
+            or level==9 or name:match('^HSI') or name:match('^BANK') or name=='AIRCRAFT' then
+            return emit(prefix..name,params,controllers)
+        end
+        local tint=nav or name:match('^HVR') or name=='VELOCITY_CUE'
+        ink(prefix..name,tint and color~='magenta',params,controllers,text,emit)
+    end
     local material,font={},{}
     for k,c in pairs(palette)do
         material[k]=MakeMaterial(nil,c)
@@ -14,9 +24,12 @@ return function(prefix,palette)
         e.collimated=false;Add(e);return e.name
     end
     function D.mesh(name,parent,v,i,color,level,relation)
-        local e=CreateElement 'ceMeshPoly';e.name=prefix..name;e.parent_element=parent
-        e.vertices=v;e.indices=i;e.material=material[color or'white'];e.collimated=false
-        e.additive_alpha=false;e.level=level or 8;e.h_clip_relation=relation or h_clip_relations.COMPARE;Add(e)
+        style(name,color,level,nil,nil,false,function(id,a,c,tint)
+            local e=CreateElement 'ceMeshPoly';e.name=id;e.parent_element=parent
+            e.vertices=v;e.indices=i;e.material=tint or material[color or'white'];e.collimated=false
+            if a then e.element_params=a;e.controllers=c;e.change_opacity=true end
+            e.additive_alpha=false;e.level=level or 8;e.h_clip_relation=relation or h_clip_relations.COMPARE;Add(e)
+        end)
     end
     function D.rect(name,parent,x1,y1,x2,y2,color,level,relation)
         D.mesh(name,parent,{{x1,y1},{x1,y2},{x2,y2},{x2,y1}},{0,1,2,0,2,3},color,level,relation)
@@ -39,11 +52,15 @@ return function(prefix,palette)
         -- Single glyph pass for the narrow-font comparison; no offset bolding.
         for i,offset in ipairs({{0,0}})do
             local e={};e.name=prefix..name..(i==1 and''or('_ink'..i));e.parent_element=parent
-            e.material=font[color or'white'];e.init_pos={x+offset[1],y+offset[2],0};e.stringdefs={size,size*style.ASPECT,0,0}
+            e.material=font[color or'white'];e.init_pos={x+offset[1],y+offset[2],0};e.stringdefs={size,size*typography.ASPECT,0,0}
             e.value=value;e.formats={format or'%s'};e.element_params=param and{param}or{}
             e.controllers=param and{{'text_using_parameter',0,0}}or{};e.collimated=false
             e.use_mipfilter=false;e.additive_alpha=false
-            e.level=level or 8;e.h_clip_relation=h_clip_relations.COMPARE;e.alignment=align or'LeftCenter';Fonts.add(e,font[color or'white'])
+            e.level=level or 8;e.h_clip_relation=h_clip_relations.COMPARE;e.alignment=align or'LeftCenter'
+            style(name,color,level,e.element_params,e.controllers,true,function(id,a,c,tint)
+                e.name=id;e.element_params=a;e.controllers=c;e.change_opacity=true
+                Fonts.add(e,tint or font[color or'white'])
+            end)
         end
     end
     function D.circle(name,parent,r,color,width,level)
@@ -54,12 +71,15 @@ return function(prefix,palette)
         D.line(name,parent,p,i,color,width,level)
     end
     function D.segment(name,parent,key,color,width)
-        local e=CreateElement 'ceSimpleLineObject';e.name=prefix..name;e.parent_element=parent
-        e.material=material[color];e.width=width;e.vertices={{0,0},{0,0}};e.collimated=false;e.level=8
-        e.h_clip_relation=h_clip_relations.COMPARE
-        e.element_params={key..'VISIBLE',key..'X1',key..'Y1',key..'X2',key..'Y2'}
-        e.controllers={{'parameter_in_range',0,.5,1.5},{'line_object_set_point_using_parameters',0,1,2,1,1},
-            {'line_object_set_point_using_parameters',1,3,4,1,1}};Add(e)
+        local a={key..'VISIBLE',key..'X1',key..'Y1',key..'X2',key..'Y2'}
+        local c={{'parameter_in_range',0,.5,1.5},{'line_object_set_point_using_parameters',0,1,2,1,1},
+            {'line_object_set_point_using_parameters',1,3,4,1,1}}
+        ink(prefix..name,color=='route',a,c,false,function(id,params,controllers,tint)
+            local e=CreateElement 'ceSimpleLineObject';e.name=id;e.parent_element=parent
+            e.material=tint or material[color];e.width=width;e.vertices={{0,0},{0,0}};e.collimated=false;e.level=8
+            e.h_clip_relation=h_clip_relations.COMPARE;e.change_opacity=true
+            e.element_params=params;e.controllers=controllers;Add(e)
+        end)
     end
     return D
 end

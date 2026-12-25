@@ -12,15 +12,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class RadioMenuChecks(unittest.TestCase):
     def test_actual_profiles_and_existing_menu_routing(self):
+        self.run_lua('radio_menu_tests.lua')
+
+    def test_radio_controls_and_df_audio(self):
+        self.run_lua('radio_controls_tests.lua')
+
+    def run_lua(self, name):
         lua = os.environ.get('AH6L_TEST_LUA') or next(
-            (p for name in ('lua5.1', 'luajit', 'lua') if (p := shutil.which(name))), None)
+            (p for binary in ('lua5.1', 'luajit', 'lua') if (p := shutil.which(binary))), None)
         if lua:
-            subprocess.run([lua, 'tests/radio_menu_tests.lua'], cwd=ROOT, check=True)
+            subprocess.run([lua, 'tests/'+name], cwd=ROOT, check=True)
         elif importlib.util.find_spec('lupa'):
             from lupa.lua51 import LuaRuntime
             runtime = LuaRuntime()
             runtime.globals().AH6L_TEST_ROOT = ROOT.as_posix()+'/'
-            runtime.execute((ROOT/'tests/radio_menu_tests.lua').read_text(encoding='utf-8'))
+            runtime.execute((ROOT/'tests'/name).read_text(encoding='utf-8'))
         else:
             self.skipTest('Install Lua 5.1/LuaJIT or optional lupa for radio-menu checks')
 

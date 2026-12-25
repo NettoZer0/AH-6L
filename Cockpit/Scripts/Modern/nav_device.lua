@@ -1,4 +1,4 @@
--- Independent NAV / per-head UI / shared MFK authority. No ARGUS or actuators.
+-- Per-head UI and shared MFK. Only matching mission plans follow the GPS.
 local base=LockOn_Options.script_path..'Modern/'
 local N=dofile(base..'navigation.lua')
 local Entry=dofile(base..'entry.lua')
@@ -9,6 +9,7 @@ local Clipboard=dofile(base..'clipboard.lua')
 local ClipboardText=dofile(base..'clipboard_text.lua')
 local clipboardEnabled=Clipboard.enabled(get_plugin_option_value)
 local Plan=dofile(base..'flight_plan.lua')
+local Link=dofile(base..'route_link.lua')
 local Guidance=dofile(base..'hsi_guidance.lua')
 local HeadingRepeat=dofile(base..'heading_repeat.lua')
 local headingRepeat=HeadingRepeat.new()
@@ -171,6 +172,10 @@ local function publishHead(i,name,v)
     local p='AH6LNAV_'..name..'_'
     set(p..'READY',0)
     local f=N.frame(state,v,ui.heads[i],spi,candidate);local u=ui:frame(i)
+    local head=ui.heads[i]
+    set(p..'MAP_ON',head.raster and f.VALID==1 and 1 or 0)
+    set(p..'MAP_RANGE',head.range);set(p..'MAP_E',f.VALID==1 and v.z or 0);set(p..'MAP_N',f.VALID==1 and v.x or 0)
+    set(p..'MAP_ANGLE',head.headUp and f.OWN_VALID==1 and -v.yaw or 0)
     f.GUIDANCE=f.BRG..'  '..f.DIST
     f.ORIENTATION_DISPLAY=f.ORIENTATION:find('INVALID',1,true)and'GRID !HDG'or f.ORIENTATION
     for k,value in pairs(f)do if type(value)~='table'then set(p..k,value)end end
@@ -299,7 +304,7 @@ local fitted
 function update()
     if get('AH6L_AVIONICS_KIT')~=1 then
         if fitted~=false then
-            fitted=false;lastPower=false;headingTime=nil
+            fitted=false;lastPower=false;headingTime=nil;state.link=nil;state.resetOrigin=nil
             availability()
             mfdl.controller:remove()
             headingRepeat=HeadingRepeat.new()
@@ -314,7 +319,7 @@ function update()
     ticks=ticks+1
     if not settled and ticks%10==1 then import()end
     availability()
-    mfdl:update()
+    mfdl:update(.05)
     local powered=power()
     if lastPower and not powered then hover:clear(1);hover:clear(2)end
     consume(powered and lastPower and scratchEnabled())
@@ -325,7 +330,9 @@ function update()
     local side,delta=headingRepeat:advance(headingTime and now and now-headingTime or nil,headingEnabled)
     headingTime=now
     if side then ui:flightButton(side,delta>0 and'HDG_UP'or'HDG_DOWN',own)end
-    state:update(own,call(get_model_time))
+    local linked=Link.hsd(state,get,set,powered and now or nil)
+    if not linked then state:update(own,now) end
+    set('AH6LNAV_GPS_LINK',linked and 1 or 0)
     local side,message=targetClient:acknowledge()
     if side then ui.heads[side].notice=message end
     hover:update(own,call(get_model_time))

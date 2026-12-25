@@ -1,5 +1,9 @@
 # Modern MFD and MFK entry
 
+**Avionics contribution from prestupnik:** The moving map, display controls
+and navigation updates build on prestupnik’s ideas. We rewrote most of the
+implementation to keep the existing AH-6L page layouts and controls.
+
 ## Select equipment
 
 In the Mission Editor, set the permissions for the aircraft, then choose its
@@ -54,19 +58,42 @@ appear when no text is being entered.
 During normal entry, only the buffer/cursor or **DEL** mode indicator is shown;
 there are no on-screen usage/tutorial prompts. Controls are described below.
 
-## Screen brightness
+## Screen brightness and colour
 
 Each MFD has its own controls. Right-click the upper-left **MODE** selector
 once from **DAY** to select **NT** (night), twice from **DAY** for **OFF**.
-Left-click to step back up. Hover over the upper-right **SYM BRT** knob
-and scroll the mouse wheel, or drag the knob, to adjust the whole picture
-from 15% to 100% of the knob range. This includes the attitude display and
-TGP video. Keyboard and HOTAS bindings still adjust the setting in five-point
-steps. Switching between DAY and NT keeps the knob
-setting. To see that setting or reset it, open **FLT → MENU → DISPLAY**.
+Left-click to step back up. DAY and NT fade between levels over half a
+second and retain the knob settings. Scroll or drag **SYM BRT** to adjust
+the symbols over the chart. The knob range is 15–100%. Attitude references,
+HSI and warnings retain their reference colours. On TGP, SYM BRT dims the
+picture on that head. Keyboard and HOTAS adjustments use five-point steps.
 
-**PNL** adjusts the bezel lighting. Lower **BRT** and **CONT** adjust the
-shared camera image on TGP. Use **SYM BRT** to change just your own screen.
+**PNL** adjusts the bezel lighting. Scroll or drag the lower **BRT** knob
+on either MFD just like **SYM BRT**. On FLT and HSD it sets that display's
+brightness (15–100%). On TGP it adjusts shared camera brightness (10–90%
+in five-point steps). **CONT** still uses left/right clicks for display
+or camera contrast.
+**FLT → MENU → DISPLAY** shows the settings. L5/L6 adjust brightness,
+R4/R5 adjust contrast and R3 resets that head. R6 **COLR** cycles standard,
+green, amber, ice blue and white for navigation and hover symbols. The same
+control is available on HSD → NAV SETUP (R3) and HVR (R4).
+
+## HSD chart and mission route
+
+Select **HSD → NAV SETUP → R4 MAP ON**, then **R5 HSD**. Use R4 in SETUP
+again to hide the full-screen background. The chart starts off on both heads. L4/L5 change
+range (1, 2, 5, 10, 20, 40 NM); R3 on the main HSD switches grid/heading up.
+Each head retains its own settings. The background uses locally installed
+DCS raster charts. Coverage and detail vary by location and terrain version.
+The tile index covers Caucasus, Nevada, Germany Cold War, Kola, Marianas
+(both eras), Persian Gulf and Syria. Outside chart coverage use the vector
+display. Chart artwork is absent from the aircraft package.
+
+When both systems have the same ordered mission route, **PREV WPT / NEXT
+WPT** and automatic sequencing share the active leg with ARGUS. ARGUS runs
+the sequencer while linked, including its menu and source pauses. Direct-to
+and different plans remain independent. See [ARGUS controls](Kneeboard.md)
+for resetting a leg from the current position.
 
 ## Type first, then select the field
 

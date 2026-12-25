@@ -71,7 +71,8 @@ M.controls = {
     control(50, 'CP_CLKreset', 'DIGITAL_CLOCK', 163, 'Copilot Clock Reset', 'Clock', 'hold'),
     control(51, 'VIDSdigitSw', 'VIDS', 26, 'VIDS Digit Switch', 'VIDS', 'testSwitch', {labels={'OFF','NORM'}}),
     control(52, 'VIDSbrtKnob', 'VIDS', 27, 'VIDS Brightness', 'VIDS', 'knob'),
-    control(53, 'ARC186_mode', 'RADIO_1', 90, 'ARC-186 Power', 'Radio ARC-186', 'binary', {labels={'OFF','TR'}}),
+    control(53, 'ARC186_mode', 'RADIO_1', 90, 'ARC-186 Power', 'Radio ARC-186', 'binary',
+        {labels={'OFF','TR'}, high=.5, extraPosition='DF'}),
     control(54, 'ARC186_FreqMode', 'RADIO_1', 87, 'ARC-186 Frequency Mode', 'Radio ARC-186', 'selector',
         {values={0,1/3,2/3,1}, labels={'PRE','MAN','EMER AM','EMER FM'}}),
     control(55, 'ARC186_10MHz', 'RADIO_1', 91, 'ARC-186 10 MHz', 'Radio ARC-186', 'dial', {count=13, step=1/13}),
@@ -128,7 +129,7 @@ M.controls = {
     -- Physical detents are sorted; explicit named binding slots retain their old IDs.
     control(99, 'ARC210_function', 'RADIO_3', 107, 'ARC-210 Function', 'Radio ARC-210', 'selector', {values={1/6,2/6,3/6,4/6,5/6,1},labels={'OFF','TEST','TR+G','TR','ADF','CHNG PRST'},bindingSlots={1,6,2,3,4,5}}),
     control(100, 'ARC210_freqMode', 'RADIO_3', 110, 'ARC-210 Frequency Mode', 'Radio ARC-210', 'selector', {values={0,1/6,2/6,3/6,4/6,5/6,1},labels={'AJ/M (unsupported)','AJ (unsupported)','MAR','PRST','MAN','243','121'}}),
-    control(101, 'ARC210_tune', 'RADIO_3', 111, 'ARC-210 Channel/Frequency', 'Radio ARC-210', 'dial', {count=20,step=.05}),
+    control(101, 'ARC210_tune', 'RADIO_3', 111, 'ARC-210 Channel/Frequency', 'Radio ARC-210', 'delta', {step=.05}),
     control(102, 'ARC210_cursor', 'RADIO_3', 109, 'ARC-210 Cursor', 'Radio ARC-210', 'hold'),
     control(103, 'ARC210_page', 'RADIO_3', 108, 'ARC-210 Display Page', 'Radio ARC-210', 'hold'),
     control(104, 'ARC210_load', 'RADIO_3', 112, 'ARC-210 Load', 'Radio ARC-210', 'hold'),
@@ -141,6 +142,7 @@ M.controls = {
     control(110, 'CovertLight', 'LIGHTING', 24, 'Strobe Mode', 'Lighting Panel', 'selector',
         {values={-1,0,1}, labels={'NORM','OFF','CVRT (visible suppressed; IR not modeled)'}}),
     control(111, 'ReignitionTest', 'EFM_HELPER', 13, 'Auto Re-ignition Test', 'Systems', 'hold'),
+    control(112, 'ARC210_tunePush', 'RADIO_3', 911, 'ARC-210 Channel/Frequency Push', 'Radio ARC-210', 'hold'),
 }
 
 -- Clickable animation alone is not an implemented system. Keep these visible
@@ -150,6 +152,7 @@ M.excluded = {
     AuxPowerSw='Explicitly marked No function in clickabledata.lua.',
     AntiIceSw='Explicitly marked No function in clickabledata.lua.',
     ScavAirSw='Explicitly marked No function in clickabledata.lua.',
+    ARC186_load='Mechanical travel only; no preset write.',
 }
 
 function M.actions()
@@ -161,7 +164,7 @@ function M.actions()
     for _,c in ipairs(M.controls) do
         if c.kind=='binary' or c.kind=='testSwitch' then
             local low = c.kind=='testSwitch' and -1 or 0
-            local high = c.kind=='testSwitch' and 0 or 1
+            local high = c.kind=='testSwitch' and 0 or c.high or 1
             local labels = c.labels or {'OFF','ON'}
             -- Legacy toggles already have saved-profile IDs and listeners.
             -- Their profile rows use the same panel/name convention; never add
@@ -174,6 +177,7 @@ function M.actions()
                 add(c,4,labels[2]..' / '..labels[1]..' (2-position switch)','hold',high,low)
             else
                 add(c,3,labels[2]..' / '..labels[1]..' (2-position switch)','hold',high,low)
+                if c.extraPosition then add(c,4,c.extraPosition,'set',1) end
             end
         elseif c.kind=='selector' then
             add(c,0,'Previous Position','select',-1)

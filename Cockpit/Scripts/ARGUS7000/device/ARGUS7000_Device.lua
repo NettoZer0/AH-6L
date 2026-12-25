@@ -13,7 +13,8 @@ local ControlLink=dofile(LockOn_Options.script_path..'TNL3100/core/ControlLink.l
 local receiverLink=ControlLink.new(get_param_handle)
 local ADF=dofile(LockOn_Options.script_path..'Radios/ADFReceiver.lua')
 local ADFSource=dofile(LockOn_Options.script_path..'Radios/ADFSource.lua')
-local adfReceiver=ADF.new(N,function()
+local RouteLink=dofile(LockOn_Options.script_path..'Modern/route_link.lua')
+local function loadADF()
     if type(package)~='table' or type(package.loadlib)~='function' then return nil end
     local loader=package.loadlib(LockOn_Options.script_path..'../../bin/StockADF.dll','luaopen_StockADF')
     local api=loader and loader() or nil
@@ -35,7 +36,8 @@ local adfReceiver=ADF.new(N,function()
         return api
     end
     return nil -- Unsupported host: leave the real ARGUS controller fail-closed.
-end)
+end
+local receivers={[18]=ADF.new(N,loadADF),[24]=ADF.new(N,loadADF)}
 local dev=GetSelf()
 local sensors=get_base_data()
 local Terrain=Data.call(require,'terrain') or {}
@@ -178,8 +180,10 @@ local function panel(own,adf)
             'SEQ '..(state.autoSequence and (state.source=='GPS' and 'AUTO / GPS' or 'AUTO / TCN PAUSED') or 'MAN'),
             'AUX+DEP ETA/ETE','AUX+ENR RADIO ON/OFF','AUX+ARR NEXT/ROUTE',
             'ARR HOLD 1S AUTO/MAN','PREV    NEXT    SRC    RTN'}
+        rows[11]='SEL RES P.P. / INFO TCN '..tostring(get('AH6L_TCN_CHANNEL'))..(state.bandY and 'Y' or 'X')
+        rows[12]=get('AH6L_TCN_MOBILE')==1 and 'TCN MISSION '..tostring(get('TACAN_IDENT')) or 'TCN '..tostring(get('TACAN_IDENT'))
         if adf.selected then
-            rows[#rows+1]=N.finite(adf.frequency) and string.format('ADF %.3f MHZ',adf.frequency/1e6) or 'ADF TUNING INVALID'
+            rows[#rows+1]=N.finite(adf.frequency) and string.format('%s %.3f MHZ',adf.label,adf.frequency/1e6) or 'TUNING INVALID'
             rows[#rows+1]=adf.reason
         end
     elseif state.info and state.infoPage~=3 then
@@ -205,11 +209,23 @@ local function panel(own,adf)
     for i=1,DisplayText.PANEL_ROWS do set('ARGUS_INFO'..i,wrapped[i] or '') end
     set('ARGUS_PanelVisible',#rows>0 and 1 or 0)
 end
+local pointer,sourceKey
 local function publish(frame,own,tacan,guidance,adf)
     -- The radio's DF selector chooses the independent ADF needle. GPS/TACAN
     -- main guidance and its route/timing fields do not change. Never silently
     -- fall back to a TACAN needle while DF is selected but has no reception.
     local needle=adf.selected and adf or tacan
+    local drawing=needle
+    if adf.selected and adf.label~='LOC' and own.magnetic and state.radioOverlay then
+        -- Slew the drawn pointer, never the receiver sample. A sweeping pointer
+        -- has no numeric bearing or valid flag until a signal is received.
+        local key=adf.label..tostring(adf.frequency)
+        if sourceKey~=key then pointer=own.magnetic;sourceKey=key end
+        local step=math.rad(24)*update_time_step
+        local delta=adf.valid and N.signed(math.rad(adf.bearing)-pointer) or step
+        pointer=N.wrap(pointer+N.clamp(delta,-step,step))
+        if adf.valid or adf.search then drawing={kind='ADF',valid=true,bearing=math.deg(pointer)%360} end
+    else sourceKey=nil end
     local dep=frame.map and state.mode==0 and not state.menu and not state.info
     set('ARGUS_DEP_VIEW',dep and 1 or 0)
     set('ARGUS_DEP_OFFSET',dep and frameTypography.depCenterY or 0)
@@ -223,7 +239,7 @@ local function publish(frame,own,tacan,guidance,adf)
     if N.finite(needle.bearing) and needle.bearing>=0 and own.magnetic then radioAngle=math.rad(needle.bearing)-own.magnetic end
     set('ARGUS_RADIOANGLE',-radioAngle)
     set('ARGUS_RadioOnly',not own.valid and own.magnetic and Presentation.receivedBearing(needle) and 1 or 0)
-    local radio=Presentation.radio(N,state,frame,own,needle,frameAspect,frameTypography.depRadius)
+    local radio=Presentation.radio(N,state,frame,own,drawing,frameAspect,frameTypography.depRadius)
     set('ARGUS_RadioVisible',radio.visible and 1 or 0)
     set('ARGUS_RadioCard',radio.visible and radio.card and 1 or 0)
     set('ARGUS_RadioAircraft',radio.visible and radio.only and 1 or 0)
@@ -290,14 +306,18 @@ local function publish(frame,own,tacan,guidance,adf)
     set('ARGUS_HDGLabel',own.magnetic and 'MAG' or 'TK')
     set('ARGUS_HDGTEXT',own.magnetic and string.format('%03d',math.floor(math.deg(own.magnetic)+.5)%360)..'°' or own.track and string.format('%03d',math.floor(math.deg(own.track)+.5)%360)..'°' or '---')
     set('ARGUS_MODETEXT',state.info and state.infoPage==3 and 'PLAN VIEW' or string.format('%s/%.0f%s',({'DEP','ENR','ARR','PLAN'})[state.mode+1],frame.range,state.autoRange and ' AUTO' or ''))
-    set('ARGUS_CDIVALID',guidance.cross and 1 or 0)
+    local loc=adf.label=='LOC' and state.radioOverlay
+    local deviation=guidance.cross
+    if loc then deviation=adf.valid and adf.angle or nil end
+    set('ARGUS_CDIVALID',deviation and 1 or 0)
     local sensitivity=state.mode==2 and 2.5 or 10
-    set('ARGUS_CDIX',guidance.cross and N.clamp(-guidance.cross/sensitivity,-1,1)*.3 or 0)
+    set('ARGUS_CDIX',deviation and N.clamp(-deviation/(loc and 2.5 or sensitivity),-1,1)*.3 or 0)
     set('ARGUS_ERRORTEXT',guidance.error and string.format('%s%.0f TE',guidance.error<0 and 'L' or 'R',math.abs(guidance.error)) or '-- TE')
     local footer=guidance.error and string.format('%s%.0f TE',guidance.error<0 and 'L' or 'R',math.abs(guidance.error)) or '-- TE'
     if state.radioOverlay and own.magnetic then
-        local source=adf.selected and 'ADF' or 'TCN'
+        local source=adf.selected and adf.label or 'TCN'
         footer=Presentation.receivedBearing(needle) and string.format('%03d',math.floor(needle.bearing+.5)%360)..'°'..source or '--- '..source
+        if loc and adf.valid then footer=string.format('LOC %s%.1f',adf.angle<0 and 'R' or 'L',math.abs(adf.angle)) end
     end
     set('ARGUS_FOOTERRIGHT',footer)
     local tvalid=tacan.range and tacan.range>=0 and tacan.bearing>=0
@@ -327,6 +347,14 @@ local function publish(frame,own,tacan,guidance,adf)
     elseif frame.limited then msg='DISPLAY CAPACITY LIMIT'
     elseif state.timeScope=='ROUTE' and route.reason=='ROUTE DATA GAP' then msg='ROUTE DATA GAP'
     elseif not databaseStatus.airfields then msg='AIRFIELD DATA UNAVAILABLE' end
+    if state.radioOverlay and adf.selected then
+        if loc then
+            msg=adf.valid and string.format('LOC %s %+.2f NM',adf.ident,adf.cross) or 'LOC NO SIGNAL'
+        elseif adf.search then msg=adf.label..' SEARCH'
+        elseif adf.valid and own.magnetic then
+            msg=string.format('%s %.3f BE %+.0f',adf.label,adf.frequency/1e6,math.deg(N.signed(math.rad(adf.bearing)-own.magnetic)))
+        end
+    end
     if adf.selected and not adf.valid and (adf.reason=='BACKEND UNAVAILABLE' or adf.reason=='BACKEND FAULT' or adf.reason=='RECEIVER MISMATCH') then
         msg='ADF '..adf.reason
     end
@@ -375,7 +403,9 @@ function update()
         end
     end
     if clipboardEnabled then clipboard:update()end
-    state:updateSequence(own,Data.call(get_model_time))
+    local now=Data.call(get_model_time)
+    RouteLink.argus(state,own,get,set,now)
+    set('AH6L_TCN_Y',state.bandY and 1 or 0)
     -- The receiver UI always reports its GPS route, not the independently selected
     -- TACAN/ADF overlay. No route transport or duplicated sequencing state exists.
     local row1,row2=receiver:rows()
@@ -391,11 +421,26 @@ function update()
     local frame=state:frame(displayOwn,tacan,frameAspect)
     -- One active DF source: ICS chooses when both are in DF; otherwise the sole
     -- DF radio wins. Never fall back to another radio merely because it has a signal.
-    local device,selected,prefix=ADFSource(get)
-    local adf=adfReceiver:sample(Data.call(get_model_time),{
-        device=device,selected=selected,frequency=get(prefix..'TUNED_HZ'),modulation=get(prefix..'MODULATION'),
-        revision=get(prefix..'TUNING_REVISION'),powered=powered and get('Radio_Bus_Voltage')>20 and get(prefix..'ON')>.5},displayOwn)
-    set('ARGUS_ADFSource',device)
+    local device=ADFSource(get)
+    local adf
+    for id,rx in pairs(receivers) do
+        local prefix=id==18 and 'ARC182_' or 'ARC210_'
+        local sample=rx:sample(now,{device=id,selected=get(prefix..'DF_SELECTED')>.5,
+            frequency=get(prefix..'TUNED_HZ'),modulation=get(prefix..'MODULATION'),
+            revision=get(prefix..'TUNING_REVISION'),powered=powered and get('Radio_Bus_Voltage')>20 and get(prefix..'ON')>.5},displayOwn)
+        sample.label=id==18 and 'DF182' or 'DF210'
+        sample.search=not sample.valid and (sample.reason=='NO SIGNAL' or sample.reason=='COCHANNEL')
+        set(prefix..'DF_VALID',sample.valid and 1 or 0);set(prefix..'DF_BEARING',sample.valid and sample.bearing or -1)
+        if id==device then adf=sample end
+    end
+    adf=adf or {selected=false,valid=false,reason='DF OFF'}
+    set('ARGUS_ADFSource',device or 0)
+    if powered and get('ARC186_ON')==1 and get('AH6L_LOC_SELECTED')==1 and get('AH6L_LOC_HZ')==get('ARC186_TUNED_HZ') then
+        local valid=get('AH6L_LOC_VALID')==1
+        adf={kind='LOC',label='LOC',selected=true,valid=valid,frequency=get('AH6L_LOC_HZ'),ident=get('AH6L_LOC_IDENT'),
+            bearing=get('AH6L_LOC_BEARING'),angle=get('AH6L_LOC_ANGLE'),cross=get('AH6L_LOC_CROSS'),
+            reason=valid and 'LOCALIZER' or 'NO LOCALIZER'}
+    end
     publish(frame,displayOwn,tacan,guidance,adf);panel(displayOwn,adf)
     set('ARGUS_Power',powered and 1 or 0)
 end

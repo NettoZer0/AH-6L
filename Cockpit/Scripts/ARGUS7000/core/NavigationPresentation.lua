@@ -41,7 +41,7 @@ function M.received(t)
         and type(t.ident)=='string' and t.ident:find('%S')~=nil
 end
 function M.receivedBearing(t)
-    if t and t.kind=='ADF' then
+    if t and (t.kind=='ADF' or t.kind=='LOC') then
         return t.valid==true and finite(t.bearing) and t.bearing>=0 and t.bearing<360
     end
     return M.received(t)

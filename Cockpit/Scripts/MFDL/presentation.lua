@@ -6,7 +6,18 @@ local M={}
 -- pixel belongs to one stencil level (fallback 7, page/video 8, attitude 9).
 local function dimmer(prefix,parent,onlyTGP,w,h)
     local black=MakeMaterial(nil,{0,0,0,255})
+    local grey=MakeMaterial(nil,{95,95,95,255})
     for level=onlyTGP and 8 or 7,onlyTGP and 8 or 9 do
+        if not onlyTGP then
+            local haze=CreateElement'ceMeshPoly'
+            haze.name=prefix..'HAZE_'..level;haze.parent_element=parent
+            haze.vertices={{-w,-h},{-w,h},{w,h},{w,-h}};haze.indices={0,1,2,0,2,3}
+            haze.material=grey;haze.collimated=false;haze.additive_alpha=false;haze.change_opacity=true
+            haze.h_clip_relation=h_clip_relations.COMPARE;haze.level=level
+            haze.element_params={prefix..'HAZE'}
+            haze.controllers={{'parameter_in_range',0,.001,1.1},{'opacity_using_parameter',0}}
+            Add(haze)
+        end
         local e=CreateElement'ceMeshPoly'
         e.name=prefix..'DIM_'..level;e.parent_element=parent
         e.vertices={{-w,-h},{-w,h},{w,h},{w,-h}};e.indices={0,1,2,0,2,3}
@@ -23,6 +34,7 @@ function M.draw(side,parent,onlyTGP,w,h)
     local palette=dofile(LockOn_Options.script_path..'Modern/palette.lua')
     local menuWhite={255,255,255,255}
     local Fonts=dofile(LockOn_Options.script_path..'Modern/display_fonts.lua')
+    local tint=Fonts.ink(p)
     local font=Fonts.make(menuWhite,p..'FONT')
     local menuFont=Fonts.make(onlyTGP and menuWhite or palette.menu,p..'MENU_FONT')
     local ink=MakeMaterial(nil,menuWhite)
@@ -42,7 +54,12 @@ function M.draw(side,parent,onlyTGP,w,h)
             e.stringdefs={size or .0064,(size or .0064)*.5,0,0}
             e.element_params={param};e.controllers={{'text_using_parameter',0,0}}
             e.h_clip_relation=h_clip_relations.COMPARE;e.level=8;e.additive_alpha=false;e.use_mipfilter=false
-            Fonts.add(e,material or font)
+            if not onlyTGP and material==menuFont then
+                tint(e.name,true,e.element_params,e.controllers,true,function(id,a,c,colour)
+                    e.name=id;e.element_params=a;e.controllers=c;e.change_opacity=true
+                    Fonts.add(e,colour or menuFont)
+                end)
+            else Fonts.add(e,material or font) end
         end
     end
     for _,row in ipairs(spec.controls)do

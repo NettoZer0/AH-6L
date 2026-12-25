@@ -8,7 +8,7 @@ dofile(LockOn_Options.script_path..'command_defs.lua')
 dofile(LockOn_Options.script_path..'utilityFunctions.lua')
 local Band=dofile(LockOn_Options.script_path..'Radios/ARC186Band.lua')
 dev=GetSelf()
-make_default_activity(.5)
+make_default_activity(.1)
 RadioBusVoltage=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('ARC186','Radio_Bus_Voltage')
 local mission=get_aircraft_mission_data('Radio')or{}
 local radio=type(mission)=='table'and mission[1]or nil
@@ -16,18 +16,23 @@ local channels=type(radio)=='table'and radio.channels or{}
 if type(channels)~='table'then channels={}end
 local tens,ones,tenths,quarters=13,3,0,0
 local modeSelected,channelSelected=1,1 -- PRE/MAN/EMER AM/EMER FM; channels 1..20
-local switchOn,tuningValid,transmit=false,false,false
+local mode,tuningValid,transmit=0,false,false -- OFF, TR, DF
+local volume,squelch=1,true
 local lastHz,lastMod,lastOn
 local handles={}
-for _,name in ipairs({'ON','TUNED_HZ','MODULATION','RECEIVE_ONLY','TX_READY'})do
+for _,name in ipairs({'ON','TUNED_HZ','MODULATION','RECEIVE_ONLY','TX_READY','DF_SELECTED','DF_NOISE'})do
     handles[name]=get_param_handle('ARC186_'..name);handles[name]:set(0)
 end
 local function finite(v)return type(v)=='number'and v==v and math.abs(v)<math.huge end
 local function detent(value,scale,maximum)return math.max(0,math.min(maximum,math.floor(value*scale+.5)))end
 local function power()
-    local on=RadioBusVoltage:get()>20 and switchOn and tuningValid
+    local on=RadioBusVoltage:get()>20 and mode>0 and tuningValid
     if on~=lastOn then dev:set_on(on);lastOn=on end
-    handles.ON:set(on and 1 or 0);handles.TX_READY:set(on and transmit and 1 or 0)
+    handles.ON:set(on and 1 or 0)
+    handles.TX_READY:set(on and mode==1 and transmit and 1 or 0)
+    handles.RECEIVE_ONLY:set(tuningValid and (mode==2 or not transmit) and 1 or 0)
+    handles.DF_SELECTED:set(mode==2 and 1 or 0)
+    handles.DF_NOISE:set(on and mode==2 and volume^3/(squelch and 6 or 1) or 0)
 end
 local function tune()
     local requested
@@ -45,7 +50,6 @@ local function tune()
     end
     -- An invalid tune disables reception instead of leaving an old channel active.
     handles.TUNED_HZ:set(hz or 0);handles.MODULATION:set(mod or-1)
-    handles.RECEIVE_ONLY:set(tuningValid and not transmit and 1 or 0)
     power()
 end
 function post_initialize()
@@ -55,7 +59,7 @@ function post_initialize()
     dev:performClickableAction(device_commands.ARC186_10MHz,10/13)
     dev:performClickableAction(device_commands.ARC186_1MHz,.3)
     local birth=LockOn_Options.init_conditions.birth_place
-    if birth=='GROUND_HOT'or birth=='AIR_HOT'then dev:performClickableAction(device_commands.ARC186_mode,1)end
+    if birth=='GROUND_HOT'or birth=='AIR_HOT'then dev:performClickableAction(device_commands.ARC186_mode,.5)end
     tune()
 end
 function SetCommand(command,value)
@@ -64,11 +68,11 @@ function SetCommand(command,value)
     elseif command==device_commands.ARC186_1MHz then ones=detent(value,10,9)
     elseif command==device_commands.ARC186_tenthMHz then tenths=detent(value,10,9)
     elseif command==device_commands.ARC186_quartMHz then quarters=detent(value,4,3)
-    elseif command==device_commands.ARC186_mode then switchOn=value>0
+    elseif command==device_commands.ARC186_mode then mode=detent(value,2,2)
     elseif command==device_commands.ARC186_FreqMode then modeSelected=detent(value,3,3)
     elseif command==device_commands.ARC186_chan then channelSelected=detent(value,20,19)+1
-    elseif command==device_commands.ARC186_SquelchToneSw then dev:set_squelch(value> -1)
-    elseif command==device_commands.ARC186_vol then dev:set_volume(math.max(0,math.min(1,value)))
+    elseif command==device_commands.ARC186_SquelchToneSw then squelch=value>-.5;dev:set_squelch(squelch)
+    elseif command==device_commands.ARC186_vol then volume=math.max(0,math.min(1,value));dev:set_volume(volume)
     else return end
     tune()
 end

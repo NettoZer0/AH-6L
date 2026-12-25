@@ -38,7 +38,7 @@ return function(catalogue, devices, commands, helper)
             local current=read(c)
             if not finite(current) then return true end
             local low=c.kind=='testSwitch' and -1 or 0
-            local high=c.kind=='testSwitch' and 0 or 1
+            local high=c.kind=='testSwitch' and 0 or c.high or 1
             value=current>(low+high)/2 and low or high
         elseif a.operation=='step' then
             local current=read(c)

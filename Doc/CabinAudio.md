@@ -46,6 +46,12 @@ about 14 dB more airborne rotor at the seat than the world sources alone.
 That estimate depends on the listening position and simulator mixing.
 The external camera omits local rotor, mechanical and electrical sounds.
 
+In cockpit view, the engine, drivetrain and rotor loops have a common
+**−6 dB** trim to make gunfire and rocket launches easier to hear. It applies
+to both world and local layers with either door fit. Exterior playback,
+electrical cues, relay and light-off transients, switches, radios, warnings
+and DCS weapon sounds retain their levels. No trigger input changes the mix.
+
 **After switching from F1 to F2**, allow the DCS exterior fade to finish
 before comparing door fits. The default fade lasts four seconds. It can
 sound substantially quieter at first when leaving a closed cockpit.
@@ -69,6 +75,12 @@ choices. The exact military installation remains unverified.
   in about 0.68 seconds while held. The timing follows the recording;
   the mix raises the ticks slightly for audibility. With power off, only
   the two mechanical contacts sound. See [both tests](FuelAndEngine.md#before-start-two-cockpit-tests).
+- Turning the collective throttle left to open or right to close plays a
+  low, rounded rush derived from both recorded turns, with a different
+  emphasis in each direction. Slower turns are quieter and slightly lower
+  in pitch. The sound follows the grip through idle and fades when motion
+  stops. A separate contact sounds once at full open or cutoff;
+  pausing partway or reaching locked idle does not trigger that contact.
 - Opening the throttle idle stop gives a bright click with a short rebound.
   The returning collar has a stronger second contact, including when
   advancing from cutoff to idle. Holding the release keeps the stop open.

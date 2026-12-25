@@ -103,7 +103,7 @@ elements["PNT_151"]	= default_2_position_tumb(_("AH6L_Rotor Brake Handle, ON/OFF
 
 
 --- VHF AN/ARC-186 control panel
-elements["PNT_90"] = default_2_position_tumb(_("ARC-186 Mode Switch, TR/OFF"),	devices.RADIO_1, device_commands.ARC186_mode,		90)
+elements["PNT_90"] = multiposition_switch(_("ARC-186 Mode: OFF / TR / DF"), devices.RADIO_1, device_commands.ARC186_mode, 90, 3, .5, false, 0, 6, false)
 elements["PNT_87"] = multiposition_switch(_("ARC-186 Frequency Mode Switch, PRE/MAN/EMER AM/EMER FM"),devices.RADIO_1, device_commands.ARC186_FreqMode, 87, 4, 1/3, true, 0, 3, false)
 elements["PNT_91"] = multiposition_switch(_("ARC-186 10MHz Selector Knob"),devices.RADIO_1, device_commands.ARC186_10MHz, 91, 13, 1/13, false, 0, 1, true)
 elements["PNT_92"] = multiposition_switch(_("ARC-186 1MHz Selector Knob"),devices.RADIO_1, device_commands.ARC186_1MHz, 92, 10, 1/10, false, 0, nil, true)
@@ -111,7 +111,11 @@ elements["PNT_93"] = multiposition_switch(_("ARC-186 0.1MHz Selector Knob"),devi
 elements["PNT_94"] = multiposition_switch(_("ARC-186 0.025MHz Selector Knob"),devices.RADIO_1, device_commands.ARC186_quartMHz, 94, 4, 1/4, false, 0, 1, true)
 elements["PNT_89"] = multiposition_switch(_("ARC-186 Channel Selector Knob"),devices.RADIO_1, device_commands.ARC186_chan, 89, 20, 1/20, false, 0, 1, true)
 elements["PNT_85"] = default_axis(_("ARC-186 Volume"),						devices.RADIO_1, device_commands.ARC186_vol,		85)
---elements["PNT_88"] = default_button(_("ARC-186 Load Button"), devices.RADIO_1, device_commands.ARC186_load, 88)
+elements["PNT_88"] = default_button(_("ARC-186 LOAD (animation only)"), devices.RADIO_1, device_commands.ARC186_load, 88)
+-- Keep each drum on its physical detents, including rapid tuning at the wrap.
+for _,arg in ipairs({89,91,92,93,94}) do
+    elements["PNT_"..arg].animation_speed = {12,12}
+end
 elements["PNT_86"] = switch_button_3pos_2(_("ARC-186 Squelch/Tone Switch, SQ DIS/NORM/TONE"), devices.RADIO_1, device_commands.ARC186_SquelchToneSw, 86)
 
 
@@ -133,7 +137,11 @@ elements["PNT_97"] = multiposition_switch(_("ARC-182 Channel Selector Knob"),dev
 elements["PNT_106"] = default_axis(_("ARC-210 Volume"), devices.RADIO_3, device_commands.ARC210_volume, 106)
 elements["PNT_107"] = multiposition_switch(_("ARC-210 Function: OFF/TEST/TR+G/TR/ADF/CHNG PRST (ZRO pull unsupported)"), devices.RADIO_3, device_commands.ARC210_function, 107, 6, 1/6, false, 1/6, 3, false)
 elements["PNT_110"] = multiposition_switch(_("ARC-210 Frequency Mode: AJ/M and AJ unsupported / MAR / PRST / MAN / 243 / 121"), devices.RADIO_3, device_commands.ARC210_freqMode, 110, 7, 1/6, false, 0, 3, false)
-elements["PNT_111"] = multiposition_switch(_("ARC-210 CHAN/FREQ: turn to tune selected digit/channel"), devices.RADIO_3, device_commands.ARC210_tune, 111, 20, .05, false, 0, 1, true)
+local encoder = default_button_axis(_("ARC-210 CHAN/FREQ: press to select digit, turn to tune"),
+    devices.RADIO_3, device_commands.ARC210_tunePush, device_commands.ARC210_tune, 911, 111)
+encoder.relative = {false, true}
+encoder.cycle = true
+elements["PNT_111"] = encoder
 elements["PNT_109"] = default_button(_("ARC-210 Cursor: select frequency digit"), devices.RADIO_3, device_commands.ARC210_cursor, 109)
 elements["PNT_108"] = default_button(_("ARC-210 Display: frequency/channel, AM/FM page"), devices.RADIO_3, device_commands.ARC210_page, 108)
 elements["PNT_112"] = default_button(_("ARC-210 LOAD: save preset in CHNG PRST; toggle AM/FM on modulation page"), devices.RADIO_3, device_commands.ARC210_load, 112)

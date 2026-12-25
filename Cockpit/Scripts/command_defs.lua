@@ -196,4 +196,5 @@ device_commands = { -- commands for lua
 	P_N2GovTrim = counter(), -- pilot collective: spring-loaded decrease/neutral/increase
 	CP_N2GovTrim = counter(), -- copilot collective; independent held-command ownership
 	ReignitionTest = counter(), -- momentary TEST; electrical demand follows argument 13
+	ARC210_tunePush = counter(), -- CHAN/FREQ press, independent of the cursor button
 }

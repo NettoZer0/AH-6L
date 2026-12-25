@@ -8,11 +8,12 @@ local mission=get_aircraft_mission_data('Radio')or{}
 local state=Core.new(mission[3]and mission[3].channels)
 local dev=GetSelf();local bus=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('ARC210','Radio_Bus_Voltage')
 local handles={}
-for _,name in ipairs({'ON','DISPLAY_ON','TUNED_HZ','MODULATION','TUNING_REVISION','DF_SELECTED','LINE1','LINE2'})do
+for _,name in ipairs({'ON','DISPLAY_ON','TUNED_HZ','MODULATION','TUNING_REVISION','DF_SELECTED','DF_NOISE','LINE1','LINE2'})do
     handles[name]=get_param_handle('ARC210_'..name)
     handles[name]:set(name=='LINE1'and'ARC-210 OFF'or name=='LINE2'and''or 0)
 end
 local commands={}
+commands[device_commands.ARC210_tunePush]='cursor'
 for _,key in ipairs({'volume','function','freqMode','tune','cursor','page','load','modulation','squelch'})do commands[device_commands['ARC210_'..key]]=key end
 make_default_activity(.1)
 local lastHz,lastMod,lastVolume,lastSquelch,lastOn
@@ -30,6 +31,7 @@ local function publish()
     handles.ON:set(on and 1 or 0);handles.TUNED_HZ:set(hz);handles.MODULATION:set(mod)
     handles.DISPLAY_ON:set(bus:get()>20 and state.mode~=0 and 1 or 0)
     handles.TUNING_REVISION:set(state.revision);handles.DF_SELECTED:set(state.mode==3 and 1 or 0)
+    handles.DF_NOISE:set(on and state.mode==3 and state.volume^3/(state.squelch and 6 or 1) or 0)
     handles.LINE1:set(first);handles.LINE2:set(second)
 end
 function post_initialize()
@@ -41,7 +43,10 @@ function post_initialize()
     publish()
 end
 function SetCommand(command,value)
-    local key=commands[command];if key then state:command(key,value);publish()end
+    local key=commands[command]
+    if not key or not state:command(key,value) then return end
+    if key=='tune' then GetDevice(0):set_argument_value(111,state.tuneIndex/20) end
+    publish()
 end
 function update()publish()end
 need_to_be_closed=false

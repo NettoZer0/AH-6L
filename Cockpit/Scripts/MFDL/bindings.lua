@@ -3,22 +3,24 @@
 -- NOT either MFD's child context. No default keys or direct service calls.
 local M={}
 local knobs={
-    MODE='MODE (OFF / NT / DAY)',SYM='SYM BRT (screen brightness)',
-    BRT='BRT (TGP camera brightness)',CONT='CONT (TGP camera contrast)',
+    MODE='MODE (OFF / NT / DAY)',SYM='SYM BRT (symbol brightness)',
+    BRT='BRT (display / TGP camera brightness)',CONT='CONT (display / TGP camera contrast)',
     PNL='PNL (bezel lighting)',
 }
+-- BRT must also reach the camera's 10% minimum on the TGP page.
+local axisMin={SYM=.15,BRT=.1}
 function M.hint(key)
-    if key=='SYM'then return 'MFD-L '..knobs.SYM..' - Scroll or drag'end
+    if axisMin[key]then return 'MFD-L '..knobs[key]..' - Scroll or drag'end
     if knobs[key]then return 'MFD-L '..knobs[key]..' - Left increase / right decrease'end
     return 'MFD-L '..key..' - See current on-screen label'
 end
 function M.clickable(row,command)
-    if row.key=='SYM'then
+    if axisMin[row.key]then
         -- Absolute wheel/drag axis like ARGUS. Keep the child model's picking
         -- box and follow changes made through DISPLAY or the input profile.
         return {
             class={class_type.LEV},hint=M.hint(row.key),device=1,action={command},
-            arg={row.argument},arg_value={1},arg_lim={{.15,1}},gain={.1},
+            arg={row.argument},arg_value={1},arg_lim={{axisMin[row.key],1}},gain={.1},
             relative={false},cycle=false,updatable=true,use_OBB=true,
         }
     end

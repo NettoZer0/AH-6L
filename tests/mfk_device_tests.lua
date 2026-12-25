@@ -6,6 +6,7 @@ local params,owners,rootCalls={},{},{}
 local function eq(a,b)assert(a==b,tostring(a)..' ~= '..tostring(b))end
 local function contains(s,part)assert(type(s)=='string'and s:find(part,1,true),tostring(s)..' lacks '..part)end
 local clock=0
+local north,east,yaw=0,0,0
 local function context(path,owner,clipboardOn)
     local e=setmetatable({},{__index=_G});e._G=e
     e.LockOn_Options={script_path=path}
@@ -24,8 +25,8 @@ local function context(path,owner,clipboardOn)
     e.get_plugin_option_value=function()return clipboardOn end
     e.get_model_time=function()return clock end
     e.get_base_data=function()return{
-        getSelfCoordinates=function()return 0,100,0 end,getSelfVelocity=function()return 0,0,0 end,
-        getHeading=function()return 0 end,getMagneticHeading=function()return 0 end}end
+        getSelfCoordinates=function()return north,100,east end,getSelfVelocity=function()return 0,0,0 end,
+        getHeading=function()return yaw end,getMagneticHeading=function()return 0 end}end
     e.get_mission_route=function()return{{x=10000,y=10000,name='MISSION',alt=100,alt_type='BARO'}}end
     e.get_terrain_related_data=function(kind)
         if kind=='Airdromes'then return{
@@ -149,7 +150,7 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     eq(updates.AH6LL_PNT_FOLD_HINGE,2)
     pose(0,1);pose(1,1)
     local knob=child.elements.AH6LL_PNT_SYM
-    contains(knob.hint,'screen brightness');contains(knob.hint,'Scroll')
+    contains(knob.hint,'symbol brightness');contains(knob.hint,'Scroll')
     eq(knob.class[1],child.class_type.LEV);eq(#knob.class,1)
     eq(knob.device,1);eq(knob.action[1],layout.raw_bases[side]+18);eq(knob.arg[1],967)
     eq(knob.relative[1],false);eq(knob.cycle,false);eq(knob.gain[1],.1)
@@ -159,22 +160,38 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     local function turn(value)
         nav.SetCommand(layout.semantic_base+(side-1)*#layout.controls+18,value)
     end
-    contains(child.elements.AH6LL_PNT_BRT.hint,'TGP camera')
-    eq(child.elements.AH6LL_PNT_BRT.class[1],child.class_type.BTN)
+    local brt=child.elements.AH6LL_PNT_BRT
+    contains(brt.hint,'TGP camera');contains(brt.hint,'Scroll or drag')
+    eq(brt.class[1],child.class_type.LEV);eq(#brt.class,1)
+    eq(brt.action[1],layout.raw_bases[side]+19);eq(brt.arg[1],968)
+    eq(brt.relative[1],false);eq(brt.cycle,false);eq(brt.gain[1],knob.gain[1])
+    eq(brt.arg_lim[1][1],.1);eq(brt.arg_lim[1][2],1)
+    eq(brt.stop_action,nil);eq(brt.use_release_message,nil)
+    local function turnBrt(value)
+        nav.SetCommand(layout.semantic_base+(side-1)*#layout.controls+19,value)
+    end
+    local function position()
+        local _,_,v=child.AH6LMFDL_DRAW()
+        return v
+    end
     local detents=dofile(scripts..'MFDL/rig.lua')[name].mode_detent_arguments
     local function check(mode,knob)
         local selector,position=child.AH6LMFDL_DRAW()
         eq(selector,detents[mode]);assert(math.abs(position-knob)<1e-9)
         local brightness=params[p..'SYM']
-        assert(math.abs(brightness+params[p..'DIM']-1)<1e-9)
+        local ink=params[m..'PAGE']==0 and 1 or params[p..'INK']
+        assert(math.abs(brightness-(1-params[p..'DIM'])*ink)<1e-9)
         eq(params[other..'DIM'],0)
         return brightness
     end
     eq(check('DAY',1),1)
     click(side,'MODE',-1)
+    tick();assert(check('NT',1)>.2 and check('NT',1)<1)
+    for i=1,10 do tick()end
     local night=check('NT',1);assert(night>0 and night<=.2)
-    click(side,'MODE');eq(check('DAY',1),1)
+    click(side,'MODE');for i=1,11 do tick()end;eq(check('DAY',1),1)
     click(side,'B1');click(side,'B4');click(side,'R1');click(side,'R2')
+    for i=1,11 do tick()end
     eq(check('NT',1),night);contains(params[p..'DISPLAY_INFO'],'NIGHT')
     click(side,'L2');assert(check('NT',.95)<night)
     click(side,'L1');eq(check('NT',1),night)
@@ -187,28 +204,61 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     for _,invalid in ipairs({0,-1,.14,1.01,0/0,math.huge})do
         turn(invalid);eq(check('NT',.15),previous)
     end
-    click(side,'R1');assert(check('DAY',.15)>previous)
+    click(side,'R1');for i=1,11 do tick()end;assert(check('DAY',.15)>previous)
     turn(.627);local partial=check('DAY',.627)
     turn(.83);assert(check('DAY',.83)>partial)
     turn(.627);eq(check('DAY',.627),partial)
     nav.SetCommand(knob.action[1],1);nav.SetCommand(knob.action[1],1)
     nav.SetCommand(knob.action[1],0);assert(check('DAY',.677)>partial)
-    click(side,'R3');eq(check('DAY',1),1)
+    click(side,'L6');eq(params[p..'BRT'],.95)
+    eq(position(),.95)
+    turnBrt(.1);eq(position(),.15)
+    turnBrt(.72);turnBrt(.462);eq(position(),.462)
+    for _,invalid in ipairs({0,-1,.09,1.01,0/0,math.huge})do
+        turnBrt(invalid);eq(position(),.462)
+    end
+    eq(params[other..'BRT'],1);eq(params[p..'SYM_KNOB'],.677)
+    nav.SetCommand(brt.action[1],1);nav.SetCommand(brt.action[1],0)
+    eq(position(),.512)
+    click(side,'R5');eq(params[p..'CONT'],.95);assert(params[p..'HAZE']>0)
+    click(side,'R6');eq(params[p..'COLR'],1);eq(params[other..'COLR'],0)
+    click(side,'R3');eq(check('DAY',1),1);eq(params[p..'COLR'],0)
+    click(side,'B3');click(side,'R1');click(side,'R4');eq(frame(side,'MAP_ON'),1)
+    click(side,'R5');eq(frame(3-side,'MAP_ON'),0)
+    north,east,yaw=-318321,635220,.65;tick()
+    eq(frame(side,'MAP_N'),north);eq(frame(side,'MAP_E'),east);eq(frame(side,'MAP_ANGLE'),0)
+    click(side,'R3');tick();eq(frame(side,'MAP_ANGLE'),-yaw)
+    north,east,yaw=0,0,0;tick()
+    eq(frame(side,'MAP_N'),0);eq(frame(side,'MAP_E'),0)
+    click(side,'R3');click(side,'R1')
+    click(side,'R4');eq(frame(side,'MAP_ON'),0)
     local decrease=3914+(side-1)*5
     nav.SetCommand(decrease,1);nav.SetCommand(decrease,0)
     local reduced=check('DAY',.95);assert(reduced<.95)
     click(side,'PNL',-1);eq(check('DAY',.95),reduced)
     click(side,'B3');eq(check('DAY',.95),reduced)
-    params[m..'UNFOLDED']=0;tick();turn(.45);eq(check('DAY',.95),reduced)
+    turnBrt(.745);eq(position(),.745);assert(check('DAY',.95)<reduced)
+    turnBrt(1);eq(check('DAY',.95),reduced)
+    params[m..'UNFOLDED']=0;tick();turn(.45);turnBrt(.5);eq(position(),1);eq(check('DAY',.95),reduced)
     params[m..'UNFOLDED']=1;tick()
-    params[m..'POWER']=0;tick();turn(.45);check('OFF',.95)
+    params[m..'POWER']=0;tick();turn(.45);turnBrt(.5);eq(position(),1);check('OFF',.95)
     params[m..'POWER']=1;tick();eq(check('DAY',.95),reduced)
     params.AH6LTGP_INSTALLED=1;params[m..'TGP']=1;click(side,'B2')
     local calls=#rootCalls
     turn(.5);assert(check('DAY',.5)<reduced)
     turn(1);eq(check('DAY',1),1);eq(#rootCalls,calls)
-    click(side,'BRT',-1);eq(rootCalls[calls+1][1],3966);eq(check('DAY',1),1)
+    params.AH6LCAMERA_BRIGHTNESS=65;eq(position(),.65)
+    turnBrt(.6);turnBrt(.55);turnBrt(.55)
+    eq(#rootCalls,calls+4);eq(rootCalls[calls+1][1],3966);eq(rootCalls[calls+4][2],0)
+    params.AH6LCAMERA_BRIGHTNESS=55;tick();eq(position(),.55)
+    turnBrt(.655);eq(#rootCalls,calls+8);eq(rootCalls[calls+5][1],3967)
+    eq(params[p..'BRT'],1);eq(check('DAY',1),1)
+    local decreaseBrt=3915+(side-1)*5
+    nav.SetCommand(decreaseBrt,1);nav.SetCommand(decreaseBrt,0)
+    eq(rootCalls[calls+9][1],3966);eq(#rootCalls,calls+10)
+    params[m..'TGP']=0;turnBrt(.25);eq(#rootCalls,calls+10);eq(params[p..'BRT'],1)
     params[m..'TGP']=0;params.AH6LTGP_INSTALLED=0;click(side,'B3');click(side,'PNL')
+    eq(position(),1)
 end
 
 -- Idle stays unobstructed on every main page; input/clipboard readiness is NOT

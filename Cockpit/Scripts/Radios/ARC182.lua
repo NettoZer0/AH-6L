@@ -20,7 +20,7 @@ dofile(LockOn_Options.script_path.."utilityFunctions.lua")
 --TODO: add LOAD mode to change presets in game
 
 dev = GetSelf()
-local update_time_step = 0.5 --update will be called once per second
+local update_time_step = 0.1
 make_default_activity(update_time_step)
 
 RadioBusVoltage=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('ARC182','Radio_Bus_Voltage')
@@ -46,6 +46,9 @@ local channelSelected = 1
 local testOn = false
 local radio2Channels = get_aircraft_mission_data("Radio")[2].channels
 local squelchOn = false
+local volume = 1
+local noise = get_param_handle('ARC182_DF_NOISE')
+noise:set(0)
 local switchOn = false
 local operatingMode = 0
 local modulation = 0
@@ -121,7 +124,8 @@ function SetCommand(command,value)
 		squelchOn = value == 1
 		dev:set_squelch(squelchOn)
 	elseif command == device_commands.ARC182_vol then
-		dev:set_volume(value)
+		volume = math.max(0, math.min(1,value))
+		dev:set_volume(volume)
 	--[[elseif command == Keys.COMM1ModeCW then
 		dev:performClickableAction(device_commands.ARC182_mode, 0.5)--TODO step through all options
 	elseif command == Keys.COMM1ModeCCW then
@@ -167,7 +171,9 @@ function SetCommand(command,value)
 end
 
 function update()
-	if RadioBusVoltage:get() > 20 and switchOn then
+	local on = RadioBusVoltage:get() > 20 and switchOn
+	noise:set(on and operatingMode==.75 and volume^3/(squelchOn and 6 or 1) or 0)
+	if on then
 		dev:set_on(true)
 		display_on:set(1)
 	else

@@ -52,8 +52,9 @@ function M.new(channels)
                 self.presets[self.channel]={hz=self.manual,mod=self.mod};self.message='SAVED'
             end
         elseif key=='tune'then
-            local index=math.floor(value/.05+.5)%20;local delta=(index-self.tuneIndex+10)%20-10
-            self.tuneIndex=index
+            -- Relative wheel and HOTAS pulses have no end stops.
+            local delta=value>0 and 1 or value<0 and -1 or 0
+            self.tuneIndex=(self.tuneIndex+delta)%20
             if delta~=0 then
                 if self.page==2 then self.mod=delta>0 and 1 or 0
                 elseif self.freqMode==3 and self.mode~=4 or self.page==1 then

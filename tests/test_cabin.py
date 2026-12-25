@@ -30,14 +30,17 @@ class CabinTests(unittest.TestCase):
         runtime = set(json.loads((ROOT/'Build/runtime.json').read_text())['files'])
         self.assertIn('Cockpit/Scripts/Systems/CabinAlerts.lua', runtime)
         self.assertIn('Cockpit/Scripts/Systems/SwitchClicks.lua', runtime)
+        self.assertIn('Cockpit/Scripts/Systems/ThrottleAudio.lua', runtime)
         click_gains = {'Contactor': .904, 'Toggle': .8193, 'ToggleDown': .8193, 'CautionTest': 1.4125,
                        'CutoffOpen': 1.1381, 'CutoffLock': 1.1914,
+                       'GripOpen': .65, 'GripClose': .65, 'GripStop': .85,
                        'ReignTest': .82, 'ReignReturn': .69, 'ReignTicks': .105}
         for name, gain in click_gains.items():
             definition = (ROOT/'Sounds/sdef'/f'AH6L_{name}.sdef').read_text()
             self.assertIn(f'gain = {gain}', definition.splitlines(), name)
         for suffix in ('Accessory','Burn','Contactor','CoreSweep','CoreWhine','DriveWhine','GasFlow','GearMesh','Igniter','Inverter','LightOff',
                         'Toggle','ToggleDown','CautionTest','CutoffOpen','CutoffLock','TailRotor','BladeWashInt',
+                        'GripOpen','GripClose','GripStop',
                        'ReignTest','ReignReturn','ReignTicks',
                        'Pump','StarterMotor','StarterRelay','Turbine','EngineWarning'):
             name = 'AH6L_'+suffix
@@ -257,10 +260,31 @@ class CabinTests(unittest.TestCase):
         for toggle in (up, down):
             self.assertLess(power([sum(toggle[i:i+48])/48 for i in range(len(toggle)-47)]), .05*power(toggle))
         opened, locked = samples('CutoffOpen'), samples('CutoffLock')
+        left, right, stop = samples('GripOpen'), samples('GripClose'), samples('GripStop')
+        self.assertNotEqual(left, right)
+        def mixed_peak(name, data):
+            text = (ROOT/'Sounds/sdef'/f'AH6L_{name}.sdef').read_text()
+            return float(re.search(r'(?m)^gain = ([\d.]+)', text)[1]) * max(map(abs, data))
+
+        for name, rub in (('GripOpen', left), ('GripClose', right)):
+            self.assertGreater(len(rub), 48000)
+            # Initial turn followed by quieter continuous friction.
+            self.assertGreater(power(rub[:16000]), 2 * power(rub[16000:]))
+            self.assertLess(mixed_peak(name, rub), .85 * mixed_peak('GripStop', stop))
+            # Limit rapid level fluctuations in the sustained rub: the central
+            # 90% of 10 ms windows should span less than 3 dB.
+            levels = sorted(power(rub[i:i+480]) for i in range(16800, len(rub)-1440, 480))
+            self.assertLess(levels[int(.95*len(levels))], 2 * levels[int(.05*len(levels))])
+        self.assertLess(len(stop), 6000)
+        self.assertLess(power(stop[-480:]), .005 * power(stop[:960]))
         # Relative high-frequency content at 48 kHz, independent of gain.
         # Preserve the metallic toggle edge and the brighter spring return.
         def brightness(data):
             return power([b-a for a,b in zip(data,data[1:])])/power(data)
+        # Keep the rounded low-mid character through the grip crossfade.
+        for rub in (left, right):
+            for section in (rub[:16000], rub[16800:]):
+                self.assertTrue(.0025 < brightness(section) < .0075)
         self.assertTrue(.3 < brightness(click) < .65 < brightness(opened) < brightness(locked))
         self.assertTrue(.8 < brightness(up) < 1 < brightness(down))
         press = samples('CautionTest')

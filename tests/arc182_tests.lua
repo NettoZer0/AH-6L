@@ -26,7 +26,7 @@ local function scenario(birth)
         if path == "mock/Radio.lua" or path == "mock/mission_prepare.lua" then return end
         local chunk = assert(realLoadfile(path)); setfenv(chunk, env); return chunk()
     end
-    env.make_default_activity = function(dt) assert(dt == .5) end
+    env.make_default_activity = function(dt) assert(dt == .1) end
     env.get_aircraft_mission_data = function(name)
         assert(name == "Radio")
         return {[2]={channels=channels}}

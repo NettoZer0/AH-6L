@@ -6,6 +6,17 @@ local ops=loader();assert(type(ops)=='table'and ops.version_gate==true and ops.h
 assert(ops.panel_input_version==1 and type(ops.normalize_panel_input)=='function','Matched radio panel input API required')
 local radios={17,18,24}
 local arc186=dofile(LockOn_Options.script_path..'Radios/ARC186Band.lua')
+local df186=get_param_handle('ARC186_DF_SELECTED')
+local noise=dofile(LockOn_Options.script_path..'Radios/ADFNoise.lua')
+local function audio(fn,...)
+    local ok,err=pcall(fn,...)
+    if not ok then
+        -- An unavailable sound backend must not take down the radio router.
+        pcall(noise.stop)
+        noise=nil
+        log.write('AH6L_DF',log.ERROR or 1,tostring(err))
+    end
+end
 local schema=dofile(root..'bridge_schema.lua')
 local ptt=dofile(root..'ptt_router.lua').new(function(action,id,reason)
     log.write('AH6L_PTT',log.INFO or 3,'phase=event action='..action..' device_id='..id..' reason='..reason..' native_voice_started=false')
@@ -53,7 +64,7 @@ local function availability()
                 if type(radio.get_commanded_frequency)~='function'then return false,'RADIO_FREQUENCY_API_MISSING' end
                 local hz,_,tx=arc186.channel(radio:get_commanded_frequency())
                 if not hz then return false,'ARC186_INVALID_CHANNEL' end
-                if not tx then return false,'ARC186_RECEIVE_ONLY' end
+                if not tx or df186:get()==1 then return false,'ARC186_RECEIVE_ONLY' end
             end
             return true
         end)
@@ -93,13 +104,16 @@ local ticks=0
 report('observer_script_loaded','stock_runtime_panel')
 function post_initialize()
     original_post();report('observer_post_initialize','stock_runtime_panel')
+    if noise then audio(noise.initialize) end
     dev:listen_command(schema.command_ptt);dev:listen_command(schema.command_menu)
     dev:listen_command(schema.command_menu_radio1);dev:listen_command(schema.command_menu_radio2)
     dev:listen_command(schema.command_menu_radio3)
     availability();publish(true);state_record('initialized')
 end
 function update()
-    mixer:set_power(RadioBusVoltage:get()>20)
+    local powered=RadioBusVoltage:get()>20
+    mixer:set_power(powered)
+    if noise then audio(noise.update,mixer:snapshot(),powered) end
     original_update();ticks=ticks+1;availability();publish(true)
     if pending_menu then
         local id=pending_menu.id
@@ -145,6 +159,7 @@ function SetCommand(command,value)
     else return original_command(command,value)end
 end
 function release()
+    if noise then audio(noise.stop) end
     pending_menu=nil;ptt:shutdown();state_record('released');pcall(publish,false)
 end
 need_to_be_closed=false

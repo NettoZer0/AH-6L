@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>AH-6L · Sound Composer</title>
+  <style>/* style.css */</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <defs>
+    <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m4-9v14M10 2v20m4-15v10m4-12v14m4-9v4"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.7q0-2.2 2-1L21 11q1.7 1 0 2L8 20.3q-2 1.2-2-1Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="M3 12V9q0-4 4-4h13l-3-3m3 3-3 3M21 12v3q0 4-4 4H4l3 3m-3-3 3-3"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v3M3 19h16l3-8H6z"/></symbol>
+    <symbol id="magnifier" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="undo" viewBox="0 0 24 24"><path d="M4 9h11a5 5 0 0 1 0 10H9M9 4 4 9l5 5"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+    <symbol id="mix" viewBox="0 0 24 24"><path d="M4 3v10m0 4v4M12 3v4m0 4v10M20 3v10m0 4v4M1 13h6v4H1zM9 7h6v4H9zM17 13h6v4h-6z"/></symbol>
+    <symbol id="library" viewBox="0 0 24 24"><path d="M4 4v16M9 4v16m5-16 6 16"/></symbol>
+    <symbol id="grip" viewBox="0 0 24 24"><path d="m3 16 13-13 5 5-13 13zM6 13l5 5m2-12 5 5M9 10l2 2m1-5 2 2"/></symbol>
+    <symbol id="switch" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="15.5" cy="12" r="2.5"/></symbol>
+    <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+    <symbol id="power" viewBox="0 0 24 24"><path d="M12 2v10M6 6a9 9 0 1 0 12 0"/></symbol>
+    <symbol id="engine" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.5"/><path d="M14 10l2-6m-6 6L4 8m6 6-2 6m6-6 6 2"/></symbol>
+    <symbol id="rotor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="m12 10-3-8h4l-1 8m0 4 3 8h-4l1-8M10 12l-8 3v-4l8 1m4 0 8-3v4l-8-1"/></symbol>
+    <symbol id="cabin" viewBox="0 0 24 24"><path d="M3 15v-4a9 9 0 0 1 18 0v4M3 13h4v7H5q-2 0-2-2zm18 0h-4v7h2q2 0 2-2z"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+  </defs>
+</svg>
+<header>
+  <button id="openLibrary" aria-label="Show library"><svg><use href="#library"/></svg></button>
+  <div class="brand"><svg><use href="#wave"/></svg>AH-6L</div>
+  <h1>Sound Composer</h1>
+  <span class="spacer"></span>
+  <span id="saved"></span>
+  <button id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg><use href="#undo"/></svg></button>
+  <button id="redoBtn" title="Redo (Ctrl+Y)" aria-label="Redo"><svg><use href="#undo"/></svg></button>
+  <button id="importBtn" class="outlined" title="Load a mix JSON file"><svg><use href="#folder"/></svg><span>Import</span></button>
+  <input id="file" hidden type="file" accept=".json,application/json">
+  <button id="exportBtn" class="primary"><svg><use href="#download"/></svg>Export<span> mix</span></button>
+</header>
+<div class="workspace">
+  <button id="shade" aria-label="Close library"></button>
+  <aside>
+    <div class="libraryHeading"><h2>Sound library</h2><span id="count"></span><button id="hideLibrary" aria-label="Hide library"><svg><use href="#close"/></svg></button></div>
+    <label class="search"><svg><use href="#magnifier"/></svg><input id="search" type="search" placeholder="Search sounds" aria-label="Search sounds"></label>
+    <div id="groups"></div>
+    <button id="helpBtn"><svg><use href="#info"/></svg>Guide &amp; shortcuts</button>
+  </aside>
+  <main>
+    <div class="sceneBar">
+      <div>
+        <div class="eyebrow">Listening scene</div>
+        <label class="sceneSelect"><span id="sceneName"></span><svg><use href="#chevron"/></svg><select id="scene" aria-label="Listening scene"></select></label>
+      </div>
+      <div id="speedBlock"><span>Grip speed</span><div id="speed" class="segments"></div></div>
+      <div id="views" class="segments" aria-label="Listening position" hidden></div>
+      <span id="sceneNote"></span>
+    </div>
+    <section class="console">
+      <div class="transport">
+        <button id="playBtn" class="primary" title="Play / pause (Space)" aria-label="Play"><svg><use href="#play"/></svg></button>
+        <button id="stopBtn" title="Stop and rewind (Esc)" aria-label="Stop"><svg><use href="#stop"/></svg></button>
+        <button id="repeatBtn" title="Loop scene (L)" aria-label="Loop scene" aria-pressed="true"><svg><use href="#repeat"/></svg></button>
+        <div class="clock"><span id="elapsed">00:00.0</span> <span class="total">/ <span id="duration"></span></span></div>
+        <div class="spacer"></div>
+        <div class="segments" id="compare" aria-label="Compare gains">
+          <button id="original" title="Listen with the original gains (A)">Original</button>
+          <button id="edited" title="Listen with edited gains (B)">My mix</button>
+        </div>
+        <button id="resetBtn" title="Reset this scene" aria-label="Reset this scene"><svg><use href="#reset"/></svg></button>
+      </div>
+      <div id="linked" hidden></div>
+      <div class="tracksHead">
+        <div><svg><use href="#mix"/></svg><button id="trackCount" disabled></button><span class="spacer"></span><span>Gain · dB</span></div>
+        <div id="ruler" aria-label="Seek in scene" role="slider" tabindex="0" aria-valuemin="0" aria-valuenow="0"></div>
+      </div>
+      <div id="trackArea">
+        <div id="rows"></div>
+        <div id="cursor"></div>
+      </div>
+      <div class="master">
+        <div class="masterControls">
+          <svg><use href="#speaker"/></svg><strong>Master</strong>
+          <input type="range" id="volume" min="-48" max="6" step=".5" aria-label="Master output dB">
+          <output id="masterValue" for="volume"></output>
+        </div>
+        <div class="meter">
+          <div class="meterLines">
+            <div>L <div class="bar"><i></i></div></div>
+            <div>R <div class="bar"><i></i></div></div>
+            <div class="scale"><span>−48</span><span>−36</span><span>−24</span><span>−12</span><span>0</span></div>
+          </div>
+          <button id="peak" title="Clear peak hold">−∞ dB</button>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <span id="hint">Click the timeline to seek · Double-click a fader to reset</span>
+      <button id="changes"></button>
+    </footer>
+  </main>
+</div>
+<dialog id="dialog">
+  <div class="modalHeading"><h2 id="dialogTitle"></h2><button id="dismiss" aria-label="Close dialog"><svg><use href="#close"/></svg></button></div>
+  <div id="dialogBody"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const bank = /* sounds */;
+/* scenes.js */
+/* audio.js */
+/* composer.js */
+</script>
+</body>
+</html>

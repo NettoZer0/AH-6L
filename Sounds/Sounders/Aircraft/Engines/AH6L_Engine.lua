@@ -191,6 +191,9 @@ local STRUCTURE_TRIM = .18
 local CORE_TRIM = 10^(6/20)
 local RUN_GAIN = 2.94
 local MAX_LIVE_GAIN = 2.95
+-- Leave room for DCS weapon audio at the crew seats. The listener hears
+-- both world and local loops, so trim them together after the limiter.
+local COCKPIT_MACHINERY_GAIN = 10^(-6/20)
 
 local function strike(source,pitch,gain)
     if not source then return end
@@ -334,7 +337,12 @@ function engine:controlSound(source, pitch, gain, groupGain)
     end
     ED_AudioAPI.setSourcePitch(source, math.max(0.05, pitch))
     -- Apply the group gain after the stop threshold to preserve onset timing.
-    ED_AudioAPI.setSourceGain(source, math.min(MAX_LIVE_GAIN, gain * (groupGain or 1)))
+    local level = math.min(MAX_LIVE_GAIN, gain * (groupGain or 1))
+    local s = self.cockpit
+    if self.inCockpit and source ~= s.Inverter and source ~= s.Pump and source ~= s.Igniter then
+        level = level * COCKPIT_MACHINERY_GAIN
+    end
+    ED_AudioAPI.setSourceGain(source, level)
     if not ED_AudioAPI.isSourcePlaying(source) then
         ED_AudioAPI.playSourceLooped(source)
     end

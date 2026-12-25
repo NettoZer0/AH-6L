@@ -9,6 +9,7 @@ local function scene(file,side)
     local e=setmetatable({},{__index=_G});e._G=e
     e.LockOn_Options={script_path=scripts,common_script_path='MOCK_COMMON/'}
     e.AH6LMFD_SIDE=side;e.METERS=1;e.SetScale=function()end
+    e.get_terrain_related_data=function()return 'Caucasus'end
     e.fontdescription_cmn={font_general_loc={default={96,146}}}
     e.h_clip_relations={COMPARE=1,REWRITE_LEVEL=2,INCREASE_IF_LEVEL=3}
     e.MakeMaterial=function(_,color)return color end
@@ -58,7 +59,14 @@ local function checkDimmer(elements,byName,side,mirror,tgp)
             if e.material then last[e.level]=e end
             for _,c in ipairs(e.controllers or{})do
                 if c[1]=='opacity_using_parameter'then
-                    eq(e.name,display..'DIM_'..e.level) -- no extra attenuation on individual layers
+                    local channel=e.element_params[c[2]+1]
+                    if channel==p..'INK' then
+                        assert(not tgp and e.change_opacity and not e.name:find('HSI_'))
+                    elseif channel==p..'HAZE' then
+                        assert(not tgp);eq(e.name,display..'HAZE_'..e.level)
+                    elseif channel=='AH6LNAV_'..side..'_MAP_SHADE' then
+                        assert(not tgp);eq(e.level,8);eq(e.h_clip_relation,1)
+                    else eq(e.name,display..'DIM_'..e.level) end
                 end
             end
         end
@@ -88,6 +96,25 @@ for side,name in ipairs({'PILOT','COPILOT'})do
     local elements,byName=scene('TGP/screen_page.lua',side-1)
     local p='AH6LMFDL_'..name..'_';local m='AH6LMFD_'..name..'_'
     checkDimmer(elements,byName,name,'',false)
+    local nav='AH6LNAV_'..name..'_'
+    local chart=assert(byName[nav..'CHART_SHADE'])
+    near(chart.vertices[1][1],-.1016);near(chart.vertices[3][1],.1016)
+    near(yPosition(chart,byName)+chart.vertices[1][2],-.0762)
+    near(yPosition(chart,byName)+chart.vertices[3][2],.0762)
+    local counts,finished={},false
+    for _,e in ipairs(elements)do
+        if e==chart then finished=true end
+        if e.name==m..'NAV_HSD_TITLE' then assert(finished) end
+        if e.kind=='ceTexPoly' and e.name:find(nav..'CHART_',1,true) then
+            assert(not finished);eq(e.h_clip_relation,1);eq(e.level,8)
+            local i=tonumber(e.name:match('CHART_(%d+)_'))
+            counts[i]=(counts[i] or 0)+1
+            local scale=math.abs(byName[e.parent_element].controllers[2][3])
+            local distance=(e.controllers[1][4]-e.controllers[1][3])*.5*scale-e.vertices[2][1]
+            assert(distance>=math.sqrt(.1016^2+.0802^2)-1e-9,'Rotated chart may leave a blank corner')
+        end
+    end
+    for i=1,6 do eq(counts[i],i<=4 and 1649 or 237)end
     eq(byName[m..'VSD_SKY'].level,9);eq(byName[m..'VSD_GROUND'].level,9)
     local pad=assert(byName[p..'SCRATCH_ROOT'])
     assert(param(pad,'AH6LMFK_SCRATCH_AVAILABLE'))

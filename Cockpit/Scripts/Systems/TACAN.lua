@@ -8,6 +8,53 @@ local dev = GetSelf()
 local mainPanelDev = GetDevice(0)
 local sensor_data = get_base_data()
 local Terrain = require('terrain')
+local Beacon=dofile(LockOn_Options.script_path..'Radios/BeaconNavigation.lua')
+local tracks,lookup={},nil
+local bandY=get_param_handle('AH6L_TCN_Y')
+local channelDisplay=get_param_handle('AH6L_TCN_CHANNEL')
+local mobile=get_param_handle('AH6L_TCN_MOBILE')
+local arc186=get_param_handle('ARC186_TUNED_HZ')
+local arcOn=get_param_handle('ARC186_ON')
+local loc={}
+for _,key in ipairs({'SELECTED','VALID','HZ','BEARING','IDENT','ANGLE','CROSS'}) do
+    loc[key]=get_param_handle('AH6L_LOC_'..key)
+end
+-- The two receivers share terrain data only. The localizer uses ARC-186
+-- power and tuning, independently of the TACAN knob and breaker.
+local function localizer()
+    local hz=arc186:get()
+    local selected=arcOn:get()==1 and Beacon.locChannel(hz)
+    local hit=selected and Beacon.localizer(beacons,hz,{sensor_data.getSelfCoordinates()},Terrain.isVisible)
+    loc.SELECTED:set(selected and 1 or 0);loc.HZ:set(hz or 0)
+    loc.VALID:set(hit and 1 or 0);loc.IDENT:set(hit and hit.ident or ' ')
+    loc.ANGLE:set(hit and hit.angle or 0);loc.CROSS:set(hit and hit.cross or 0)
+    loc.BEARING:set(hit and math.deg(hit.grid+sensor_data.getMagneticHeading()+sensor_data.getHeading())%360 or -1)
+end
+local function note(text)
+    if log and log.write then log.write('AH6L_TCN',log.INFO or 3,text) end
+end
+local function loadMission()
+    if not safe_do_mission_file then dofile(LockOn_Options.common_script_path..'tools.lua') end
+    local ok,env=safe_do_mission_file('mission')
+    if not ok or not env or not env.mission then return end
+    tracks=Beacon.mission(env.mission)
+    if #tracks>0 then
+        local open=package.loadlib(LockOn_Options.script_path..'../../bin/StockADF.dll','luaopen_StockADF')
+        local api=open and open()
+        if api and api.read_only and api.version_gate and api.beacon_position then
+            local reported={}
+            lookup=function(group,id,slot)
+                local pos,reason=api.beacon_position(group,id,slot)
+                local status=pos and 'available' or reason or 'unavailable'
+                if not reported[status] then
+                    note('Mission position: '..status);reported[status]=true
+                end
+                return pos
+            end
+        end
+        note('mission groups='..#tracks..' position service='..type(lookup))
+    end
+end
 local DCbusVoltage=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('TACAN')
 
 -- AN/ARN-154(V) TACAN via F-3849 control panel
@@ -52,7 +99,8 @@ function post_initialize()
 			f()
 		end
 	end
-	
+    local success=pcall(loadMission)
+    if not success then note('Mission beacon data unavailable') end
 end
 
 
@@ -69,31 +117,22 @@ function SetCommand(command,value)
 end
 
 
-function getTACAN_BearingRange()
-    local selfx, selfy, selfz = sensor_data.getSelfCoordinates()
-    
-    for k,bcn in pairs(beacons) do        		
-        if TACANchannel == bcn.channel or getTACANFrequency(TACANchannel, 'X') == bcn.frequency then	
-            if bcn.type == BEACON_TYPE_TACAN or bcn.type == BEACON_TYPE_VORTAC then
-			
-				local hasLOS = Terrain.isVisible(selfx,selfy,selfz,bcn.position[1],bcn.position[2]+15,bcn.position[3])
-				local beaconRange = math.sqrt((bcn.position[1] - selfx)^2 + (bcn.position[2] - selfy)^2 + (bcn.position[3] - selfz)^2)
-				
-                if beaconRange < 370000 and hasLOS then -- TACAN beacon range is about 370km(200nm)
-					local magVariation = sensor_data.getMagneticHeading()*degrees_per_radian -(360-sensor_data.getHeading()*degrees_per_radian)
-					local beaconBearing = math.deg(math.atan2((bcn.position[3]-selfz),(bcn.position[1]-selfx))) %360 + magVariation
-					if beaconBearing < 0 then beaconBearing = beaconBearing + 360 end--fix wrap-around from magVar
-					if beaconBearing > 360 then beaconBearing = beaconBearing - 360 end
-					
-                    return beaconBearing, beaconRange/nm2meter, bcn.callsign
-				else
-					return -1, -1, " "
-                end
-            end           
-        end
+local lastMobile=false
+local function getTACAN_BearingRange()
+    local band=bandY:get()==1 and 'Y' or 'X'
+    local hz=TACANchannel>=1 and TACANchannel<=126 and getTACANFrequency(TACANchannel,band)
+    local hit=Beacon.tacan(beacons,tracks,TACANchannel,band,hz,get_model_time(),lookup,
+        {sensor_data.getSelfCoordinates()},Terrain.isVisible)
+    local moving=hit and hit.mobile or false
+    if moving~=lastMobile then
+        note(moving and 'Tracking mission TACAN '..TACANchannel..band or 'Mission signal lost')
+        lastMobile=moving
     end
-
-    return -1, -1, " "
+    mobile:set(moving and 1 or 0)
+    if not hit then return -1,-1,' ' end
+    local grid=math.deg(hit.grid)
+    return (grid+math.deg(sensor_data.getMagneticHeading()+sensor_data.getHeading()))%360,
+        hit.distance/nm2meter,hit.ident,grid
 end
 
 local function calculateTTG(range, bearing)
@@ -135,6 +174,7 @@ local function calculateTTG(range, bearing)
 end
 
 function update()
+    localizer()
 
 	-- animate number dials
 	mainPanelDev:set_argument_value(324,channelOnes/10)
@@ -146,14 +186,20 @@ function update()
 		mainPanelDev:set_argument_value(325,channelTens/100)
 	end
 
+    channelDisplay:set(TACANchannel)
+    local gridBearing
 	local volts = DCbusVoltage:get()
 	local powered = type(volts)=="number" and volts==volts and volts<math.huge and volts>=18
 	if powered and TACANvolume>0.1 then -- DC supply plus local power/volume control
-		local TCNbearing, TCNrange, ID = getTACAN_BearingRange()
+		local TCNbearing, TCNrange, ID, grid = getTACAN_BearingRange()
+        gridBearing=grid
 		TACAN_IDENT:set(ID)
 		tacanRange:set(TCNrange)
 		tacanBearing:set(TCNbearing)
 	else
+        if #tracks>0 then Beacon.advance(tracks,get_model_time(),lookup) end
+        lastMobile=false
+        mobile:set(0)
 		TACAN_IDENT:set(" ")
 		tacanRange:set(-1)
 		tacanBearing:set(-1)
@@ -161,7 +207,7 @@ function update()
 
 	local TCNHour, TCNMin, TCNSec = 0,0,0
 	if powered and TACANvolume>0.1 and tacanRange:get()>=0 then
-		TCNHour, TCNMin, TCNSec = calculateTTG(tacanRange:get(), tacanBearing:get())
+		TCNHour, TCNMin, TCNSec = calculateTTG(tacanRange:get(), gridBearing)
 	end
 	TACAN_TTG_Hour:set(TCNHour)
 	TACAN_TTG_Min:set(TCNMin)

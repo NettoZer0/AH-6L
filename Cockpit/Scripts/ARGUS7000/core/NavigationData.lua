@@ -23,6 +23,7 @@ function M.point(T,x,z)
     return p
 end
 function M.route(raw,T)
+    if type(raw)=='table' and type(raw.points)=='table' then raw=raw.points end
     local out={};local rejected=0;local gap=false
     for _,id in ipairs(M.keys(raw)) do
         local r=raw[id]

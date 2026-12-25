@@ -10,6 +10,7 @@ function M.new(N,route,facilities)
     function s:resetInputs() self.pressed={};self.auxTaps=0 end
     function s:resetSequence(status) self.sequenceSample=nil;self.sequenceStatus=status or 'SAMPLING' end
     function s:waypoint(delta)
+        self.resetOrigin=nil
         if #self.route>0 then self.active=math.max(1,math.min(#self.route,self.active+delta)) end
         self.arrCenter=nil
         -- Give deliberate manual selection time to take effect even in AUTO.
@@ -44,6 +45,8 @@ function M.new(N,route,facilities)
             if button=='DEP' then self:waypoint(-1)
             elseif button=='ENR' then self:waypoint(1)
             elseif button=='ARR' then self.source=self.source=='GPS' and 'TACAN' or 'GPS'
+            elseif button=='SEL' then self.resetRequested=true
+            elseif button=='INFO' then self.bandY=not self.bandY
             elseif button=='AUX' then self.menu=false end
             return
         end
@@ -204,8 +207,9 @@ function M.new(N,route,facilities)
         result.valid=true;result.distance=distance/N.NM;result.label=dest.label
         if N.finite(own.magOffset) then result.bearing=math.deg(N.wrap(bearing+own.magOffset)) end
         if own.speed and own.speed>=2.5 then result.ete=distance/own.speed end
-        local previous=self.route[self.active-1]
-        if previous and not dest.breakBefore then
+        local reset=self.resetOrigin and self.resetOrigin.dest==dest and self.resetOrigin
+        local previous=reset or self.route[self.active-1]
+        if previous and (reset or not dest.breakBefore) then
             local cross,along,length,course=N.leg(previous,dest,own)
             if cross then
                 result.cross=cross/N.NM;result.course=course;result.along=along;result.length=length
@@ -283,7 +287,8 @@ function M.new(N,route,facilities)
                     else f.limited=true end
                 end
             end
-            if self.active>1 and self.route[self.active] and not self.route[self.active].breakBefore then line(self.route[self.active-1],self.route[self.active],'route') end
+            if self.resetOrigin and self.resetOrigin.dest==dest then line(self.resetOrigin,dest,'route')
+            elseif self.active>1 and self.route[self.active] and not self.route[self.active].breakBefore then line(self.route[self.active-1],self.route[self.active],'route') end
             for i=2,#self.route do if i~=self.active and not self.route[i].breakBefore then line(self.route[i-1],self.route[i],'route') end end
         end
         local candidates={}

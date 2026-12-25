@@ -13,15 +13,32 @@ ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('cockpit_breakers', ROOT/'Assets/Tools/cockpit_breakers.py')
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
+spec = importlib.util.spec_from_file_location('cockpit_radios', ROOT/'Assets/Tools/cockpit_radios.py')
+radios = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(radios)
 
 
 class BreakerPanelChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.layout = json.loads(builder.LAYOUT.read_text())
-        cls.current = (ROOT/'Cockpit/Shapes/cockpit_AH-6L.edm').read_bytes()
+        cls.runtime = (ROOT/'Cockpit/Shapes/cockpit_AH-6L.edm').read_bytes()
+        cls.current = radios.strip(cls.runtime)
         cls.base = builder.original(cls.current, cls.layout)
         cls.generated, cls.measurements = builder.build(cls.base, cls.layout)
+
+    def test_radio_tracks_over_exact_breaker_model(self):
+        self.assertEqual(radios.animate(self.generated), self.runtime)
+        offset = radios.end(self.runtime, radios.MODE)+256
+        self.assertEqual(struct.unpack_from('<II', self.runtime, offset), (90, 3))
+        keys = [struct.unpack_from('<5d', self.runtime, offset+8+i*40) for i in range(3)]
+        self.assertEqual([k[0] for k in keys], [0, .5, 1])
+        for a, b in zip(keys, keys[1:]):
+            self.assertAlmostEqual(sum(x*y for x, y in zip(a[1:], b[1:])), math.cos(math.pi/8), places=5)
+        offset = radios.end(self.runtime, radios.TUNE)+248
+        self.assertEqual(struct.unpack_from('<III', self.runtime, offset), (1, 911, 2))
+        self.assertAlmostEqual(math.hypot(*struct.unpack_from('<3d', self.runtime, offset+52)), .0015, places=6)
+        self.assertEqual(struct.unpack_from('<III', self.runtime, offset+76), (1, 111, 5))
 
     def test_append_only_model_and_generated_lua_match(self):
         self.assertEqual(self.current, self.generated)

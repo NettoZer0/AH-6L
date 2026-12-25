@@ -1,0 +1,5 @@
+wave = "Effects/AH6L_ADFStatic"
+inner_radius = 10
+outer_radius = 100
+attack = 0.025
+gain = 0.55
