@@ -34,7 +34,7 @@ class CabinTests(unittest.TestCase):
         click_gains = {'Contactor': .904, 'Toggle': .8193, 'ToggleDown': .8193, 'CautionTest': 1.4125,
                        'CutoffOpen': 1.1381, 'CutoffLock': 1.1914,
                        'GripOpen': .65, 'GripClose': .65, 'GripStop': .85,
-                       'ReignTest': .82, 'ReignReturn': .69, 'ReignTicks': .105}
+                       'ReignTest': .82, 'ReignReturn': .69, 'ReignTicks': .105, 'Igniter': 1.0}
         for name, gain in click_gains.items():
             definition = (ROOT/'Sounds/sdef'/f'AH6L_{name}.sdef').read_text()
             self.assertIn(f'gain = {gain}', definition.splitlines(), name)
@@ -57,11 +57,21 @@ class CabinTests(unittest.TestCase):
                     self.assertTrue(any(data))
                     self.assertLess(abs(int.from_bytes(data[:2],'little',signed=True) -
                                         int.from_bytes(data[-2:],'little',signed=True)), 32)
-                    if suffix == 'Igniter':
-                        # Keep the exciter well below the starter, without sharp impulses.
-                        pulse = struct.unpack(f'<{len(data)//2}h', data)
-                        self.assertLess(max(map(abs, pulse)), 330)
-                        self.assertLess(max(abs(b-a) for a, b in zip(pulse, pulse[1:])), 50)
+
+    def test_cranking_igniter_ticks(self):
+        with wave.open(str(ROOT/'Sounds/Effects/AH6L_Igniter.wav')) as sound:
+            self.assertEqual(sound.getparams()[:4], (1, 2, 48000, 19200))
+            tick = struct.unpack('<19200h', sound.readframes(19200))
+        peak = max(map(abs, tick))
+        self.assertGreater(peak, 12000)
+        self.assertLess(peak, 25000)
+        self.assertFalse(any(tick[:480]) or any(tick[2400:]))
+        # Preserve the approved average level and the bright piezo edge.
+        energy = sum(x*x for x in tick)
+        level = 10 * math.log10(energy / (len(tick) * 32768**2))
+        self.assertAlmostEqual(level, -38.96, delta=.1)
+        treble = sum((b-a)**2 for a, b in zip(tick, tick[1:]))
+        self.assertGreater(treble, .5*energy)
 
     def test_sound_inventory(self):
         runtime = set(json.loads((ROOT/'Build/runtime.json').read_text())['files'])
@@ -315,14 +325,21 @@ class CabinTests(unittest.TestCase):
         self.assertTrue(1 < contact_ratio(opened) < 2)
         self.assertTrue(.15 < contact_ratio(locked) < .4)
 
-        # The pressure pulse gives way to a sustained rush, then dies away.
+        # The pressure pulse and rumble give way to a quieter, brighter
+        # rush while the separate N1-driven gas flow builds.
         catch = samples('LightOff')
-        self.assertGreaterEqual(len(catch), 3 * 48000)
+        self.assertEqual(len(catch), round(6.4 * 48000))
         pulse = power(catch[:9600])
         swell = power(catch[24000:48000])
         self.assertGreater(pulse, 3000**2)
         self.assertGreater(swell, pulse)
         self.assertGreater(power(catch[96000:120000]), .3 * swell)
+        body = catch[3*48000:4*48000]
+        rush = catch[4*48000:5*48000]
+        self.assertGreater(power(body), .25 * swell)
+        self.assertTrue(.05 * swell < power(rush) < power(body))
+        self.assertGreater(brightness(rush), 2 * brightness(body))
+        self.assertLess(power(catch[5*48000:]), .1 * power(rush))
         self.assertLess(power(catch[-24000:]), .01 * swell)
 
     def test_avionics_door_fit_and_alerts(self):

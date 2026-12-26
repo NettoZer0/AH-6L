@@ -11,9 +11,12 @@ local toggles = {
 local bus = get_param_handle("DC_Bus_Voltage")
 local testActive = get_param_handle("ENG_REIGN_TEST_ACTIVE")
 local cranking = get_param_handle("ENG_STARTER_ENGAGED")
+local ignition = get_param_handle("ENG_IGNITER_POWERED")
+local combustion = get_param_handle("ENG_COMBUSTION")
 local grip = dofile(LockOn_Options.script_path.."Systems/ThrottleAudio.lua")
 local host, contactor, toggleUp, toggleDown, release, lock, cautionTest
-local reignTest, reignReturn, reignTicks
+local reignTest, reignReturn, reignTicks, igniter
+local igniterDelay
 local positions, powered, settling, unmatched, remaining
 local switches = {}
 
@@ -51,6 +54,7 @@ function switches.initialize()
     if reignTest then reignTest:stop() end
     if reignReturn then reignReturn:stop() end
     if reignTicks then reignTicks:stop() end
+    if igniter then igniter:stop() end
     -- Match the engine sounder's cockpit host and the original BATT pickup.
     host = create_sound_host("AH6L_SWITCHES", "3D", -.7, -.5, 0)
     contactor = host:create_sound("AH6L_Contactor")
@@ -62,6 +66,8 @@ function switches.initialize()
     reignTest = host:create_sound("AH6L_ReignTest")
     reignReturn = host:create_sound("AH6L_ReignReturn")
     reignTicks = host:create_sound("AH6L_ReignTicks")
+    igniter = host:create_sound("AH6L_Igniter")
+    igniterDelay = nil
     grip.initialize(host)
     positions, powered = {}, nil
     settling, unmatched, remaining = .2, nil, 0
@@ -98,6 +104,19 @@ function switches.update(dt)
         changed = powered ~= nil and powered ~= dc
         powered = dc
     end
+    -- The fifth click faded in the two-second loop in DCS. Trigger the
+    -- same single click on pickup and every eight 50 ms updates thereafter.
+    local starting = cranking:get() == 1
+    if igniter and starting and ignition:get() == 1 and combustion:get() == 0 then
+        igniterDelay = igniterDelay and igniterDelay - dt or 0
+        if igniterDelay <= 1e-6 then
+            play(igniter)
+            igniterDelay = igniterDelay + .4
+        end
+    elseif igniterDelay then
+        igniter:stop()
+        igniterDelay = nil
+    end
     -- Other devices set and animate initial positions after our post_initialize.
     if settling > 0 then
         settling = settling - dt
@@ -109,8 +128,7 @@ function switches.update(dt)
     -- The switch can move with no DC. Only the powered test runs the
     -- recorded pulse train; DCS loops it independently of the 20 Hz update.
     if reignTicks then
-        -- Cranking already has its own muffled exciter in the engine sounder.
-        if positions[13] == 1 and testActive:get() == 1 and cranking:get() ~= 1 then
+        if positions[13] == 1 and testActive:get() == 1 and not starting then
             reignTicks:play_continue()
         else
             reignTicks:stop()

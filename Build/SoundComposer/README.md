@@ -33,6 +33,9 @@ trim, including definitions which use the same sample. The JSON `gains` table
 lists the original linear gain, the trim in dB and the suggested linear gain
 (`base × 10^(trim_dB / 20)`). Import restores `session` and recalculates that
 table. It requires the same sample hashes, mappings, gains and pitches.
+When restoring a saved mix, flight preset loops use the current aircraft
+controller levels. Saved fader trims, clip positions and manually added
+sounds are preserved.
 
 ## Flight presets
 

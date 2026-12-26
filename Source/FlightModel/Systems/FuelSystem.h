@@ -23,6 +23,8 @@ public:
 	{}
 	~FuelTank() {}
 
+	double getCapacity() const { return capacity; }
+
 	// add what is possible, return remaining if full
 	double addFuel(const double addition)
 	{
@@ -93,7 +95,7 @@ private:
 			p_Damage&&p_Damage->componentProgressProtected()?1.0:0.0};
 		static_assert(std::size(values)==std::size(fuelNames),"Fuel observation schema mismatch");
 		for (double& value:values) if (!std::isfinite(value) || value<0) {value=0;values[2]=0;}
-		if (MainTank.currentFuel>401/Convert::kg_to_lb || AftTank.currentFuel>412/Convert::kg_to_lb) values[2]=0;
+		if (MainTank.currentFuel>MainTank.getCapacity() || AftTank.currentFuel>AftTank.getCapacity()) values[2]=0;
 		cockpitAPI.setParamNumber(handles[1],-observationSequence);
 		for (std::size_t i=0;i<std::size(values);++i) if (i!=1) cockpitAPI.setParamNumber(handles[i],values[i]);
 		cockpitAPI.setParamNumber(handles[1],observationSequence);
@@ -102,8 +104,8 @@ private:
 	{
 		const auto& leaks=p_Damage->fuelLeakState();
 		const bool protectedFuel=isUnlimitedFuel || p_Damage->componentProgressProtected();
-		const auto main=FuelLeaks::drain(MainTank.currentFuel,401/Convert::kg_to_lb,dt,leaks.severity(0),0,protectedFuel);
-		const auto aft=FuelLeaks::drain(AftTank.currentFuel,412/Convert::kg_to_lb,dt,leaks.severity(1),1,protectedFuel);
+		const auto main=FuelLeaks::drain(MainTank.currentFuel,MainTank.getCapacity(),dt,leaks.severity(0),0,protectedFuel);
+		const auto aft=FuelLeaks::drain(AftTank.currentFuel,AftTank.getCapacity(),dt,leaks.severity(1),1,protectedFuel);
 		MainTank.currentFuel=main.remaining_kg;
 		AftTank.currentFuel=aft.remaining_kg;
 		leakRate[0]=main.rate_kgS; leakRate[1]=aft.rate_kgS;
@@ -166,17 +168,20 @@ public:
 		return getInternalFuel() <= fuelCautionAmt;		
 	}
 
-	// called on initialization and on refueling
-	void setInternalFuel(const double fuel_kg) // <- in kg
+	// Absolute MAIN quantity. Cold/hot initialization replaces any pending
+	// changes with the initial tank masses; later servicing reports the net change.
+	void setInternalFuel(const double fuel_kg)
 	{
 		if (!std::isfinite(fuel_kg) || fuel_kg < 0) return;
-		MainTank.currentFuel = 0;
-		refuelAdd(fuel_kg);
+		const double before = MainTank.currentFuel;
+		MainTank.currentFuel = std::min(fuel_kg, MainTank.getCapacity());
+		if (MainTank.currentFuel != before)
+			fuelMassDelta.push_back(MainTank.currentFuel - before);
 	}
 
 	void setExternalFuel(int station, double fuel, double x, double y, double z)
 	{
-		if (station == 2 && std::isfinite(fuel) && fuel >= 0 && fuel <= 412 / Convert::kg_to_lb)
+		if (station == 2 && std::isfinite(fuel) && fuel >= 0 && fuel <= AftTank.getCapacity())
 		{
 			if (fuel < AftTank.currentFuel)
 			{
@@ -198,11 +203,11 @@ public:
 		return AftTank.currentFuel;
 	}
 
-	void refuelAdd(const double fuel_kg) // <- in kg
-	{	// distribute fuel to each tank
-		double addition = fuel_kg;
-		addition = MainTank.addFuel(addition);
-		//addition = AftTank.addFuel(addition);
+	// Ground crew sends signed increments. Bound a final withdrawal at empty.
+	void refuelAdd(const double delta_kg)
+	{
+		if (!std::isfinite(delta_kg) || delta_kg == 0) return;
+		setInternalFuel(std::max(0.0, MainTank.currentFuel + delta_kg));
 	}
 
 	void setThrottle(float value)

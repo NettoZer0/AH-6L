@@ -31,10 +31,12 @@ e.create_sound_host = function(_,route)
         local grip=name=="AH6L_GripOpen" or name=="AH6L_GripClose"
         if route=="3D" and name~="AH6L_ReignTicks" and not grip then
             assert(name=="AH6L_Contactor" or name=="AH6L_Toggle" or name=="AH6L_ToggleDown" or
+                   name=="AH6L_Igniter" or
                    name=="AH6L_ReignTest" or name=="AH6L_ReignReturn" or name=="AH6L_GripStop" or
                    name=="AH6L_CutoffOpen" or name=="AH6L_CutoffLock" or name=="AH6L_CautionTest")
-            local click={starts=0,stop=noop}
-            function click:play_once() self.starts=self.starts+1 end
+            local click={starts=0,playing=false}
+            function click:stop() self.playing=false end
+            function click:play_once() self.starts=self.starts+1; self.playing=true end
             sounds[name]=click
             return click
         end
@@ -272,8 +274,20 @@ params.ENG_REIGN_TEST_ACTIVE=1
 expect(1,"Powered test begins",1,"ReignTicks")
 expect(0,"Test loops without repeated switch throws",40)
 assert(ticks.playing and ticks.continuations==41)
-params.ENG_STARTER_ENGAGED=1;expect(0,"Starter sounder takes over ignition")
-assert(not ticks.playing)
+local igniter=assert(sounds.AH6L_Igniter)
+params.ENG_STARTER_ENGAGED=1;expect(0,"Starter inhibits TEST even below ignition voltage")
+assert(not ticks.playing and not igniter.playing)
+params.ENG_IGNITER_POWERED=1;expect(1,"Powered dry crank",1,"Igniter")
+for step=1,399 do
+    expect(step%8==0 and 1 or 0,"Dry crank update "..step,1,"Igniter")
+    assert(not ticks.playing)
+end
+assert(igniter.starts==50,"Every fifth click must be triggered like the others")
+params.ENG_COMBUSTION=1;expect(0,"Light-off with START held",30)
+assert(not igniter.playing and not ticks.playing)
+params.ENG_COMBUSTION=0;expect(1,"Flame lost while cranking",1,"Igniter")
+params.ENG_IGNITER_POWERED=0;expect(0,"Exciter power loss")
+assert(not igniter.playing)
 params.ENG_STARTER_ENGAGED=0;expect(1,"Still holding TEST after cranking",1,"ReignTicks")
 args[69]=1;expect(1,"Lamp check during TEST",1,"CautionTest")
 args[69]=0;expect(0,"Lamp check release leaves ticks alone")
@@ -289,6 +303,16 @@ args[13]=1;expect(1,"Unpowered TEST",1,"ReignTest")
 expect(0,"No ticks on a dead bus",10)
 args[13]=0;expect(1,"Unpowered return",1,"ReignReturn")
 print("PASS: two recorded auto re-ignition contacts, powered ticking and independent lamp test")
+
+params.ENG_STARTER_ENGAGED,params.ENG_IGNITER_POWERED=1,1
+expect(1,"Cranking without TEST",1,"Igniter")
+expect(0,"No extra tick between pulses",7)
+params.ENG_STARTER_ENGAGED=0;expect(0,"Starter release")
+assert(not igniter.playing)
+params.ENG_STARTER_ENGAGED=1;expect(1,"Second crank",1,"Igniter")
+params.ENG_STARTER_ENGAGED,params.ENG_IGNITER_POWERED=0,0
+spawn(1)
+assert(not igniter.playing and not sounds.AH6L_Igniter.playing,"Respawn clears the old exciter")
 
 -- Drive arguments 154 and 155 from the production throttle controller, including re-entry.
 local commands={throttleIdleCutoff=155,throttle=154}

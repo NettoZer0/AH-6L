@@ -28,11 +28,16 @@ deck, operating checklist or validated performance envelope.
   second forward auxiliary or detailed inter-cell hydraulics. Physically FWD is
   argument -1; mouse and named keyboard/HOTAS controls use the same convention,
   with existing named binding IDs retained.
+- **Ground Crew → Rearm & Refuel** can raise or lower the MAIN quantity.
+  The FM limits each change to the fuel available or the space remaining
+  and reports the actual change in aircraft mass once. Servicing MAIN leaves
+  AFT untouched. To check both directions, leave auxiliary transfer OFF and
+  select MAIN on the fuel gauge.
 - Transfer includes the final partial quantity. Full-main overflow vents
-  overboard before burn; it is not returned to the auxiliary. Only actual burned,
-  vented or leaked mass is reported, once. Main refuelling preserves auxiliary
-  contents. The existing aggregate-origin/zero-inertia mass approximation remains;
-  tank-specific CG and inertia migration are not validated.
+  overboard before burn; it is not returned to the auxiliary. Burn, venting
+  and leakage are accounted for separately from ground service. The existing
+  aggregate-origin/zero-inertia mass approximation remains; tank-specific CG
+  and inertia migration are not validated.
 - Existing damage leak rates, protection and repair policies are unchanged.
   Repair stops leakage without restoring lost fuel. The MFD still requires
   observed auxiliary depletion before including it in endurance estimates.
@@ -57,13 +62,8 @@ lamps. With battery power alone, watch **BATT** or **DC TOTAL** amps on the
 [ELEC page](ElectricalSystem.md#elec-page-and-power-boundaries). The analog
 ammeter displays starter and generator current.
 
-In a running turbine the flame normally sustains itself. On related
-[MD 500 installations](https://www.faa.gov/sites/faa.gov/files/2022-11/MD369.pdf)
-(§9-15), the armed system can energize the ignition exciter when it senses
-a possible flameout. The exciter repeatedly discharges through the igniter.
-Relight still requires fuel and sufficient airflow. Trigger and reset logic
-vary by installation. This simulator models the manual test only; returning
-to ARMED does not enable an automatic in-flight restart.
+Returning to **ARMED** ends the manual test. The module does not currently
+simulate [automatic re-ignition](#automatic-re-ignition).
 
 ## Starting in the simulator
 
@@ -100,6 +100,41 @@ separate states. The FM reports engine 1 metered fuel in kg/s, combustion as
 0 or 1 and relative starter torque estimated from motor current / 150 A.
 The existing internal consumption interface remains kg/h. Tank mass accounting
 caps the final withdrawal at the quantity left and honors unlimited fuel.
+
+## Ignition power and sound
+
+**BATT alone does not fire the igniter.** With sufficient voltage, pressing
+START powers both the starter and the ignition exciter, even at fuel cutoff.
+The 12% N1 point concerns fuel admission. The separate RE-IGN TEST can
+energize the exciter with the starter stationary.
+
+In the module, light-off silences the [cranking ticks](CabinAudio.md#what-to-listen-for).
+The start circuit can still power the exciter until START is released. If
+combustion fails while cranking with ignition power, the ticks return.
+This models the flame masking the sparks. The references below establish
+when firing begins but do not establish an electrical cutoff at light-off.
+
+### Automatic re-ignition
+
+The civil MD 530F Plus uses main rotor transmission oil pressure to arm
+automatic re-ignition. The engine-out warning unit can then command sparks
+without cranking when N1 falls below **55%** or rotor speed falls below
+**453 RPM** (about 95.4% of 475 RPM). The module's [98% low-rotor horn](CabinAudio.md#headset-warnings)
+has a separate threshold. Hearing it alone does not imply a relight attempt.
+
+The civil wiring version matters. With the original harness, firing stops
+when both speeds recover, but the indication stays latched until reset.
+With the generic harness, firing also continues until reset. Other
+[MD 500 installations](https://www.faa.gov/sites/faa.gov/files/2022-11/MD369.pdf)
+(§9-15) differ. The applicable configuration for the AH-6L remains unresolved.
+Automatic re-ignition is deferred pending any deeper combustion model:
+sparks alone cannot restore missing fuel, airflow or engine capability.
+
+**Public references:** [MD 530F Plus flight manual](https://downloads.regulations.gov/FAA-2018-0563-0003/attachment_5.pdf),
+§§1-12–1-13 (wiring and reset), §3-4 (starter actuation), pp. 4-13–4-19
+(test, start and run-up); [MD Helicopters TB369F-022](https://aeronet-frontend-mymd-prod-userfiles.s3.amazonaws.com/storage/external/documents/9/all-500-600-tb-pkg-20260615.pdf),
+22 August 2023, bulletin pp. 9–10 (separate TEST and START checks with
+the optional ignition isolator).
 
 ## Power, consumption and operating allowances
 

@@ -126,7 +126,7 @@ function engine:createSoundsCpt(hostCpt,host2D)
     self.engineHost=ED_AudioAPI.createHost(ED_AudioAPI.ContextCockpit,"AH6LEngine")
     ED_AudioAPI.setHostPosition(self.engineHost,-.617,-.12116,0)
     createEngineSources(self.cabinEngine,self.engineHost)
-    for _,name in ipairs({"Inverter","Pump","StarterRelay","Igniter","DriveWhine","Accessory"}) do
+    for _,name in ipairs({"Inverter","Pump","StarterRelay","DriveWhine","Accessory"}) do
         self.cockpit[name] = ED_AudioAPI.createSource(hostCpt,"AH6L_"..name)
     end
     -- Distributed vibration through the airframe, independent of head angle.
@@ -194,6 +194,7 @@ local MAX_LIVE_GAIN = 2.95
 -- Leave room for DCS weapon audio at the crew seats. The listener hears
 -- both world and local loops, so trim them together after the limiter.
 local COCKPIT_MACHINERY_GAIN = 10^(-6/20)
+local COCKPIT_TURBINE_GAIN = 10^(-3/20)
 
 local function strike(source,pitch,gain)
     if not source then return end
@@ -205,6 +206,8 @@ end
 
 function engine:controlEnginePair(name,pitch,level,trim)
     local reflection=reflections[name]
+    -- Soften the power turbine and its reflection on both cabin paths.
+    if self.inCockpit and name=="Turbine" then trim=trim*COCKPIT_TURBINE_GAIN end
     local direct,bounce=trim*.91,trim*.83
     self:controlSound(self.airborne[name],pitch,level,direct*.93)
     self:controlSound(self.airborne[reflection],pitch,level,bounce*.96)
@@ -240,9 +243,9 @@ function engine:updateEngine(flags,core,rotor,doorsFitted)
         end
         return
     end
-    -- SwitchClicks.lua handles the DC contactor and mechanical toggles together.
+    -- SwitchClicks.lua owns the contactor, toggles and both exciter sounds.
     local inverter,pump=on(flags,2),on(flags,4)
-    local starter,igniter,burning=on(flags,8),on(flags,16),on(flags,32)
+    local starter,burning=on(flags,8),on(flags,32)
     -- Seed silently on hot spawn or recovery. Camera changes do not reset
     -- combustion edges, starter state or the freewheeling tail.
     if prev and prev~=flags then
@@ -260,7 +263,6 @@ function engine:updateEngine(flags,core,rotor,doorsFitted)
 
     self:controlSound(s.Inverter,1,inverter and .19 or 0)
     self:controlSound(s.Pump,starter and .95 or 1,pump and .32 or 0)
-    self:controlSound(s.Igniter,1,igniter and .24 or 0,ENGINE_GAIN)
     -- Motoring follows the contactor even with flat or falling N1. The
     -- gas producer continues to turn after release and during an abort.
     local n=math.min(1.2,core)
@@ -339,7 +341,7 @@ function engine:controlSound(source, pitch, gain, groupGain)
     -- Apply the group gain after the stop threshold to preserve onset timing.
     local level = math.min(MAX_LIVE_GAIN, gain * (groupGain or 1))
     local s = self.cockpit
-    if self.inCockpit and source ~= s.Inverter and source ~= s.Pump and source ~= s.Igniter then
+    if self.inCockpit and source ~= s.Inverter and source ~= s.Pump then
         level = level * COCKPIT_MACHINERY_GAIN
     end
     ED_AudioAPI.setSourceGain(source, level)

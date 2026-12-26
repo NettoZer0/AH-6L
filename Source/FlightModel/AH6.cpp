@@ -718,10 +718,10 @@ void ed_fm_set_command(int command, float value)
 }
 
 
-// called on ground refuel
-void ed_fm_refueling_add_fuel(double fuel)
+// Ground service: positive kilograms refuel MAIN, negative kilograms defuel it.
+void ed_fm_refueling_add_fuel(double delta_kg)
 {
-	return Fuel->refuelAdd(fuel);
+	Fuel->refuelAdd(delta_kg);
 }
 
 // called when fm not needed anymore: aircraft death, mission quit etc.; use to reset flight model

@@ -48,7 +48,9 @@ The external camera omits local rotor, mechanical and electrical sounds.
 
 In cockpit view, the engine, drivetrain and rotor loops have a common
 **−6 dB** trim to make gunfire and rocket launches easier to hear. It applies
-to both world and local layers with either door fit. Exterior playback,
+to both world and local layers with either door fit. The power turbine
+and its reflection receive a further **−3 dB** in the cockpit (−9 dB
+total) to leave more room for other sounds. Exterior playback,
 electrical cues, relay and light-off transients, switches, radios, warnings
 and DCS weapon sounds retain their levels. No trigger input changes the mix.
 
@@ -92,11 +94,17 @@ choices. The exact military installation remains unverified.
 - The starter relay clicks on engagement and release. The motor follows
   starter engagement and gas-producer speed, including dry cranking,
   cooling after an abort and a second attempt with N1 still turning.
-  The powered exciter is heavily muffled behind the starter motor.
-- A low pulse followed by a brief rising rumble marks the start of
-  combustion. Metering fuel alone cannot trigger it. An aborted start
-  cuts the rumble short. Sustained combustion continues through idle and
-  run-up until flameout.
+  With ignition powered, listen for a short, bright electrical tick
+  every 0.4 seconds behind the motor. The igniter plays at the sample's
+  original level, independent of engine gain and the cockpit machinery
+  and turbine trims. The ticks stop at light-off even
+  while the starter is held. They resume if combustion fails and the
+  exciter still has power. The faster recorded Auto Re-ignition TEST
+  pulses are separate. See [ignition power and sound](FuelAndEngine.md#ignition-power-and-sound).
+- A low pulse marks the start of combustion. The rumble swells and blends
+  into the rising gas flow over 6.4 seconds. Metering fuel alone cannot
+  trigger it. Losing combustion cuts the swell short. Sustained combustion
+  continues through idle and run-up until flameout.
   The upper cranking sweep fades between 12% and 20% N1. The lower core
   whine follows N1 through acceleration and coast-down, with a gentler
   pitch rise above 44% N1. Between 20% and 58% N1 the mixer brings
@@ -201,8 +209,11 @@ decision that drives argument 38. The FM uses tag 7 for doors removed
 and tag 6 for doors fitted. The six state bits remain DC, inverter,
 pump, starter, starting ignition and combustion. The cockpit switch script
 reads DC voltage directly to pair the contactor with the animation. It
-follows argument 13 and `ENG_REIGN_TEST_ACTIVE` for the TEST loop. While
-cranking, the engine sounder alone plays the exciter.
+follows argument 13 and `ENG_REIGN_TEST_ACTIVE` for the TEST loop.
+`ENG_STARTER_ENGAGED` silences TEST during cranking. While cranking with
+`ENG_IGNITER_POWERED` on and `ENG_COMBUSTION` off, the cockpit script plays
+a single tick on pickup and every eight 50 ms updates thereafter. Light-off,
+starter release or loss of ignition power stops playback and resets the timer.
 
 In the new layout, the low bit of the value scaled by 2²⁴ is set.
 The two square-root encoded buffet levels use five bits each. Four bits

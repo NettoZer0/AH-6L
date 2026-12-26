@@ -88,6 +88,15 @@ class SoundComposerChecks(unittest.TestCase):
                         expected |= {'Contactor', 'Toggle', 'StarterRelay', 'Igniter', 'GripOpen', 'CutoffLock'}
                         self.assertEqual([e['start'] for e in tracks['StarterRelay']], [2, 33])
                         self.assertEqual(tracks['CutoffLock'][0]['start'], tracks['LightOff'][0]['start'])
+                        ticks = tracks['Igniter']
+                        self.assertEqual([e['start'] for e in ticks], [i/5 for i in range(10, 38, 2)])
+                        for e in ticks:
+                            self.assertEqual((e['level'], e['filtered'], e['duration']), (1, 0, 0))
+                        self.assertEqual(self.bank['channels']['Igniter']['gain'], 1)
+                        self.assertNotIn('Igniter', scene['curves'])
+                        self.assertEqual(ticks[0]['start'], tracks['StarterMotor'][0]['start'])
+                        self.assertAlmostEqual(ticks[-1]['start'] + .4, tracks['LightOff'][0]['start'])
+                        self.assertGreater(tracks['StarterMotor'][0]['duration'], len(ticks)*.4)
                     self.assertEqual(len(tracks['LightOff']), 1)
                     self.assertLess(tracks['LightOff'][0]['start'], tracks['Turbine'][0]['start'])
                     curves = scene['curves']

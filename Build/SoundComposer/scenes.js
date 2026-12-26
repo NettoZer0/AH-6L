@@ -42,7 +42,7 @@ const library = [
 ];
 const labels = Object.assign({}, ...library.map(group => group[2]));
 const shots = new Set(['GripStop','CutoffOpen','CutoffLock','Contactor','Toggle','ToggleDown',
-  'CautionTest','ReignTest','ReignReturn','StarterRelay','LightOff','EngineTV3117Start']);
+  'CautionTest','ReignTest','ReignReturn','StarterRelay','Igniter','LightOff','EngineTV3117Start']);
 const speeds = [25, 50, 75, 100];
 const phases = {startup:'Startup', idle:'Idle', hover:'Hover', cruise:'Cruise', loaded:'Loaded turn'};
 const views = {open:'Cabin · doors off', closed:'Cabin · doors on', outside:'Exterior'};
@@ -124,19 +124,23 @@ function arrangement(id, speed) {
         Pump: [cue(1.14, 4.85, .32)], ToggleDown: hits(6), EngineWarning: [cue(3, 1.5, .25)],
       };
       break;
-    case 'start':
+    case 'start': {
       length = 12;
+      const lightOff = 3.63;
       tracks = {
         Contactor: hits(.2), Inverter: [cue(.25, 11.75, .19)],
         StarterRelay: [cue(1, 0, 1.97), cue(8, 0, 1.18, .78)],
-        StarterMotor: [cue(1, 7, .95, .28, 1.93)], Igniter: [cue(1, 7, .67)],
+        StarterMotor: [cue(1, 7, .95, .28, 1.93)],
+        Igniter: bank.presets.open_startup.tracks.Igniter
+          .map(hit => cue(hit.start - 1, 0, hit.level)).filter(hit => hit.start < lightOff),
         CoreSweep: [cue(1.25, 2.4, .8, .08, .62)],
         CoreWhine: [cue(1.3, 7.5, .76, .08, 1.52), cue(8.8, 3.2, .9, 1.52)],
         GripOpen: [cue(3, .6, .68, .96)], CutoffLock: hits(3.6),
-        LightOff: [cue(3.63, 0, .82)], Burn: [cue(3.7, 8.3, .66, .88, 1.18)],
+        LightOff: [cue(lightOff, 0, .82)], Burn: [cue(3.7, 8.3, .66, .88, 1.18)],
         GasFlow: [cue(4.1, 7.9, .45, .65, 1)], Turbine: [cue(5, 7, .25, .37, .77)],
       };
       break;
+    }
     case 'idle':
       tracks = {
         CoreWhine: loop(.64, 1.52), CoreWhineScatter: loop(.26, 1.52),

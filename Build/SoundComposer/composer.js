@@ -38,12 +38,13 @@ function checked(data) {
     const sceneId = Object.keys(scenes).find(id => speeds.some(v => key === layoutKey(id,v)));
     require(sceneId);
     const speed = speeds.find(v => key === layoutKey(sceneId,v));
-    const {length} = arrangement(sceneId,speed);
+    const {length, tracks} = arrangement(sceneId,speed);
     require(scene.length === length && scene.tracks && Object.getPrototypeOf(scene.tracks) === Object.prototype);
     for (const list of [scene.solo,scene.mute]) require(Array.isArray(list) &&
       list.length <= ids.length && list.every(id => known(id) && Object.hasOwn(scene.tracks,id)));
     for (const [id,events] of Object.entries(scene.tracks)) {
       require(known(id) && Array.isArray(events) && events.length > 0 && events.length <= 32);
+      const preset = tracks[id]?.[0];
       for (const c of events) {
         require(number(c.start,0,length-.0001) && number(c.duration,0,length) &&
           number(c.level,0,3) && number(c.pitch,.05,2) && number(c.endPitch,.05,2) &&
@@ -51,6 +52,13 @@ function checked(data) {
         if (c.automated) {
           const curve = bank.presets[sceneId]?.curves[id];
           require(c.automated===true && curve && c.duration===curve.length/20);
+        }
+        // A Lua mix change can leave the sample fingerprint unchanged.
+        // Only generated preset clips carry a filtered level; added clips
+        // and user trims are independent of the sounder's base levels.
+        if (preset?.filtered!==undefined && c.filtered!==undefined && !shots.has(id)) {
+          c.level = preset.level;
+          c.filtered = preset.filtered;
         }
       }
     }

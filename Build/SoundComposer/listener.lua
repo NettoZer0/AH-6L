@@ -66,10 +66,12 @@ return function(t,n1,nr,speed,blade,cyclic)
     local flags=35 -- DC, inverter and combustion
     if t~=nil then
         n1,nr=rpm(t)
-        local battery,starter = t>=10,t>=40 and t<660
-        flags=(battery and 1 or 0)+(t>=700 and 2 or 0)+(starter and 24 or 0)+(t>=152 and 32 or 0)
+        local battery,starter,burning = t>=10,t>=40 and t<660,t>=152
+        flags=(battery and 1 or 0)+(t>=700 and 2 or 0)+(starter and 24 or 0)+(burning and 32 or 0)
         params.DC_Bus_Voltage=battery and 24 or 0
         params.ENG_STARTER_ENGAGED=starter and 1 or 0
+        params.ENG_IGNITER_POWERED=starter and 1 or 0
+        params.ENG_COMBUSTION=burning and 1 or 0
         arguments[17]=battery and 1 or 0
         arguments[18]=t>=688 and 1 or 0
         arguments[19]=t>=700 and 1 or 0

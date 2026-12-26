@@ -82,7 +82,56 @@ double consumeFuelMass() {
     while(ed_fm_change_mass(mass,x,y,z,ix,iy,iz))total+=mass;
     return total;
 }
+void groundFuelServiceTests() {
+    AircraftFixture fixture;
+    const auto close=[](double a,double b){return std::abs(a-b)<1e-9;};
+    const double full=401/Convert::kg_to_lb, aft=10;
+    ed_fm_set_internal_fuel(full);
+    ed_fm_set_external_fuel(2,aft,0,0,0);
+    ed_fm_cold_start();
+    requireDamage(close(consumeFuelMass(),full+aft),"Cold start reports initial fuel once");
+
+    const auto check=[&](double expected,double change) {
+        requireDamage(close(ed_fm_get_internal_fuel(),expected)
+                   && close(ed_fm_get_param(ED_FM_FUEL_INTERNAL_FUEL),expected),
+                   "Ground crew must be able to reduce and increase MAIN in steps");
+        Fuel->update(0,.01);
+        requireDamage(close(MockCockpit::parameters.at("MainFuelTank_lb"),expected*Convert::kg_to_lb)
+                   && ed_fm_get_external_fuel()==aft && MockCockpit::parameters.at("AH6L_FUEL_MAIN_LOST_KG")==0,
+                   "Ground service updates the gauge, preserves AFT and does not count as leakage");
+        requireDamage(close(consumeFuelMass(),change) && consumeFuelMass()==0,
+                   "Only the accepted ground-service mass change is reported once");
+    };
+    for(int i=1;i<=40;++i) {
+        ed_fm_refueling_add_fuel(-.25);
+        check(full-i*.25,-.25);
+    }
+    for(int i=1;i<=40;++i) {
+        ed_fm_refueling_add_fuel(.25);
+        check(full-10+i*.25,.25);
+    }
+    ed_fm_refueling_add_fuel(1);
+    check(full,0);
+    ed_fm_refueling_add_fuel(-full-1);
+    check(0,-full);
+    requireDamage(ed_fm_get_param(ED_FM_FUEL_LOW_SIGNAL)==1,"Empty MAIN triggers low fuel");
+    ed_fm_refueling_add_fuel(-1);
+    check(0,0);
+    ed_fm_refueling_add_fuel(full+1);
+    check(full,full);
+    requireDamage(ed_fm_get_param(ED_FM_FUEL_LOW_SIGNAL)==0,"Refilling MAIN clears low fuel");
+    ed_fm_set_internal_fuel(75.5);
+    check(75.5,75.5-full);
+    ed_fm_set_internal_fuel(75.5);
+    ed_fm_set_internal_fuel(-1);
+    const double inf=std::numeric_limits<double>::infinity();
+    for(double invalid:{0.,inf,-inf,std::numeric_limits<double>::quiet_NaN()})
+        ed_fm_refueling_add_fuel(invalid);
+    check(75.5,0);
+    std::cout<<"PASS: ground refuel/defuel, tank bounds, gauge, low fuel, auxiliary isolation and mass changes\n";
+}
 void fuelFunctionalIntegrationTests() {
+    groundFuelServiceTests();
     const auto command=[](device_commands c,float value) { Fuel->setCommand(static_cast<int>(c),value); };
     const auto close=[](double a,double b){return std::abs(a-b)<1e-9;};
     const double nan=std::numeric_limits<double>::quiet_NaN();
@@ -119,7 +168,11 @@ void fuelFunctionalIntegrationTests() {
         ed_fm_set_external_fuel(2,.00001,0,0,0);Fuel->fuelMassDelta.clear();const double before=Fuel->getInternalFuel();
         Fuel->update(0,dt);
         requireDamage(Fuel->getExternalFuel()==0&&close(Fuel->getInternalFuel(),before+.00001)&&consumeFuelMass()==0,"Last partial auxiliary quantity transfers completely");
-        command(device_commands::AuxHandle,0);ed_fm_set_internal_fuel(.00001);Fuel->update(3600,dt);
+        command(device_commands::AuxHandle,0);
+        const double beforeDefuel=ed_fm_get_internal_fuel();
+        ed_fm_set_internal_fuel(.00001);
+        requireDamage(close(consumeFuelMass(),.00001-beforeDefuel),"Absolute defuel reports its own mass change before burn");
+        Fuel->update(3600,dt);
         requireDamage(Fuel->getInternalFuel()==0&&!Fuel->isFuelFlow&&close(consumeFuelMass(),-.00001),"Final burn and mass loss cannot exceed remaining fuel");
         Fuel->update(3600,dt);requireDamage(consumeFuelMass()==0,"Empty tank cannot report fictitious fuel mass loss");
     }
@@ -133,7 +186,7 @@ void fuelFunctionalIntegrationTests() {
         Fuel->prepareFeed(28);Fuel->update(3600,1);
         requireDamage(!Fuel->isFuelFlow&&Fuel->getInternalFuel()==capacity&&consumeFuelMass()==0,"Unlimited quantity does not bypass delivery controls");
         for(double invalid:{-1.,nan,std::numeric_limits<double>::infinity()}) {
-            ed_fm_set_internal_fuel(invalid);ed_fm_set_external_fuel(2,invalid,0,0,0);Fuel->refuelAdd(invalid);
+            ed_fm_set_internal_fuel(invalid);ed_fm_set_external_fuel(2,invalid,0,0,0);
             command(device_commands::FuelPumpSw,static_cast<float>(invalid));
         }
         requireDamage(Fuel->getInternalFuel()==capacity&&!Fuel->isFuelFlow&&!Fuel->isPumpRequested(),"Invalid quantities/commands leave valid fuel state intact");
