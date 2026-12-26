@@ -45,6 +45,10 @@ those exact fonts are unavailable; different fonts need fresh visual review.
 
 ## Re-export the added equipment
 
+External-light tuning does not re-export the inherited airframe. The pinned,
+bounded light-only tool and preservation limits are described in
+[ExteriorLighting.md](../Doc/ExteriorLighting.md).
+
 Use **Blender 5.3** (Python 3.13) and a clean checkout of the official exporter:
 
 ```powershell

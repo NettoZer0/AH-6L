@@ -13,6 +13,14 @@ complex projects like a DCS module are built.
 
 Official forums thread: https://forum.dcs.world/topic/394576-new-opensource-ah-6l-helicopter-mod/
 
+**v0.4.0 — The Night Update** brings a brighter landing light, selectable
+strobes and independent brightness controls for both displays. Fit or remove
+the displays and keypad together at **Avionics (station 8)** in Rearm & Refuel.
+The optional chin pod stays on station 7.
+
+Module version: **0.4.0-ah6l**. See the [release notes](Doc/ReleaseNotes-v0.4.0.md)
+for night flying, cockpit setup and changes to older missions.
+
 ## Download and install
 
 1. Download the module ZIP from the release page, **not** the source-code archive.
@@ -32,12 +40,16 @@ There were known issues on multiplayer servers with the following mods:
 
  - versions of A4 mod previous to 2.3 (latest release of A4 mod is fine)
  - OH-6-Weapon-Pack
- - AH-6-Weapon-Pack
+  - AH-6-Weapon-Pack
+
+Losing both skids can cause rapid fuselage damage and fire when the belly hits
+the ground, particularly at heavy weight. This remains unresolved in the current model;
+the updated damage model is not a claim of realistic crash survivability.
 
 ## Features and specifications
 
-This is the consolidated specification of the current model for the first
-release. It describes implemented features, not separate development revisions
+This is the consolidated specification of the current beta model.
+It describes implemented features, not separate development revisions
 or a manufacturer-certified performance envelope.
 
 **Very early work in progress:** the damage model, sounds and modern MFD features
@@ -91,10 +103,11 @@ rotor blades, wake flow, tail aerodynamics and engine/drivetrain loads.
   losses increase with speed. These loss estimates are not measured coast-down
   or turbine calibration data.
 - **Chart-informed turboshaft performance:** the Rolls-Royce 250-C30-inspired
-  engine uses MD 530F power-check chart data to relate pressure altitude, ambient
-  temperature, torque and turbine outlet temperature. Matching forward/inverse
-  chart interpolation governs temperature and available torque, including
-  hot/high power derating, without increasing the engine rating.
+  engine retains MD 530F power-check chart interpolation for environmental power
+  headroom and continuous torque allowance, including hot/high derating, without
+  increasing the engine rating. Running turbine outlet temperature instead uses
+  a reduced-order gas/metal/thermocouple model with fuel, load and thermal history;
+  see [engine temperatures and oil pressure](Doc/EngineThermal.md).
 - **Load-dependent fuel flow:** fuel burn follows engine load, with a low-load
   altitude correction, main/auxiliary tank transfer and fuel-mass accounting.
 - **Time-based engine response:** N1 spool-up/down, turbine outlet temperature
@@ -113,10 +126,13 @@ rotor blades, wake flow, tail aerodynamics and engine/drivetrain loads.
   See [governor controls and model limits](Doc/GovernorControl.md).
 - **Operating-limit and exceedance tracking:** weight/altitude/temperature-based
   VNE, torque exposure, N1, turbine temperature and power-on/off rotor-speed checks.
-  The model uses **48.9 psi continuous / 59.6 psi five-minute torque** ceilings
-  (continuous torque reduces when temperature-limited), **694°C continuous / 768°C
-  five-minute TOT** references and **105% continuous N1**. Indications and abuse
-  modelling are not automatic protection against exceeding limits.
+  The installation calibration uses **59 psi continuous / 63 psi for 30 seconds /
+  80 psi for 10 seconds** torque allowances (continuous availability also depends
+  on temperature), with retained **694°C continuous / 768°C five-minute TOT**
+  references and **105% continuous N1**. Short-duration torque is not continuous
+  or automatically damage-free. Power/consumption calibration is provisional;
+  indications and abuse modelling are not automatic protection against exceedance.
+  See [fuel and engine model scope](Doc/FuelAndEngine.md).
 - **Forces applied where they act**, preserving their roll, pitch and yaw moment
   arms, with explicit accounting to avoid double-counting shaft-torque reaction.
 - **Substepped aerodynamics and drivetrain integration**, normally using steps
@@ -134,7 +150,31 @@ blade-torsion/control-compliance research is not part of this model.
 - Rotor brake and rotor spin-down, with damage consequences for brake misuse.
 - Cyclic trim/reset simulation aids: instant capture on press or force-feedback
   centre capture on release, without centre-wait input blocking; optional pedal trim.
-- Electrical and fuel systems, caution indications and low-rotor/engine warnings.
+- Electrical and fuel systems, functional start-pump/feed controls, AFT auxiliary
+  transfer and mass-conserving burn/overflow/leakage, caution indications and
+  low-rotor/engine warnings.
+- [Electrical supply and equipment requirements](Doc/ElectricalSystem.md): N1-driven
+  generation at modelled idle, independent GEN/source selection, finite source
+  capacity, cranking sag, signed battery charge/discharge and inverter losses.
+  Equipment demand changes battery endurance and generator shaft load; ratings
+  and source curves remain partly estimated. The [consumption reference](Doc/ElectricalConsumption.md)
+  lists every device/group, operating modes and approximate current at 28 V.
+- **Manual electrical isolation:** keyboard/HOTAS breakers cover 34 integration
+  groups. [Between-seat breaker click targets](Doc/BreakerPanel.md) provide
+  left-click OPEN/right-click CLOSED on supported heads, sharing those latched
+  states. No pull animations or automatic overload trips; native picking/VR
+  acceptance remains pending.
+- [External lights](Doc/ExteriorLighting.md): active STROBE TOP/BOTH and
+  CVRT/OFF/NORM controls with unassigned keyboard/HOTAS actions, independent
+  STROBE breaker, compact nav/beacon source glow with reduced spill, and the
+  tested brighter landing light. CVRT suppresses
+  visible strobes; IR emission is not modeled. Visual calibration remains pending.
+- **Independent engine, main-transmission and tail-transmission oil circuits:**
+  separate quantities and temperatures, engine/main pressure and rotor-driven
+  main pump/cooler operation during freewheel. Engine oil includes heat storage,
+  viscosity-dependent pressure and shutdown heat soak. The
+  [lubrication reference](Doc/LubricationSystem.md) describes cautions, optional
+  mission faults and provisional failure limits.
 - **Damage model (very early WIP):** component and skid damage, engine failures
   and abuse effects, fuel/oil leaks, drivetrain disconnection and separation logic.
   Native collision/debris behavior remains subject to the limitations below.
@@ -158,12 +198,18 @@ blade-torsion/control-compliance research is not part of this model.
   support, direct-to navigation, user waypoints and flight-plan editing.
 - Airfield/navaid catalogues, route sequencing and navigation guidance.
 - Stock-DCS radio/intercom integration for ARC-182, ARC-186 and ARC-210, with
-  radio selection, tuning, volume, squelch and PTT controls; optional SRS support.
+  radio selection, tuning, volume, squelch and optional SRS support.
+  **RAlt + `\`** defaults to the [selected-ICS AI radio menu](Doc/Communications.md),
+  not microphone/VOIP/SRS PTT. The generic DCS `\` action is unchanged.
 - **Modern MFDs (very early WIP):** pilot and copilot folding MFDs with clickable
   bezels, keyboard/HOTAS bindings, independent display controls and a clickable
   MFK keypad.
 - Modern flight/HSI, navigation/map and vertical-situation presentations, plus
-  engine, fuel, weapons, laser-setup and display-settings pages.
+  engine, fuel, weapons, laser-setup and display-settings pages. **FLT → MENU →
+  ELEC (R2)** shows source/bus volts, amps and estimated battery charge;
+  **XMSN (R3)** shows the three oil circuits, Nr/N2 and drive state. Missing data
+  is marked unavailable rather than shown as a healthy zero. Engine/transmission
+  cautions remain visible across pages.
 - Mission-local flight-plan and target management, coordinate entry and optional
   clipboard entry for the MFK/Trimble (disabled by default).
 - Shared bottom-centred MFK scratchpad, hidden when empty and omitted from TGP
@@ -197,9 +243,10 @@ blade-torsion/control-compliance research is not part of this model.
 - Final editable display, keypad and turret models, with optional Blender/EDM
   export tools; selected runtime meshes, textures and sounds included.
 
-**Compatibility and validation:** the current native bundle admits DCS
-**2.9.32.30490** only. See [DCS compatibility](Doc/DCSCompatibility.md) for supported
-versions and testing limits. This overview describes implemented
+**Compatibility and validation:** the current source candidate uses best-effort
+native API resolution across DCS updates, without an exact-version/hash lock.
+Older bundles keep their original behaviour. See [DCS compatibility](Doc/DCSCompatibility.md)
+for dependency and testing limits. This overview describes implemented
 features, not full-envelope, multiplayer, VR or hardware acceptance. New binary or
 model candidates need their own native testing; see
 [Operation and limits](#operation-and-limits).
@@ -251,13 +298,14 @@ py -3 -B Build/trial.py package --trial ../workdir/AH-6L/build/trials/<id>/trial
 ```
 
 Packaging creates **one delivery ZIP** and its `.sha256` checksum. The ZIP contains
-the exact tested `AH-6L/` runtime, expanded native corresponding source/licences in
-`Source/NativeAvionics/`, original component provenance and delivery hashes in
-`Provenance/`, and `INSTALL.txt`. It contains no nested source ZIP and emits no
-separate source/provenance release files. Every archived file is hash-verified;
-existing outputs are refused. Also make matching aircraft/FM source available
-through the release's source tag. GitHub's automatic aircraft source archive does
-not replace the native source included in the delivery ZIP.
+**only `AH-6L/`**, identical file-for-file to the approved test installation. No
+source, provenance, manifests or installation notes are added outside that folder.
+Every archived file and the complete membership are hash-verified; existing
+outputs are refused. Native source companions, provenance and approval receipts
+remain confidential internal inputs, not ZIP contents. Packaging does not rebuild
+or edit the tested runtime. Identify matching aircraft/FM source through the
+release source tag. Archive format is separate from distribution rights; see the
+[release source policy](Doc/ReleaseSourcePolicy.md).
 
 ### Visual Studio
 
@@ -293,8 +341,10 @@ does not claim to possess missing original authoring files.
 
 - **The damage model, sounds and modern MFD features are very early WIP**, not
   finished systems. Expect incomplete implementation and ongoing changes.
-- Enable **Modern MFDs and MFK Installed** in mission aircraft properties for the
-  modern cockpit. Keep the supplied Lua/DLL/model set together.
+- **Allow MFD and MFK installation** and **Allow TGP installation** both
+  default to **Yes**. Select **Modern avionics - 2 MFDs and MFK** on station 8
+  (**Avionics**) and the optional chin pod on station 7. Keep the supplied
+  Lua/DLL/model set together.
 - [Modern MFD/MFK guide](Doc/ModernMFD.md): type in the shared bottom scratchpad,
   then select a compatible field. CLR clears, DEL arms one-shot field clearing;
   ENT does not submit. HSD facilities offer cycling type filters and scratchpad search.
@@ -306,6 +356,21 @@ does not claim to possess missing original authoring files.
 - For cold starts, crank with throttle at **CUTOFF**, wait for **12% N1** before
   admitting fuel to idle, and hold the starter until **58–60% N1**. Early fuel
   admission can cause a hot start; use the kneeboard checklist.
+- The original **Throttle** axis remains idle-to-full. The optional **Throttle
+  including cutoff** axis adds a cutoff range guarded by the existing **End** idle
+  stop toggle. Optional **Throttle Idle Stop - Hold** (unassigned) keeps the stop
+  open while pressed; release locks it at/above idle, or on the next upward idle
+  crossing if below. Without Hold, an explicit release stays open during the
+  downward approach and re-engages when advancing from cutoff to idle. Bind only
+  one throttle axis. Pressing Hold with a cached lever position below idle can
+  immediately reduce fuel or shut down the engine.
+  Configure its idle detent in Special Options (default 37.5% from fully closed,
+  matching the grip animation; existing saved settings are retained); see
+  [throttle controls](Doc/ThrottleControls.md).
+- Engine oil and turbine indications use compact heat-storage/response models,
+  calibrated against reference data rather than a running TOT interpolation.
+  Oil quantity is available as an estimate on XMSN; recorder 9 includes thermal
+  and gearbox observations. See [engine thermal model](Doc/EngineThermal.md).
 - Use the collective **N2** switch with the engine running, full throttle and DC
   power. Hold to adjust and release to stop; watch actual RPM, torque and
   temperature. The [governor trim range](Doc/GovernorControl.md) is a reference
@@ -371,9 +436,10 @@ archives, which contain no compiled DLLs.
 Existing tags/releases should not be moved or overwritten; use a new version for
 changes. Compilation/offline test success is not a substitute for native acceptance.
 
-See `LICENSE`, the notices below, `ThirdPartyLicenses/` and the delivery ZIP's
-`Source/NativeAvionics/ThirdParty/DCS-Avionics/LICENSE`. Preserve attribution and GPL corresponding-source
-obligations. This module is not endorsed by manufacturers or Eagle Dynamics.
+See `LICENSE`, the notices below and `ThirdPartyLicenses/`. Preserve attribution,
+licences and applicable GPL corresponding-source obligations. Private native
+build/source inputs are not part of the runtime ZIP. This archive layout is not
+a licence exemption. This module is not endorsed by manufacturers or Eagle Dynamics.
 
 ## Provenance and notices
 
@@ -401,13 +467,14 @@ and low-rotor warning work, and original synthesized rotor loops and warning
 sound through [upstream PR #15](https://github.com/CrudeCoder1/Helicopter-EFM-Demo/pull/15).
 These contributions have since been adapted and further developed for AH-6L.
 
-The native TGP component adapts **DCS-Avionics** by paweljarosz82, under GPL-3.0:
+The native TGP uses **DCS-Avionics** material by paweljarosz82, under GPL-3.0:
 https://github.com/paweljarosz82/DCS-Avionics
 
-GPL corresponding-source obligations apply to distributed binaries. Provide the
-matching aircraft/FM source through the release tag as well as the native source
-included in the delivery ZIP. The installable runtime subdirectory alone is not
-a source-distribution exemption.
+GPL corresponding-source obligations apply to GPL-covered distributed binaries.
+Provide the matching aircraft/FM source through the release tag. Private native source must
+not be disclosed through aircraft archives; any conflict with applicable source
+obligations requires a distribution-rights resolution, not silently removing
+licences or treating a separate DLL as an exemption.
 
 DCS/ED and core aircraft assets remain their respective owners' property and are
 not relicensed here. Some weapon configurations reference installed DCS core

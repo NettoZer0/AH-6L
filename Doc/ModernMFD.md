@@ -1,6 +1,48 @@
 # Modern MFD and MFK entry
 
-Enable **Modern MFDs and MFK Installed** in the mission aircraft properties.
+## Select equipment
+
+In the Mission Editor, set the permissions for the aircraft, then choose its
+starting equipment in the loadout. **Yes** lets the pilot choose the item.
+**No** forces the station empty.
+
+| Aircraft property | Default | Loadout station | Item |
+| --- | --- | --- | --- |
+| Allow MFD and MFK installation | Yes | 8 — Avionics | Modern avionics - 2 MFDs and MFK |
+| Allow TGP installation | Yes | 7 — TGP | MX-15D chin mount |
+
+The kit includes both displays, their brackets and the keypad. You can fly
+with the displays alone. A pod alone has no display for its video. The kit
+keeps the previous cockpit mass accounting with zero additional store mass
+and drag pending measured data.
+
+The Mission Editor fills missing permissions with **Yes** and preserves any
+saved **No**. Older loadouts have no station 8 selection. To start with the
+displays fitted, add the kit before saving. If DCS supplies the old checked
+installation box and leaves the new permission unset, the displays remain fitted.
+
+## Start and rearm
+
+On a cold start both displays are folded and switched off. Use the upper
+hinge fastener to unfold each display, then select **NT** or **DAY** with
+the **MODE** knob once power is available. On a hot start, including an
+airborne start, both displays are unfolded and switched on. The left
+(copilot) display opens on **HSD** and the right (pilot) display on **FLT**.
+
+At a servicing location, open **Ground Crew → Rearm & Refuel**. Right-click
+**Avionics** and select **PODS → Modern avionics - 2 MFDs and MFK** or
+**Remove Payload**, then confirm. Wait for the ground crew to finish before
+requesting another change. If the kit has not appeared, reopen the menu and
+check that the Avionics station actually contains the kit.
+
+A newly fitted kit starts folded and off, even with the engine running.
+The folded display on the far side can be hard to see from the pilot seat.
+Use the copilot seat to reach its hinge. Removing the kit clears pending input,
+removes its electrical demand and hides both displays and the keypad.
+The TGP can stay on the aircraft.
+
+## Enter data
+
 The pilot and copilot have independent pages but share one MFK scratchpad.
 It stays hidden while empty, including its background. Typing,
 pasting or arming DEL shows it at the bottom centre of both powered, unfolded
@@ -11,6 +53,20 @@ notices remain separate from the scratchpad, so important messages can still
 appear when no text is being entered.
 During normal entry, only the buffer/cursor or **DEL** mode indicator is shown;
 there are no on-screen usage/tutorial prompts. Controls are described below.
+
+## Screen brightness
+
+Each MFD has its own controls. Right-click the upper-left **MODE** selector
+once from **DAY** to select **NT** (night), twice from **DAY** for **OFF**.
+Left-click to step back up. Hover over the upper-right **SYM BRT** knob
+and scroll the mouse wheel, or drag the knob, to adjust the whole picture
+from 15% to 100% of the knob range. This includes the attitude display and
+TGP video. Keyboard and HOTAS bindings still adjust the setting in five-point
+steps. Switching between DAY and NT keeps the knob
+setting. To see that setting or reset it, open **FLT → MENU → DISPLAY**.
+
+**PNL** adjusts the bezel lighting. Lower **BRT** and **CONT** adjust the
+shared camera image on TGP. Use **SYM BRT** to change just your own screen.
 
 ## Type first, then select the field
 
@@ -89,6 +145,46 @@ terrain data. R6 leaves the browser; type/query persist when reopened.
 Filtering/browsing does not store points, activate a plan, tune radios or change
 guidance. Use the existing explicit **STORE WPT**, **DIRECT** or plan-insertion
 actions when wanted. Classification depends on the terrain catalogue metadata.
+
+## TGP ground-lock performance candidate
+
+The matching performance-update native bundle adds a5% centred analog-slew
+deadzone with rescaling; full-scale and keyboard slew remain available. Native
+TGP diagnostic files are disabled by default, independently of camera, heading,
+target and laser operation. Older native DLLs do not acquire this behaviour by
+updating Lua alone; use a matched, explicitly selected component bundle.
+
+Terrain ranging remains a terrain-only estimate, not building/tree/vehicle
+occlusion. Exact repeated queries may be reused within one simulation tick;
+ground-lock visibility is still rechecked as the aircraft moves. Native tracking,
+masking and frame-time acceptance remain pending for the update. No personal
+axis profiles or security settings are changed automatically.
+
+## Engine oil pressure
+
+The aircraft-wide alert line includes **ENG OIL PRESS** on both powered MFDs,
+including TGP, when qualified actual engine oil pressure is low. The ENG page
+reads published **PSI**, not the oil-needle animation. Missing/invalid oil data
+shows **OIL DATA** and an unavailable numeric pressure, not a false zero/healthy
+reading. Alerts continue to share the existing cycling line.
+
+The pressure minima follow **MD 530F Plus (369FF), CSP-FF-1, section 2-7**:
+50 PSI below 79% N1, 90 PSI at 79%, and 115 PSI at/above 94%. The simulation
+interpolates between 79% and 94%. It qualifies after two continuous seconds in
+the running state at/above 59% N1, asserts after 0.5 seconds below minimum minus
+2 PSI, and clears at the minimum. Stopping the engine or falling below that N1
+qualification resets the advisory. The interpolation, timing and hysteresis are
+**simulation policy**, not certified warning-switch characteristics. Starting
+checks still require observing the gauge; this advisory is not a start-abort
+detector or a prediction of oil quantity/leak onset.
+
+Reference: [CSP-FF-1, limitations 2-7 and indications 3-9/3-10](https://www.yumpu.com/en/document/view/47845923/md-530f-plus-flight-manual-this-is-a-md-helicopters).
+The real **XMSN OIL PRESS** lamp is for **transmission** oil, a different circuit.
+Its former connection to engine pressure below 15 PSI was incorrect and has been
+removed. It is **not** repurposed as an engine-oil lamp. There is no custom
+transmission-pressure sensor model in this candidate; the physical lamp remains
+available to the lamp test. The added MFD engine advisory is a simulation aid,
+not a claim of stock-aircraft annunciator equipment or transmission health.
 
 ## Validation boundary
 

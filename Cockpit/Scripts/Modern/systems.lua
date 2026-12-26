@@ -1,6 +1,6 @@
 -- Shared aircraft data/reserve/laser settings; independent view on each head.
 -- No fuel, engine or weapon controls. Native code write requires an explicit CODE field transfer.
-local M={pages={MAIN=0,SYSTEMS=1,ENG=2,FUEL=3,WPN=4,LSR=5,SETTINGS=6},LOW_FUEL_LB=80}
+local M={pages={MAIN=0,SYSTEMS=1,ENG=2,FUEL=3,WPN=4,LSR=5,SETTINGS=6,ELEC=7,XMSN=8},LOW_FUEL_LB=80}
 local function finite(v)return type(v)=='number'and v==v and math.abs(v)<math.huge end
 local function bound(v,a,b)return finite(v)and v>=a and v<=b end
 local function reading(v,fmt)return finite(v)and string.format(fmt,v)or'---'end
@@ -91,7 +91,7 @@ function M.new(env)
         elseif dt>0 then self.flow=(self.flow or flow)+(flow-(self.flow or flow))*(1-math.exp(-dt/5))end
         self.lastTime=finite(now)and now or nil
         if not flow or flow<=.01 then self.flow=nil end
-        local aux=env.draw and env.draw(152);local auxOpen=bound(aux,.001,1)
+        local aux=env.draw and env.draw(152);local auxOpen=bound(aux,.999,1)
         -- A handle animation is not proof of native transfer. Observe a full
         -- second of AFT depletion near the modeled rate before counting it as
         -- usable fuel. Reset on missing data, time discontinuities or closure.
@@ -144,6 +144,91 @@ function M.new(env)
         -- its dwell timer when the active set changes, unless the current
         -- message clears, so a chattering flag cannot starve other warnings.
         local alerts={}
+        local oilP=value('ENG_OIL_PRESSURE_PSI',0,1000)
+        local oilQualified=value('ENG_OIL_QUALIFIED',0,1)
+        local oilLow=value('ENG_OIL_LOW',0,1)
+        local oilOK=value('ENG_OIL_SCHEMA',1,1)==1 and value('ENG_OIL_VALID',1,1)==1 and oilP~=nil
+            and(oilQualified==0 or oilQualified==1)and(oilLow==0 or oilLow==1)
+            and(oilLow==0 or oilQualified==1)
+        local oilT=value('ENG_OIL_SCHEMA',1,1)==1 and value('ENG_OIL_THERMAL_VALID',1,1)==1
+            and value('ENG_OIL_TEMPERATURE_C',-80,250)or nil
+        local xp=value('XMSN_OIL_PRESSURE_PSI',0,1000)
+        local xt=value('XMSN_OIL_TEMPERATURE_C',-80,250)
+        local tt=value('TAIL_OIL_TEMPERATURE_C',-80,250)
+        local xl=value('XMSN_OIL_LOW',0,1);local xh=value('XMSN_OIL_HOT',0,1)
+        local xOK=value('XMSN_OIL_SCHEMA',1,1)==1 and value('XMSN_OIL_VALID',1,1)==1
+            and xp~=nil and xt~=nil and tt~=nil and(xl==0 or xl==1)and(xh==0 or xh==1)
+        local electricSequence=get('ELEC_SAMPLE_SEQ')
+        local model=get('ELEC_MODEL_SCHEMA')==1
+        local ev={};local eOK=value('ELEC_SCHEMA',1,1)==1 and value('ELEC_VALID',1,1)==1
+            and(not model or(finite(electricSequence)and electricSequence>0 and electricSequence%1==0))
+        for _,row in ipairs({{'DC_Bus_Voltage',0,40},{'AC_115_Bus_Voltage',0,150},
+            {'AC_26_Bus_Voltage',0,40},{'Radio_Bus_Voltage',0,40},{'ELEC_BATTERY_CHARGE_PCT',0,100},
+            {'ELEC_GENERATOR_SELECTED',0,1},{'ELEC_GENERATOR_ONLINE',0,1},{'ELEC_BATTERY_CONNECTED',0,1},
+            {'AH6L_DMG_BATTERY_AVAILABLE',0,1},{'ELEC_EXTERNAL_AVAILABLE',0,1},
+            {'ELEC_EXTERNAL_CONNECTED',0,1},{'ELEC_INVERTER_SELECTED',0,1}})do
+            local v=value(row[1],row[2],row[3]);ev[row[1]]=v
+            if v==nil or(row[3]==1 and v~=0 and v~=1)then eOK=false end
+        end
+        if model and get('ELEC_SAMPLE_SEQ')~=electricSequence then eOK=false end
+        local function eState(key,yes,no)return eOK and(ev[key]==1 and yes or no)or'---'end
+        set('AH6LSYS_ELEC_GEN_SEL',eState('ELEC_GENERATOR_SELECTED','SELECTED','OFF'))
+        set('AH6LSYS_ELEC_GEN_STATE',eState('ELEC_GENERATOR_ONLINE','SUPPLY','NO OUTPUT'))
+        set('AH6LSYS_ELEC_BATT_CONN',eState('ELEC_BATTERY_CONNECTED','CONNECTED','ISOLATED'))
+        set('AH6LSYS_ELEC_BATT_STATE',not eOK and'---'or ev.AH6L_DMG_BATTERY_AVAILABLE==0 and'FAILED'
+            or ev.ELEC_BATTERY_CHARGE_PCT==0 and'EMPTY'or'AVAILABLE')
+        set('AH6LSYS_ELEC_EXT_AVAIL',eState('ELEC_EXTERNAL_AVAILABLE','AVAILABLE','ABSENT'))
+        set('AH6LSYS_ELEC_EXT_CONN',eState('ELEC_EXTERNAL_CONNECTED','CONNECTED','ISOLATED'))
+        set('AH6LSYS_ELEC_INVERTER',eState('ELEC_INVERTER_SELECTED','INVERTER ON','INVERTER OFF'))
+        for _,row in ipairs({{'DC','DC_Bus_Voltage','DC BUS %.1f V'},
+            {'AC115','AC_115_Bus_Voltage','115 AC %.1f V'},{'AC26','AC_26_Bus_Voltage','26 AC %.1f V'},
+            {'RADIO','Radio_Bus_Voltage','RADIO %.1f V'},
+            {'CHARGE','ELEC_BATTERY_CHARGE_PCT','BATT EST %.0f %%'}})do
+            set('AH6LSYS_ELEC_'..row[1],reading(eOK and ev[row[2]]or nil,row[3]))
+        end
+        set('AH6LSYS_ELEC_DATA',eOK and''or'ELECTRICAL DATA INVALID')
+        -- Model currents have their own schema: an older FM must never turn
+        -- missing handles (usually zero) into apparently valid zero amperages.
+        local loads={};local loadOK=eOK and value('ELEC_LOAD_SCHEMA',1,1)==1 and value('ELEC_LOAD_VALID',1,1)==1
+        for _,row in ipairs({{'ELEC_GENERATOR_VOLTAGE',0,40},{'ELEC_BATTERY_VOLTAGE',0,40},
+            {'ELEC_EXTERNAL_VOLTAGE',0,40},{'ELEC_EST_GENERATOR_AMPS',0,400},
+            {'ELEC_EST_BATTERY_AMPS',-200,600},{'ELEC_EST_EXTERNAL_AMPS',0,400},
+            {'ELEC_EST_DC_AMPS',0,400},{'ELEC_EST_RADIO_AMPS',0,100},
+            {'ELEC_EST_AC115_AMPS',0,10},{'ELEC_EST_AC26_AMPS',0,10}})do
+            loads[row[1]]=value(row[1],row[2],row[3]);if loads[row[1]]==nil then loadOK=false end
+        end
+        if model and get('ELEC_SAMPLE_SEQ')~=electricSequence then loadOK=false end
+        for _,row in ipairs({{'GEN','ELEC_GENERATOR_VOLTAGE','ELEC_EST_GENERATOR_AMPS'},
+            {'BATT','ELEC_BATTERY_VOLTAGE','ELEC_EST_BATTERY_AMPS'},
+            {'EXT','ELEC_EXTERNAL_VOLTAGE','ELEC_EST_EXTERNAL_AMPS'},
+            {'DC','DC_Bus_Voltage','ELEC_EST_DC_AMPS'},
+            {'RADIO','Radio_Bus_Voltage','ELEC_EST_RADIO_AMPS'},
+            {'AC115','AC_115_Bus_Voltage','ELEC_EST_AC115_AMPS'},
+            {'AC26','AC_26_Bus_Voltage','ELEC_EST_AC26_AMPS'}})do
+            local volts=ev[row[2]]or(loadOK and loads[row[2]]or nil)
+            local amps=loadOK and loads[row[3]]or nil
+            if amps~=nil and math.abs(amps)<.05 then amps=0 end -- Do not display signed negative zero at idle.
+            for _,cell in ipairs({{'V',eOK and volts or nil,'%.1f'},
+                {'A',amps,row[1]=='BATT'and'%+.1f'or'%.1f'}})do
+                local key='AH6LSYS_ELEC_'..row[1]..'_'..cell[1]
+                set(key,reading(cell[2],cell[3])) -- Preserve existing textual consumers.
+                -- Native-safe numeric formats avoid the '=' text-coercion marker.
+                -- A separate validity gate prevents missing data becoming zero.
+                set(key..'_NUM',finite(cell[2])and cell[2]or 0)
+                set(key..'_VALID',finite(cell[2])and 1 or 0)
+            end
+        end
+        set('AH6LSYS_ELEC_GEN_ROW',not eOK and'GEN ---'or ev.ELEC_GENERATOR_ONLINE==1 and'GEN ON'
+            or ev.ELEC_GENERATOR_SELECTED==1 and'GEN ARM'or'GEN OFF')
+        local batteryRow=not eOK and'BATT ---'or ev.AH6L_DMG_BATTERY_AVAILABLE==0 and'BATT FAIL'
+            or ev.ELEC_BATTERY_CONNECTED==0 and'BATT ISO'or ev.ELEC_BATTERY_CHARGE_PCT==0 and'BATT EMPTY'
+            or not loadOK and'BATT CONN'or loads.ELEC_EST_BATTERY_AMPS<-.05 and'BATT CHG'
+            or loads.ELEC_EST_BATTERY_AMPS>.05 and'BATT DIS'or'BATT IDLE'
+        set('AH6LSYS_ELEC_BATT_ROW',batteryRow)
+        set('AH6LSYS_ELEC_EXT_ROW',not eOK and'EXT ---'or ev.ELEC_EXTERNAL_CONNECTED==1 and'EXT CONN'
+            or ev.ELEC_EXTERNAL_AVAILABLE==1 and'EXT AVAIL'or'EXT ABSENT')
+        set('AH6LSYS_ELEC_NOTE',not eOK and'ELECTRICAL DATA INVALID'or not loadOK and'CURRENT DATA N/A'
+            or string.format('BATT %.0f%% EST',ev.ELEC_BATTERY_CHARGE_PCT))
         if live then
             -- Display-only thresholds: 98..105% is acceptable, including endpoints.
             -- Do not change the EFM's LIM_NR_* publications or the VIDS indications.
@@ -156,6 +241,15 @@ function M.new(env)
                 if active==nil then active=bound(get(row[1]),.5,math.huge)end
                 if active then alerts[#alerts+1]=row[2]end
             end
+            if not oilOK or oilT==nil then alerts[#alerts+1]='OIL DATA'
+            elseif oilQualified==1 and oilLow==1 then alerts[#alerts+1]='ENG OIL PRESS'end
+            if not xOK then alerts[#alerts+1]='XMSN OIL DATA'
+            else
+                if xl==1 then alerts[#alerts+1]='XMSN OIL PRESS'end
+                if xh==1 then alerts[#alerts+1]='XMSN OIL TEMP'end
+            end
+            if not eOK then alerts[#alerts+1]='ELEC DATA'
+            elseif ev.ELEC_GENERATOR_ONLINE==0 then alerts[#alerts+1]='GEN OUT'end
             if lowFuel then alerts[#alerts+1]='LOW FUEL'end
             if atReserve then alerts[#alerts+1]='FUEL RESERVE'end
         else alerts[1]='ENG DATA'end
@@ -173,9 +267,50 @@ function M.new(env)
         for _,row in ipairs({{'N1','DBG_N1','N1 %.1f %%',0,110},{'N2','EFM_N2_RPM','N2 %.1f %%',0,130},
             {'NR','EFM_NR_RPM','NR %.1f %%',0,130},{'TRQ','ENGINE_TRQ','Q %.1f PSI',0,200},
             {'TOT','ENGINE_TOT','TOT %.0f C',-100,1500}})do set('AH6LSYS_'..row[1],reading(value(row[2],row[4],row[5]),row[3]))end
-        local oilP=live and env.draw and env.draw(319);local oilT=live and env.draw and env.draw(318)
-        set('AH6LSYS_OIL_PRESS',reading(bound(oilP,0,1)and oilP*200 or nil,'OIL %.1f PSI'))
-        set('AH6LSYS_OIL_TEMP',reading(bound(oilT,0,1)and(15+oilT*110)or nil,'OIL %.1f C'))
+        for _,key in ipairs({'NR','N2'})do
+            local rpm=value('EFM_'..key..'_RPM',0,130)
+            -- XMSN display-only advisory band, matching the MFD rotor alerts.
+            -- Endpoints are normal; invalid/missing readouts remain white '---'.
+            set('AH6LSYS_XMSN_'..key..'_CAUTION',rpm~=nil and(rpm<98 or rpm>105)and 1 or 0)
+        end
+        set('AH6LSYS_OIL_PRESS',reading(oilOK and oilP or nil,'OIL %.1f PSI'))
+        set('AH6LSYS_OIL_TEMP',reading(live and oilT or nil,'OIL %.1f C'))
+        set('AH6LSYS_XMSN_PRESS',reading(live and xOK and xp or nil,'XMSN %.1f PSI'))
+        set('AH6LSYS_XMSN_TEMP',reading(live and xOK and xt or nil,'XMSN %.1f C'))
+        set('AH6LSYS_TAIL_TEMP',reading(live and xOK and tt or nil,'TAIL %.1f C'))
+        set('AH6LSYS_XMSN_LOW',xOK and xl==1 and'LOW OIL PRESS'or'')
+        set('AH6LSYS_XMSN_HOT',xOK and xh==1 and'HIGH OIL TEMP'or'')
+        set('AH6LSYS_XMSN_DATA',xOK and''or'TRANSMISSION DATA INVALID')
+        local xq=value('XMSN_OIL_QUANTITY',0,1);local tq=value('TAIL_OIL_QUANTITY',0,1)
+        set('AH6LSYS_XMSN_QTY',reading(xOK and xq and xq*100 or nil,'MAIN EST %.0f %%'))
+        set('AH6LSYS_TAIL_QTY',reading(xOK and tq and tq*100 or nil,'TAIL EST %.0f %%'))
+        local drive=value('XMSN_DRIVE_VALID',1,1)==1 and value('XMSN_DRIVE_STATE',0,3)or nil
+        set('AH6LSYS_XMSN_DRIVE',xOK and({[0]='ROTOR STOPPED',[1]='COUPLED',[2]='FREEWHEEL',[3]='DISCONNECTED'})[drive]or'DRIVE DATA INVALID')
+        local xChannels=value('XMSN_OIL_SCHEMA',1,1)==1 and value('XMSN_OIL_VALID',1,1)==1
+        local quantitySequence=get('ENG_THERMAL_SEQ')
+        local engineQ=finite(quantitySequence)and quantitySequence>0 and quantitySequence%1==0
+            and get('ENG_THERMAL_SCHEMA')==1 and get('ENG_THERMAL_VALID')==1
+            and value('ENG_THERMAL_OIL_QUANTITY',0,1)or nil
+        if get('ENG_THERMAL_SEQ')~=quantitySequence then engineQ=nil end
+        for _,row in ipairs({{'ENGINE_P',oilOK and oilP or nil},{'ENGINE_T',oilT},
+            {'ENGINE_Q',engineQ and engineQ*100 or nil},
+            {'MAIN_P',xChannels and xp or nil},{'MAIN_T',xChannels and xt or nil},
+            {'TAIL_T',xChannels and tt or nil},
+            {'MAIN_Q',xChannels and xq and xq*100 or nil},{'TAIL_Q',xChannels and tq and tq*100 or nil}})do
+            local key='AH6LSYS_OIL_TABLE_'..row[1]
+            set(key,reading(row[2],row[1]:sub(-1)=='Q'and'%.0f'or'%.1f'))
+            -- Numeric formats remove visible '=' markers without weakening the
+            -- legacy text safeguard or treating unavailable channels as zero.
+            set(key..'_NUM',finite(row[2])and row[2]or 0)
+            set(key..'_VALID',finite(row[2])and 1 or 0)
+        end
+        -- A model-state oil estimate is not a new physical quantity transducer.
+        -- Tail pressure remains inapplicable, rather than fictitious zero PSI.
+        set('AH6LSYS_OIL_TABLE_TAIL_P','N/A')
+        set('AH6LSYS_OIL_TABLE_NOTE',not(oilOK and oilT~=nil and xOK)and'OIL DATA INVALID'
+            or xl==1 and xh==1 and'LOW PRESS / HIGH TEMP'
+            or xl==1 and'LOW MAIN OIL PRESSURE'or xh==1 and'HIGH MAIN OIL TEMP'
+            or engineQ==nil and'ENGINE QTY DATA N/A'or'')
         local code=get('AH6LCAMERA_LASER_CODE');local codeOK=get('AH6LTGP_INSTALLED')==1 and M.validCode(code)
         set('AH6LSYS_LASER_CODE',codeOK and string.format('CODE %04d',code)or'CODE UNAVAILABLE')
         if self.pendingCode and codeOK and code==self.pendingCode and get('AH6LCAMERA_LASER_STATE')~=1 then

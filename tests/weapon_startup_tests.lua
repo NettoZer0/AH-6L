@@ -61,7 +61,8 @@ local function scenario(birth, clickableCallbacks)
         if path == env.LockOn_Options.script_path.."Systems/StoresDisplay.lua" then
             return {new=function() return function(state) published=state end end}
         end
-        assert(path == env.LockOn_Options.script_path.."command_defs.lua", path)
+        assert(path == env.LockOn_Options.script_path.."command_defs.lua"
+            or path == env.LockOn_Options.script_path.."Systems/ElectricalPower.lua", path)
         local chunk = assert(realLoadfile(path)); setfenv(chunk, env); return chunk()
     end
     local controller = assert(realLoadfile(root.."Cockpit/Scripts/Systems/Weapons.lua"))
@@ -95,6 +96,9 @@ local function scenario(birth, clickableCallbacks)
     env.SetCommand(c.MasterArm, 1)
     tick(hot and 4 or 0) -- Positive control: only hot-ready guns can now fire.
     if hot then
+        handles.ELEC_CB_LEFT_GUN_OPEN:set(1);tick(2)
+        handles.ELEC_CB_WEAPONS_OPEN:set(1);tick(0)
+        handles.ELEC_CB_WEAPONS_OPEN:set(0);handles.ELEC_CB_LEFT_GUN_OPEN:set(0);tick(4)
         env.SetCommand(c.GunTrigger, 0)
         loadout = "mixed"
         tick(2) -- Positive rocket control: both outer stations with master ARM.

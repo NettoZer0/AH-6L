@@ -56,7 +56,14 @@ local function set(name,v)
     if published[name]~=v then handle(name):set(v);published[name]=v end
 end
 local function get(name)return handle(name):get()end
-local function busPower()return get('DC_Bus_Voltage')>16 and get('AC_26_Bus_Voltage')>16 end
+local function supply(name)
+    local v=get(name)
+    return N.finite(v) and v>16
+end
+local electrical=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')
+local gpsFeed,argusFeed=electrical('GPS'),electrical('ARGUS')
+local function receiverPower()return gpsFeed:get()>16 and get('TNL3100_Power')>.5 end
+local function busPower()return argusFeed:get()>16 and supply('AC_26_Bus_Voltage')end
 local state=Navigation.new(N,{}, {})
 local receiver=Receiver.new(N,state,{point=function(lat,lon)
     local x,z=Data.call(Terrain.convertLatLonToMeters,lat,lon)
@@ -67,7 +74,7 @@ local Clipboard=dofile(LockOn_Options.script_path..'Modern/clipboard.lua')
 local ClipboardText=dofile(LockOn_Options.script_path..'Modern/clipboard_text.lua')
 local clipboardEnabled=Clipboard.enabled(get_plugin_option_value)
 local clipboard=Clipboard.consumer(get,set,'TNL',function()
-    if clipboardEnabled and busPower()and get('TNL3100_Power')>.5 then return receiver:clipboardToken()end
+    if clipboardEnabled and receiverPower()then return receiver:clipboardToken()end
 end,function(text)receiver:paste(text,ClipboardText)end)
 set('TNL3100_ReceiverTime',-1)
 set('TNL3100_Line1','RECEIVER STARTING');set('TNL3100_Line2','DCS FAMILY PROFILE')
@@ -345,18 +352,20 @@ end
 function update()
     if not loaded then loadNavigation() end
     local powered=busPower()
-    state:tick(update_time_step,powered)
+    -- Display controls lose power with ARGUS; GPS navigation remains on DC.
+    if not powered then state:resetInputs();state.menu=false;state.info=false end
+    state:tick(update_time_step,powered or receiverPower())
     local aspect=get('ARGUS_Aspect')
     if N.finite(aspect) and aspect>.5 and aspect<4 and aspect~=frameAspect then
         frameAspect=aspect;frameTypography=Typography.layout(1,frameAspect)
     end
-    local own=ownAircraft();own.valid=own.valid and powered
+    local own=ownAircraft();own.valid=own.valid and receiverPower()
     local events,linkStatus=receiverLink:receive(Data.call(get_model_time))
     -- VERSION=0 is only the historical power-only frontend/offline fixture. The
     -- installed frontend always publishes VERSION=1, including while switched off.
     local hasFrontend=get('TNL_LINK_VERSION')~=0
     if hasFrontend and linkStatus and linkStatus~='RESET' then own.valid=false end
-    receiver:power(powered and get('TNL3100_Power')>.5 and (not hasFrontend or not linkStatus or linkStatus=='RESET'))
+    receiver:power(receiverPower() and (not hasFrontend or not linkStatus or linkStatus=='RESET'))
     receiver:tick(update_time_step,own)
     if linkStatus then receiver:cancel();receiver.pressed={} end
     if receiver.powered and (not linkStatus or linkStatus=='RESET') then
@@ -374,17 +383,20 @@ function update()
     set('TNL3100_ReceiverTime',Data.call(get_model_time) or -1)
     set('TNL3100_RouteRevision',receiver.revision)
     set('TNL3100_UserCount',#receiver.users);set('TNL3100_PlanCount',#receiver.plans)
+    -- Do not publish a live ARGUS fix merely because its GPS is still powered.
+    local displayOwn={};for key,value in pairs(own)do displayOwn[key]=value end
+    displayOwn.valid=displayOwn.valid and powered
     local tacan=tacanSample()
-    local guidance=state:guidance(own,tacan)
-    local frame=state:frame(own,tacan,frameAspect)
+    local guidance=state:guidance(displayOwn,tacan)
+    local frame=state:frame(displayOwn,tacan,frameAspect)
     -- One active DF source: ICS chooses when both are in DF; otherwise the sole
     -- DF radio wins. Never fall back to another radio merely because it has a signal.
     local device,selected,prefix=ADFSource(get)
     local adf=adfReceiver:sample(Data.call(get_model_time),{
         device=device,selected=selected,frequency=get(prefix..'TUNED_HZ'),modulation=get(prefix..'MODULATION'),
-        revision=get(prefix..'TUNING_REVISION'),powered=powered and get('Radio_Bus_Voltage')>20 and get(prefix..'ON')>.5},own)
+        revision=get(prefix..'TUNING_REVISION'),powered=powered and get('Radio_Bus_Voltage')>20 and get(prefix..'ON')>.5},displayOwn)
     set('ARGUS_ADFSource',device)
-    publish(frame,own,tacan,guidance,adf);panel(own,adf)
+    publish(frame,displayOwn,tacan,guidance,adf);panel(displayOwn,adf)
     set('ARGUS_Power',powered and 1 or 0)
 end
 need_to_be_closed=false

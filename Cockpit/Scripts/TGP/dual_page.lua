@@ -11,7 +11,6 @@ local placement=dofile(LockOn_Options.script_path..'MFDL/placement.lua')
 local pilotOffset=placement.offset(sharedLayout,pilotLayout)
 Add=function(element)
     element.collimated=false
-    dofile(LockOn_Options.script_path..'MFDL/presentation.lua').symbology(element,'COPILOT')
     if not element.parent_element or element.parent_element==''then
         local p=element.init_pos or {0,0,0}
         element.init_pos={p[1]+pilotOffset[1],p[2]+pilotOffset[2],(p[3] or 0)+pilotOffset[3]}
@@ -141,7 +140,7 @@ text('TGP_heading_M','%03.0fM',0,-h*.850+footerShift,
      {{'parameter_in_range',1,2.6,3.4},{'text_using_parameter',0,0}},heading_style)
 text('TGP_heading_invalid','---',0,-h*.850+footerShift,{'AH6LCAMERA_HEADING_REF'},{{'parameter_in_range',0,-.5,.5}},heading_style)
 
-dofile(LockOn_Options.script_path..'MFDL/presentation.lua').draw('COPILOT',nil,true)
+dofile(LockOn_Options.script_path..'MFDL/presentation.lua').draw('COPILOT',nil,true,w,h)
 Add=originalAdd
 AH6LMIRROR_OFFSET=placement.offset(sharedLayout,copilotLayout)
 dofile(LockOn_Options.script_path..'TGP/mirror_page.lua')

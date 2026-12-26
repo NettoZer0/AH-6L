@@ -6,7 +6,7 @@ GUI={range={min=30e6,max=399.975e6,step=25e3},displayName='V/UHF Radio AN/ARC-21
 local Core=dofile(LockOn_Options.script_path..'Radios/ARC210Core.lua')
 local mission=get_aircraft_mission_data('Radio')or{}
 local state=Core.new(mission[3]and mission[3].channels)
-local dev=GetSelf();local bus=get_param_handle('Radio_Bus_Voltage')
+local dev=GetSelf();local bus=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('ARC210','Radio_Bus_Voltage')
 local handles={}
 for _,name in ipairs({'ON','DISPLAY_ON','TUNED_HZ','MODULATION','TUNING_REVISION','DF_SELECTED','LINE1','LINE2'})do
     handles[name]=get_param_handle('ARC210_'..name)

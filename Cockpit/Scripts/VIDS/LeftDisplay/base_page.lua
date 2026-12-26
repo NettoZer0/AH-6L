@@ -23,8 +23,8 @@ base.level			 = 5
 base.isdraw			 = true
 base.change_opacity  = false
 base.isvisible		 = false
-base.element_params  = {"DC_Bus_Voltage"}  
-base.controllers     = {{"parameter_in_range",0,15,30}}
+base.element_params  = {"DC_Bus_Voltage","ELEC_CB_VIDS_OPEN"}
+base.controllers     = {{"parameter_in_range",0,15,30},{"parameter_in_range",1,-.1,.1}}
 Add(base)
 
 

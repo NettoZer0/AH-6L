@@ -65,4 +65,5 @@ void AH6LAero::updateExperimental(double engtorque){
     cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("POST_OTHER_SPEED_GUARD_SUBSTEPS"),postOtherGuard);
     publishFrame(cockpitAPI,values);
     publishYawObservation(yawObservation,frame);
+    publishTransmissionOil();
 }

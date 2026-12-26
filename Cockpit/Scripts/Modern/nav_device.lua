@@ -10,7 +10,8 @@ local ClipboardText=dofile(base..'clipboard_text.lua')
 local clipboardEnabled=Clipboard.enabled(get_plugin_option_value)
 local Plan=dofile(base..'flight_plan.lua')
 local Guidance=dofile(base..'hsi_guidance.lua')
-local headingRepeat=dofile(base..'heading_repeat.lua').new()
+local HeadingRepeat=dofile(base..'heading_repeat.lua')
+local headingRepeat=HeadingRepeat.new()
 local headingTime
 local Catalogue=dofile(base..'nav_catalogue.lua')
 local FacilityData=dofile(LockOn_Options.script_path..'ARGUS7000/core/NavigationData.lua')
@@ -106,7 +107,7 @@ local names={'PILOT','COPILOT'}
 local headPower={false,false}
 local function power()
     local dc=get('DC_Bus_Voltage')
-    return type(dc)=='number'and dc==dc and dc>18 and dc<math.huge
+    return get('AH6L_AVIONICS_KIT')==1 and type(dc)=='number'and dc==dc and dc>18 and dc<math.huge
 end
 local function availability()
     for i,name in ipairs(names)do
@@ -259,6 +260,7 @@ local mfdl=dofile(LockOn_Options.script_path..'MFDL/nav_integration.lua')(
   end
  end})
 function SetCommand(command,value)
+    if get('AH6L_AVIONICS_KIT')~=1 then return end
     -- Drain already committed MFK/clipboard input BEFORE a destination click.
     -- Page/field selection no longer discards characters queued in this frame.
     availability();consume(lastPower and scratchEnabled())
@@ -293,7 +295,22 @@ for _,id in ipairs({54081,54082})do dev:listen_command(id)end
 for _,id in ipairs({54083,54084,3979,3980})do dev:listen_command(id)end
 for id=3871,3922 do dev:listen_command(id)end
 publish();make_default_activity(.05)
+local fitted
 function update()
+    if get('AH6L_AVIONICS_KIT')~=1 then
+        if fitted~=false then
+            fitted=false;lastPower=false;headingTime=nil
+            availability()
+            mfdl.controller:remove()
+            headingRepeat=HeadingRepeat.new()
+            for side=1,2 do ui:home(side,'FLT')end
+            scratch:clear();consume(false)
+            if clipboardEnabled then clipboard:update()end
+            mfdl:update();publish()
+        end
+        return
+    end
+    fitted=true
     ticks=ticks+1
     if not settled and ticks%10==1 then import()end
     availability()

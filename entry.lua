@@ -4,7 +4,7 @@ declare_plugin(self_ID,
 dirName			= current_mod_path,
 displayName		= _("AH-6L Little Bird"),
 fileMenuName	= _("AH-6L"),
-version         = "0.1.0-ah6l",
+version         = "0.4.0-ah6l",
 state			= "installed",
 --developerName	= _(" "),
 info			= _("AH-6L Little Bird, a community helicopter derived from the AH-6J EFM demo."),
@@ -77,6 +77,16 @@ local tgpEquipment=dofile(current_mod_path..'/TGPExteriorRuntimeAssets/equipment
 local tgpLoadout=tgpEquipment.loadout(tgpConfig)
 tgpLoadout.Picture=current_mod_path..'/TGPExteriorRuntimeAssets/UI/'..tgpLoadout.Picture
 declare_loadout(tgpLoadout)
+
+-- Internal equipment: the three cockpit models own all visible geometry.
+-- Keep the previous installation's mass accounting pending measured kit data.
+local kit=dofile(current_mod_path..'/Cockpit/Scripts/Modern/installation.lua')
+declare_loadout({
+    category=CAT_PODS, CLSID=kit.CLSID, attribute={4,15,44,WSTYPE_PLACEHOLDER},
+    displayName=_('Modern avionics - 2 MFDs and MFK'), Count=1,
+    Picture=current_mod_path..'/MFD10RuntimeAssets/UI/AvionicsKit.png',
+    Weight=0, Cx_pil=0, Elements={},
+})
 
 dofile(current_mod_path..'/AH-6L.lua')
 dofile(current_mod_path..'/Weapons/AH6LWeapons.lua')

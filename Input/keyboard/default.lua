@@ -2,6 +2,7 @@ local cockpit = folder.."../../Cockpit/Scripts/"
 dofile(cockpit.."devices.lua")
 dofile(cockpit.."command_defs.lua")
 local res = external_profile("Config/Input/Aircrafts/common_keyboard_binding.lua")
+join(res.keyCommands,dofile(cockpit.."Systems/ElectricalCatalogue.lua").profile(_,devices.EFM_HELPER))
 
 -- down = single instance,  pressed = continuous input
 
@@ -13,6 +14,7 @@ join(res.keyCommands,{
 -- Systems
 	{combos = {{key = 'Home'}}, down = device_commands.starterButton, up = device_commands.starterButton, value_down = 1.0, value_up = 0.0, name = _('Starter Button'), category = _('Systems')},
     {combos = {{key = 'End'}}, down = Keys.ThrottleCutoff, name = _('Throttle Idle Stop - Toggle'), category = _('Systems')},
+	{down = Keys.ThrottleCutoffHold, up = Keys.ThrottleCutoffHold, value_down = 1.0, value_up = 0.0, name = _('Throttle Idle Stop - Hold'), category = _('Systems')},
 	{combos = {{key = 'PageUp'}}, pressed = Keys.ThrottleIncrease, up = Keys.ThrottleStop,  name = _('Throttle Up'), category = _('Systems')},
     {combos = {{key = 'PageDown'}}, pressed = Keys.ThrottleDecrease, up = Keys.ThrottleStop,  name = _('Throttle Down'), category = _('Systems')},
     {combos = {{key = 'R', reformers = {'LCtrl'}}}, down = Keys.RotorBrakeToggle, name = _('AH6L_Rotor Brake - Toggle'), category = _('Systems')},
@@ -74,7 +76,8 @@ join(res.keyCommands,{
 local cockpitKeys = dofile(cockpit.."CockpitBindings.lua").profile(_)
 join(res.keyCommands, cockpitKeys)
 join(res.keyCommands,dofile(cockpit.."TGP/bindings.lua").profile(_))
-join(res.keyCommands,dofile(cockpit.."Radios/Stock/bindings.lua").profile(_,devices.P_INTERCOM_PANEL))
+-- Aircraft-specific AI menu; preserve the common profile's generic '\' action.
+join(res.keyCommands,dofile(cockpit.."Radios/Stock/bindings.lua").profile(_,devices.P_INTERCOM_PANEL,true))
 -- TEMPORARY skid-damage trial: deliberately unassigned; restart to restore.
 join(res.keyCommands, {
     {down=10090, up=10090, value_down=1.0, value_up=0.0,

@@ -12,7 +12,7 @@ from mathutils import Vector
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
-from edm_exporter import load_exporter, PIN as EXPORTER_PIN
+from edm_exporter import load_exporter, removable_avionics, PIN as EXPORTER_PIN
 
 
 def press_travel(key, world_travel=.0008):
@@ -116,15 +116,18 @@ def main():
                 mat.node_tree.links.new(tex.outputs['Color'],group.inputs[Sock.ROUGH_METAL])
                 mat.node_tree.links.new(group.outputs[0],output.inputs['Surface']);replacements[old]=mat
             slot.material=replacements[old]
+    scene.view_layers[0].update()
+    removable_avionics(model,scene)
     check_materials_validity();edm=a.output/'AH6LMFK.edm';_write(bpy.context,str(edm))
     assert not log.errors,log.errors
     assert edm.stat().st_size>10000
     # Verify names in the REAL exported model, not merely in the Lua registry.
     data=edm.read_bytes()
+    assert b'model::ArgVisibilityNode' in data
     assert all(row['connector'].encode()in data for row in keys)
     bpy.ops.wm.save_as_mainfile(filepath=str(a.output/'AH6LK_export_copy.blend'))
     assert hashlib.sha256(a.source.read_bytes()).hexdigest()==original
-    report={'source_sha256':original,'source_unchanged':True,'keys':keys,
+    report={'source_sha256':original,'source_unchanged':True,'keys':keys,'installation_argument':928,
             'export_script_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             'button_travel_policy':'0.8 mm world-space travel; parent scale/inverse compensated in export copy only',
             'edm_sha256':hashlib.sha256(data).hexdigest(),'exporter_commit':EXPORTER_PIN,

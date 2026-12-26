@@ -38,6 +38,7 @@ local sensorNames={pitch='getPitch',roll='getRoll',ias='getIndicatedAirSpeed',he
 local logTicks=0
 make_default_activity(1/30)
 function update()
+    if get('AH6L_AVIONICS_KIT')~=1 then return end
     local v={}
     for key,name in pairs(sources)do v[key]=get(name)end
     for key,name in pairs(sensorNames)do v[key]=sensor(name)end

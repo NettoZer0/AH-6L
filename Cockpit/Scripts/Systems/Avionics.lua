@@ -79,7 +79,8 @@ end
 local update_time_step = 0.05  
 make_default_activity(update_time_step)
 
-DCbusVoltage  = get_param_handle("DC_Bus_Voltage")
+DCbusVoltage=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('RADALT')
+local attitudeFeed=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('ATTITUDE')
 
 local meters_to_feet = 3.2808399
 local feet_per_meter_per_minute = meters_to_feet * 60
@@ -127,7 +128,7 @@ local AttIndSw = 0
 -- ENGINE OUT / low rotor horn (MD 530F RFM 1-12, 3-3). The EFM sets ENG_OUT_WARN when N1 < 55% or rotor < 453 rpm. On the
 -- late generic system the horn is disabled through the generator switch, so it only sounds with the generator on.
 local ENG_OUT_WARN = get_param_handle("ENG_OUT_WARN")
-local DC_BUS_VOLTAGE = get_param_handle("DC_Bus_Voltage")
+local DC_BUS_VOLTAGE=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('CAUTION')
 local engOutHorn = nil
 -- Buffet intensity is calculated in the DLL and played by the world
 -- sounder. No cockpit copies or shared cockpit-to-sounder Lua handles.
@@ -256,6 +257,7 @@ function update_radar_altitude()
 	
 	if DCbusVoltage:get() <= 18 then
 		RALT_Off = true
+		current_Ralt:set(0)
 	end
 	
 	mainPanelDev:set_argument_value(323, RALT_Off and 1 or 0)
@@ -275,7 +277,7 @@ function update_radar_altitude()
 			LO_On = false
 		end
 	end
-	mainPanelDev:set_argument_value(446, LO_On and 1 or 0)
+	mainPanelDev:set_argument_value(446, LO_On and not RALT_Off and 1 or 0)
 	
 	local HI_setting = get_cockpit_draw_argument_value(44)
 	if HI_setting<0.667 then
@@ -291,14 +293,14 @@ function update_radar_altitude()
 			HI_On = false
 		end
 	end
-	mainPanelDev:set_argument_value(447, HI_On and 1 or 0)
+	mainPanelDev:set_argument_value(447, HI_On and not RALT_Off and 1 or 0)
 
 end
 
 local AttInd_Pitch = get_param_handle("AttInd_Pitch")
 local AttInd_Roll = get_param_handle("AttInd_Roll")
 function updateAttInd()
-	if AttIndSw==1 and DCbusVoltage:get() >= 21 then
+	if AttIndSw==1 and attitudeFeed:get() >= 21 then
 		AttInd_Pitch:set(sensor_data.getPitch())
 		AttInd_Roll:set(sensor_data.getRoll())
 	else
@@ -308,16 +310,15 @@ function updateAttInd()
 end
 
 
--- Operating limit messages. The EFM (OperatingLimits.h) sets LIM_* parameters from the MD 530F Plus flight manual limits
--- (VNE placards, torque 48.9 / 59.6 psi, TOT 694 / 768 C, rotor rpm, N1 105%).
+-- EFM operating-allowance messages. Torque uses installation-specific exposure;
+-- the retained temperature and rotor warnings are separate, not damage lives.
 -- Set LIMIT_MESSAGES to false to turn the on-screen messages off.
 local LIMIT_MESSAGES = true
 local LIMIT_MESSAGE_REPEAT_S = 10
 local limitChecks = {
 	{ param = get_param_handle("LIM_VNE"),         text = "VNE EXCEEDED - reduce airspeed",            last = -1000 },
 	{ param = get_param_handle("LIM_TOT_MAX"),     text = "TOT OVER 768 C",                            last = -1000 },
-	{ param = get_param_handle("LIM_TORQUE_MAX"),  text = "TORQUE OVER 59.6 PSI",                      last = -1000 },
-	{ param = get_param_handle("LIM_TORQUE_5MIN"), text = "TORQUE OVER CONTINUOUS LIMIT FOR 5 MIN",   last = -1000 },
+	{ param = get_param_handle("LIM_TORQUE_MAX"),  text = "TORQUE LIMIT / EXPOSURE EXCEEDED",          last = -1000 },
 	{ param = get_param_handle("LIM_NR_LOW"),      text = "LOW ROTOR RPM",                             last = -1000 },
 	{ param = get_param_handle("LIM_NR_HIGH"),     text = "ROTOR RPM HIGH",                            last = -1000 },
 	{ param = get_param_handle("LIM_TOT_CONT"),    text = "TOT above 694 C continuous limit",          last = -1000 },

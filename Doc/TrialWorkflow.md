@@ -1,10 +1,16 @@
 # Rebuild, install, fly-test, then deliver
 
+The archive contains **only `AH-6L/`**, exactly matching the tested installation.
+Native source, provenance and approval receipts remain internal. See
+[Release source policy](ReleaseSourcePolicy.md); archive format does not waive
+dependency licences or authorize publication.
+
 The installed AH-6L is a test deployment of a reproducible build, not a source
 repository or a permanently protected golden copy. The preferred local workflow
 is **fresh build -> explicit deployment -> user flight test -> approval -> ZIP**.
 No CI, automatic simulator launch, default build-time installation or automatic
 flight approval is involved. Keep a rollback candidate, not a frozen installation.
+
 
 ## 1. Build a fresh matched candidate
 
@@ -111,22 +117,24 @@ previous complete installation/ownership, retaining the rejected candidate:
 py -3 -B Build/trial.py rollback --trial ../workdir/AH-6L/build/trials/<id>/trial.json
 ```
 
-## 4. Deliver the exact tested bytes
+## 4. Package the exact tested runtime
 
-Only after approval:
+Only after actual user approval:
 
 ```powershell
 py -3 -B Build/trial.py package --trial ../workdir/AH-6L/build/trials/<id>/trial.json --output ../workdir/AH-6L/build/releases/AH-6L-v0.1.0.zip
 ```
 
 This checks the approval, staged candidate and installed hashes and packages the
-immutable staged copy whose bytes match what was installed/tested. It emits the
-single delivery ZIP containing `AH-6L/`, expanded source/licences under
-`Source/NativeAvionics/`, `Provenance/` and `INSTALL.txt`, plus one checksum file.
-There are no separate delivery source archives, nested ZIPs or provenance sidecars.
-It does not rebuild. Provide matching aircraft/FM source through the release tag.
-Only `AH-6L/` is installed into Mods; the remaining ZIP contents stay outside it.
-Upload manually
-only after release review; see [GitHubReleases.md](GitHubReleases.md). `Build/package.py` remains a
+immutable staged copy whose bytes match what was installed/tested. It emits a
+single delivery ZIP containing **only `AH-6L/`**, plus one checksum file beside it.
+Every file and ZIP member must match the selected runtime; no source, provenance,
+manifests, receipts, installation notes or other folders are appended. Existing
+runtime licences/notices are preserved unchanged. Internal native source and
+provenance remain validated packaging inputs, never archive payloads.
+It does not rebuild or edit installed/staged files. Matching aircraft/FM source
+is identified by the release tag. Do not overwrite earlier ZIPs/checksums.
+Upload manually only after separate rights and publication review; see
+[GitHubReleases.md](GitHubReleases.md). `Build/package.py` remains a
 lower-level development ZIP verifier, **not** the human-acceptance release gate.
 Keep trials/rollback and personal test reports out of Git and release uploads.

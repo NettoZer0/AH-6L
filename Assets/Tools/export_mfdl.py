@@ -12,15 +12,20 @@ import bpy
 from mathutils import Matrix
 
 HERE=Path(__file__).resolve().parent;sys.path.insert(0,str(HERE));from schema import load,digest
-from edm_exporter import load_exporter
+from edm_exporter import load_exporter, removable_avionics
 PIN='8562a71d07707a3194ddee4ad1fcf8e4a44ab50b'
 
 
 def connector_names(data):
     assert data[:5]==b'EDM\x0a\0';end=9+struct.unpack_from('<I',data,5)[0]
-    pool=data[9:end].split(b'\0');marker=struct.pack('<II',2,pool.index(b'CONNECTORS'))
-    pos=data.index(marker,end)+8;count=struct.unpack_from('<I',data,pos)[0];pos+=4
-    assert count in (23,24);names=[]
+    pool=data[9:end].split(b'\0')
+    # A transform reference can also contain the pair (2, CONNECTORS).
+    # Match the complete section header including its first connector tag.
+    headers=[struct.pack('<IIII',2,pool.index(b'CONNECTORS'),count,pool.index(b'model::Connector'))
+             for count in (23,24)]
+    assert sum(data.count(header,end) for header in headers)==1
+    pos=max(data.find(header,end) for header in headers)+8
+    count=struct.unpack_from('<I',data,pos)[0];pos+=4;names=[]
     for _ in range(count):
         tag,length=struct.unpack_from('<II',data,pos);pos+=8
         assert tag==pool.index(b'model::Connector')and 0<length<100
@@ -119,7 +124,9 @@ def main():
             slot.material=replacements[old]
             if old.name=='AH6LL_Legend':get_edm_props(obj).EMISSIVE_ARG=971
     scene.frame_set(100);scene.view_layers[0].update();check_materials_validity()
+    removable_avionics(model,scene)
     shape='AH6LL_MFD_'+a.head;edm=out/(shape+'.edm');_write(bpy.context,str(edm));assert not log.errors,log.errors
+    assert b'model::ArgVisibilityNode' in edm.read_bytes()
     names=connector_names(edm.read_bytes())
     expected={'AH6LL_PNT_'+r['key']for r in spec['controls']}|{'AH6LL_VIDEO_CENTRE','AH6LL_PNT_FOLD_NUT'}
     if hinge_pick:expected.add('AH6LL_'+spec['fold_hinge_connector'])
@@ -129,7 +136,7 @@ def main():
     report={'result':'passed','head':a.head,'shape':shape,'source_sha256':source_hash,'schema_sha256':digest(),
         'source':str(a.source.resolve()),'user_rig':user_rig,'tilt_preserved':bool(user_rig),
         'edm_sha256':hashlib.sha256(edm.read_bytes()).hexdigest(),'connectors':names,'connector_count':len(names),'upper_hinge_pick':hinge_pick,
-        'aperture_m':spec['active_m'],'fold_argument':929,'panel_emissive_argument':971,
+        'aperture_m':spec['active_m'],'installation_argument':928,'fold_argument':929,'panel_emissive_argument':971,
         'control_arguments':[r['argument']for r in spec['controls']],
         'exporter_pin':PIN,'source_unchanged':True,'native_fit_validated':False,'installed':False,
         'warnings':log.warnings,'scope':'Candidate EDM export and exact connector inventory only; native picking/lighting not yet verified'}

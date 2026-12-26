@@ -2,6 +2,36 @@
 -- Root NAV owns these listeners; device 1 would address the aircraft helper,
 -- NOT either MFD's child context. No default keys or direct service calls.
 local M={}
+local knobs={
+    MODE='MODE (OFF / NT / DAY)',SYM='SYM BRT (screen brightness)',
+    BRT='BRT (TGP camera brightness)',CONT='CONT (TGP camera contrast)',
+    PNL='PNL (bezel lighting)',
+}
+function M.hint(key)
+    if key=='SYM'then return 'MFD-L '..knobs.SYM..' - Scroll or drag'end
+    if knobs[key]then return 'MFD-L '..knobs[key]..' - Left increase / right decrease'end
+    return 'MFD-L '..key..' - See current on-screen label'
+end
+function M.clickable(row,command)
+    if row.key=='SYM'then
+        -- Absolute wheel/drag axis like ARGUS. Keep the child model's picking
+        -- box and follow changes made through DISPLAY or the input profile.
+        return {
+            class={class_type.LEV},hint=M.hint(row.key),device=1,action={command},
+            arg={row.argument},arg_value={1},arg_lim={{.15,1}},gain={.1},
+            relative={false},cycle=false,updatable=true,use_OBB=true,
+        }
+    end
+    local both=row.kind~='button'
+    return {
+        class=both and{class_type.BTN,class_type.BTN}or{class_type.BTN},
+        hint=M.hint(row.key),device=1,
+        action=both and{command,command}or{command},stop_action=both and{command,command}or{command},
+        arg={row.argument,row.argument},arg_value=both and{1,-1}or{1},
+        arg_lim=both and{{0,1},{-1,0}}or{{0,1}},use_release_message=both and{true,true}or{true},
+        animated=both and{false,false}or{true},animation_speed={16,16},updatable=true,use_OBB=true,
+    }
+end
 function M.profile(translate,layout)
     local rows={}
     for side,name in ipairs({'Pilot','Copilot'})do

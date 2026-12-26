@@ -1,7 +1,7 @@
 -- Experimental independent MFD. Existing indicators/devices remain untouched.
 assert(creators[20]==nil, 'AH-6L TGP device ID collision')
 creators[20]={'AH6LCameraControlDevice',LockOn_Options.script_path..'TGP/device.lua'}
--- Sensor installation is still loadout-driven; removable displays are not.
+-- Create eligible devices once. Loadout changes drive the existing children.
 if not dofile(LockOn_Options.script_path..'Modern/installation.lua').enabled()then return end
 local pilot=dofile(LockOn_Options.script_path..'TGP/layout.lua')
 local copilot=dofile(LockOn_Options.script_path..'TGP/mirror_layout.lua')

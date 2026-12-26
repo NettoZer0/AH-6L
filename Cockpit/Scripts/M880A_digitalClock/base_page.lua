@@ -35,8 +35,8 @@ base.level			 = NOCLIP_LEVEL
 base.isdraw			 = true
 base.change_opacity  = false
 base.isvisible		 = false
-base.element_params  = {"DC_Bus_Voltage"}  
-base.controllers     = {{"parameter_in_range",0,18,30}} 
+base.element_params  = {"DC_Bus_Voltage","ELEC_CB_CLOCK_OPEN"}
+base.controllers     = {{"parameter_in_range",0,18,30},{"parameter_in_range",1,-.1,.1}}
 Add(base)
 
 

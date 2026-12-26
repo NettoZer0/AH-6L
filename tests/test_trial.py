@@ -1,4 +1,5 @@
 """Owned trial lifecycle in synthetic workdir folders, never real DCS profiles."""
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -341,8 +342,10 @@ class TrialChecks(unittest.TestCase):
         self.assertTrue((self.work/'release.zip').is_file())
         self.assertEqual({p.name for p in self.work.glob('release*')}, {'release.zip', 'release.zip.sha256'})
         with zipfile.ZipFile(self.work/'release.zip') as archive:
-            self.assertIn('Source/NativeAvionics/LICENSE', archive.namelist())
-            self.assertIn('Provenance/native-bundle.json', archive.namelist())
+            self.assertEqual(set(archive.namelist()), {'AH-6L/'+n for n in self.spec['sha256']})
+            for name, pin in self.spec['sha256'].items():
+                self.assertEqual(hashlib.sha256(archive.read('AH-6L/'+name)).hexdigest(), pin)
+                self.assertEqual(archive.read('AH-6L/'+name), (self.target/name).read_bytes())
         with self.assertRaisesRegex(ValueError, 'already exists'):
             trial.approve(path, 'another report')
         (self.target/'entry.lua').write_text('changed since approval')

@@ -1,51 +1,23 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 -- Candidate labels use the exact same physical schema as keys and connectors.
 local M={}
-local function symbol(name)
-    -- Never attenuate stencil writers, opaque backdrops, horizon fills, video
-    -- or the whole indicator. Only the overlaid ink follows local SYM BRT.
-    for _,pattern in ipairs({'_BG','_MASK','_SKY','_GROUND','BACKGROUND','live_scene','clip',
-        'TGP_frame','TGP_background','TGP_header','TGP_footer','TGP_compass_background','TGP_heading_box'})do
-        if tostring(name):find(pattern,1,true)then return false end
+-- Dim the finished picture once, including overlapping strokes, both font
+-- passes and the local copy of the shared camera image. Compare only: each
+-- pixel belongs to one stencil level (fallback 7, page/video 8, attitude 9).
+local function dimmer(prefix,parent,onlyTGP,w,h)
+    local black=MakeMaterial(nil,{0,0,0,255})
+    for level=onlyTGP and 8 or 7,onlyTGP and 8 or 9 do
+        local e=CreateElement'ceMeshPoly'
+        e.name=prefix..'DIM_'..level;e.parent_element=parent
+        e.vertices={{-w,-h},{-w,h},{w,h},{w,-h}};e.indices={0,1,2,0,2,3}
+        e.material=black;e.collimated=false;e.additive_alpha=false;e.change_opacity=true
+        e.h_clip_relation=h_clip_relations.COMPARE;e.level=level
+        e.element_params={prefix..'DIM'}
+        e.controllers={{'parameter_in_range',0,.001,1.1},{'opacity_using_parameter',0}}
+        Add(e)
     end
-    return true
 end
-function M.symbology(e,side,kind)
-    if e.material and e.material~=''and symbol(e.name)then
-        M.intensity(e,side,kind=='ceStringPoly'and'DATA'or nil)
-    end
-end
-function M.intensity(e,side,category)
-    local params=type(e.element_params)=='table'and e.element_params or{}
-    local controllers=type(e.controllers)=='table'and e.controllers or{}
-    local p,c={},{};for i,v in ipairs(params)do p[i]=v end;for i,v in ipairs(controllers)do c[i]=v end
-    local name=tostring(e.name):gsub('_ink%d+$',''):gsub('_b612$','')
-    local label=name:match('AH6LMFDL_[A-Z]+_KEY_[LRB]%d+$')or name:match('AH6LMFDL_[A-Z]+_ACTIVE_B%d+$')
-    local prefix='AH6LMFDL_'..side
-    local intensity=prefix..(label and'_LABEL'or category=='DATA'and'_DATA'or'_SYM')
-    for _,name in ipairs(p)do
-        if name==prefix..'_LABEL'or name==prefix..'_SYM'or name==prefix..'_DATA'then return end
-    end
-    p[#p+1]=intensity;c[#c+1]={'opacity_using_parameter',#p-1}
-    e.element_params=p;e.controllers=c
-end
-function M.install(side)
-    -- DCS getters do not round-trip unassigned arrays: retain author-assigned
-    -- fields in proxies, then pass ONLY native elements to the original Add.
-    local originalCreate,originalAdd=CreateElement,Add;local records=setmetatable({},{__mode='k'})
-    CreateElement=function(kind)
-        local native=originalCreate(kind);local fields={}
-        local proxy=setmetatable({},{__index=function(_,k)if fields[k]~=nil then return fields[k]end;return native[k]end,
-            __newindex=function(_,k,v)fields[k]=v;native[k]=v end})
-        records[proxy]={native=native,kind=kind};return proxy
-    end
-    Add=function(e)
-        local r=assert(records[e]);M.symbology(e,side,r.kind)
-        originalAdd(r.native)
-    end
-    return function()CreateElement=originalCreate;Add=originalAdd end
-end
-function M.draw(side,parent,onlyTGP)
+function M.draw(side,parent,onlyTGP,w,h)
     local spec=dofile(LockOn_Options.script_path..'MFDL/layout.lua');local p='AH6LMFDL_'..side..'_'
     local mfd='AH6LMFD_'..side..'_'
     local palette=dofile(LockOn_Options.script_path..'Modern/palette.lua')
@@ -70,7 +42,7 @@ function M.draw(side,parent,onlyTGP)
             e.stringdefs={size or .0064,(size or .0064)*.5,0,0}
             e.element_params={param};e.controllers={{'text_using_parameter',0,0}}
             e.h_clip_relation=h_clip_relations.COMPARE;e.level=8;e.additive_alpha=false;e.use_mipfilter=false
-            M.intensity(e,side,(name=='ALERT'or not onlyTGP)and'DATA'or nil);Fonts.add(e,material or font)
+            Fonts.add(e,material or font)
         end
     end
     for _,row in ipairs(spec.controls)do
@@ -102,7 +74,7 @@ function M.draw(side,parent,onlyTGP)
                 bar(right-thickness,bottom+thickness,right,top-thickness)
                 e.vertices=vertices;e.indices=indices;e.material=ink;e.additive_alpha=false
                 e.element_params={mfd..'PAGE'};e.controllers={{'parameter_in_range',0,page-.1,page+.1}}
-                e.h_clip_relation=h_clip_relations.COMPARE;e.level=8;M.intensity(e,side);Add(e)
+                e.h_clip_relation=h_clip_relations.COMPARE;e.level=8;Add(e)
             end
         end
     end
@@ -150,5 +122,6 @@ function M.draw(side,parent,onlyTGP)
     -- Common powered/unfolded root, deliberately NOT gated by PAGE or MENU.
     -- Shared source and simulation-time phase keep both crew displays in sync.
     text('ALERT','AH6LSYS_ALERT',0,-.071,'CenterCenter',nil,yellow)
+    dimmer(p,root.name,onlyTGP,w,h)
 end
 return M

@@ -69,7 +69,7 @@ void AH6LAero::ExperimentalEmpennageModule()
 #endif
 }
 
-// Included ONLY by the isolated builder; never part of a normal project build.
+// Active coupled-tail backend. Removed surfaces must leave its circulation solve.
 void AH6LAero::fullPackageEmpennage()
 {
     using namespace FullPackage;
@@ -80,18 +80,18 @@ void AH6LAero::fullPackageEmpennage()
     const V ht{-(FSHT-FSCG)*.0254,0,-(WLHT-WLCG)*.0254};
     const V vt{-(FSVT-FSCG)*.0254,0,-(WLVT-WLCG)*.0254};
     // Surfaces generated from the hash-pinned conditional photo hypothesis.
+    // Provisional -2.5 deg effective vertical incidence unloads antitorque in forward flight;
+    // preserve the +2 deg horizontal tail. Exact aircraft rigging is unverified.
     static const std::array<Surface,4> surfaces{{
         {{-4.8259999999999996,0,-1.02616},1.6599999999999999,0.78967584000000013,0.034906585039886591,true},
-        {{-4.6770167495728936,0,-0.39254556098443139},1.7318021232683805,0.65058027282827968,0.034906585039886591,false},
-        {{-5.1327123393447716,0.82999999999999996,-1.1351042919775267},0.32065787832322284,0.057586766087597163,0.034906585039886591,false},
-        {{-5.1327123393447716,-0.82999999999999996,-1.1351042919775267},0.32065787832322284,0.057586766087597163,0.034906585039886591,false}
+        {{-4.6770167495728936,0,-0.39254556098443139},1.7318021232683805,0.65058027282827968,-0.043633231299858237,false},
+        {{-5.1327123393447716,0.82999999999999996,-1.1351042919775267},0.32065787832322284,0.057586766087597163,-0.043633231299858237,false},
+        {{-5.1327123393447716,-0.82999999999999996,-1.1351042919775267},0.32065787832322284,0.057586766087597163,-0.043633231299858237,false}
     }};
     static const Tail tail(surfaces,FULL_STRIPS,FULL_ENDPLATES!=0);
     const double tip=OmegaT*RMR*ft,rho=p_EFMdata->rho_SlgFt3*lbf/std::pow(ft,4);
     double trInduced=postTRInduced*ft;
-#if defined(AH6L_SEPARATION_CANDIDATE)
-    if(p_Damage->tailSeparated())trInduced=0;
-#endif
+    if(!p_Damage->tailDriveConnected()||p_Damage->tailRotorBladeIntegrity()==0)trInduced=0;
     std::vector<V> velocities;double grazing=0;
     for(const auto& panel:tail.panels){
         V relative=body+cross(rates,panel.center);
@@ -115,7 +115,7 @@ void AH6LAero::fullPackageEmpennage()
         const auto c=FlightModelProfiles::experimentalTailPolar(angle,horizontal,HTStallAoA,HTPostStallBlendAoA,
             [&](double a){return fn_CL_NACA0015.interpnf1(a);},[&](double a){return fn_CD_NACA0015.interpnf1(a);});
         return Polar{c.cl,c.cd};
-    },FULL_FINITE!=0);
+    },FULL_FINITE!=0,p_Damage->tailSurfaceIntegrity());
     cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("FULL_PACKAGE_SCHEMA"),1);
     cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("FULL_PACKAGE_VALID"),result.valid?1:0);
     cockpitAPI.setParamNumber(cockpitAPI.getParamHandle("FULL_PACKAGE_RESIDUAL"),result.residual);

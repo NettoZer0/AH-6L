@@ -2,6 +2,8 @@
 
 Build/assemble never deploy automatically. All receipts/backups stay in the
 configured external workdir. This tool never launches/stops DCS or edits settings.
+Approved ZIP payloads contain only the exact tested AH-6L runtime; source and
+provenance companions remain internal validation inputs, not archive entries.
 """
 import argparse
 from datetime import datetime, timezone

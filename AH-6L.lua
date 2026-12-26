@@ -324,11 +324,13 @@ AH6L = {
 		["Line_STABIL_R"]	= {critical_damage = 2, args = {157}}, -- right skid line R
 		
 		-- Tail
-		["TAIL"]			= {critical_damage = 4, args = {159}, deps_cells = {"TAIL_RIGHT_SIDE","TAIL_LEFT_SIDE"}},
-		["TAIL_RIGHT_SIDE"]	= {critical_damage = 3, args = {159}, deps_cells = {"TAIL_TOP","TAIL_BOTTOM"}}, -- vertical tail
+		-- Arg159 hides the WHOLE tail in the current model. Only the EFM's
+		-- complete-boom-loss latch may write it, never partial boom/fin/drive hits.
+		["TAIL"]			= {critical_damage = 4, args = {}, deps_cells = {"TAIL_RIGHT_SIDE","TAIL_LEFT_SIDE"}},
+		["TAIL_RIGHT_SIDE"]	= {critical_damage = 3, args = {}, deps_cells = {"TAIL_TOP","TAIL_BOTTOM"}}, -- vertical tail
 		["TAIL_TOP"]		= {critical_damage = 3, args = {166}}, -- horizontal tail
 		["TAIL_BOTTOM"]		= {critical_damage = 1, args = {166}}, -- tail skid shell
-		["TAIL_LEFT_SIDE"]	= {critical_damage = 3, args = {159}, deps_cells = {"BLADE_6_OUT","BLADE_6_IN"}}, -- TR transmission
+		["TAIL_LEFT_SIDE"]	= {critical_damage = 3, args = {}, deps_cells = {"BLADE_6_OUT","BLADE_6_IN"}}, -- TR transmission
 		["BLADE_6_OUT"]		= {critical_damage = 1, args = {166}}, -- tail rotor blade 1
 		["BLADE_6_IN"]		= {critical_damage = 1, args = {166}}, -- tail rotor blade 2
 		
@@ -336,9 +338,14 @@ AH6L = {
 		
 	}),
 	
-	Failures = { -- not working yet
-		{ id = 'engfail',	label = _('ENGINE'),	enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
-		{ id = 'rotor',		label = _('ROTOR'),		enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+	Failures = { -- IDs match the EFM dispatcher; native scheduling still requires testing.
+		{ id = 'engine_core_failure', label = _('Engine core failure'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = 'engine_oil_leak', label = _('Engine oil leak'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = 'main_drive_disconnect', label = _('Main drive disconnection'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = 'main_transmission_oil_leak', label = _('Main transmission oil leak'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = 'main_transmission_oil_pump_failure', label = _('Main transmission oil pump failure'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = 'oil_cooler_blower_failure', label = _('Oil cooler blower failure'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
+		{ id = 'tail_transmission_oil_leak', label = _('Tail transmission oil leak'), enable = false, hh = 0, mm = 0, mmint = 1, prob = 100 },
 	},
 
 	-- to drop custom parts,  use 1000+damage cell#   ex: to drop elevator use [1000+51]="_elevator"
@@ -372,7 +379,10 @@ AH6L = {
 		lights = {
 		[WOLALIGHT_STROBES] = { -- strobe/anti-collision lights
 			typename = "collection",
-			lights = {{typename = "argnatostrobelight", argument = 191, period = 0.75, flash_time = 0.5},}
+			lights = {
+				{typename = "argnatostrobelight", argument = 191, period = 0.8, flash_time = 0.1},
+				{typename = "argnatostrobelight", argument = 192, period = 0.8, flash_time = 0.1},
+			}
 		},
 		[WOLALIGHT_LANDING_LIGHTS] = { -- landing lights
 			typename = "collection",
@@ -410,6 +420,8 @@ AH6L = {
 		159,--tail visibility
 		160, --rotor vis
 		190, --nav lights
+		191, 192, -- independent top/bottom beacon outputs
+		201, -- covert position-light argument
 		208, --landing light
 		500, --pedals
 		501,--ammo box vis
@@ -571,7 +583,12 @@ AH6L = {
 		  weightWhenOn = 5,
 		  arg = 1004,
 		},
-		{id = "MFDsInstalled", control = "checkbox", label = _("Modern MFDs and MFK Installed"), defValue = false},
+		{id = "AllowMFDInstallation", control = "comboList", label = _("Allow MFD and MFK installation"),
+		 values = {{id=0, dispName=_("No")}, {id=1, dispName=_("Yes")}}, defValue=1, wCtrl=100,
+		 forcedPylons = {[0] = {[8] = "<CLEAN>"}}},
+		{id = "AllowTGPInstallation", control = "comboList", label = _("Allow TGP installation"),
+		 values = {{id=0, dispName=_("No")}, {id=1, dispName=_("Yes")}}, defValue=1, wCtrl=100,
+		 forcedPylons = {[0] = {[7] = "<CLEAN>"}}},
 	},
 }
 
@@ -581,5 +598,9 @@ do
     local tgpConfig=dofile(current_mod_path..'/TGPExteriorRuntimeAssets/config.lua')
     tgpConfig.provisional_mount_aircraft_m=dofile(current_mod_path..'/TGPExteriorRuntimeAssets/placement.lua')
     dofile(current_mod_path..'/TGPExteriorRuntimeAssets/equipment.lua').addStation(AH6L,tgpConfig)
+    local kit=dofile(current_mod_path..'/Cockpit/Scripts/Modern/installation.lua')
+    AH6L.Pylons[8]=pylon(8,0,0,0,0,
+        {DisplayName=_('Avionics'),use_full_connector_position=false},
+        {{CLSID='<CLEAN>'},{CLSID=kit.CLSID}})
 end
 add_aircraft(AH6L)

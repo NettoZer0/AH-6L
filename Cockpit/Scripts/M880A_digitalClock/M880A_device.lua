@@ -1,6 +1,7 @@
 dofile(LockOn_Options.script_path.."command_defs.lua")
 
 local dev = GetSelf()
+local feed=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('CLOCK')
 local sensor_data = get_base_data()
 local update_time_step = 0.2  
 make_default_activity(update_time_step)
@@ -40,6 +41,7 @@ local elapsedTime = 0
 
 dev:listen_command(device_commands.AltimeterSet)
 function SetCommand(command,value)   
+    if command~=device_commands.M880Brightness and feed:get()<=18 then return end
     if command == device_commands.M880Select and value >0 then
 		CLOCK_MODE:set(CLOCK_MODE:get()+1)
 		if CLOCK_MODE:get()>2 then
@@ -67,6 +69,7 @@ end
 
 
 function update()
+    if feed:get()<=18 then return end -- no modeled backup supply
 	local abstime = get_absolute_model_time() -- gives local time of day in seconds
 	
     local hour = abstime/3600.0

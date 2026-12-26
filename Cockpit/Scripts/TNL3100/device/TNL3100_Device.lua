@@ -7,8 +7,7 @@ local dev=GetSelf()
 local power=get_param_handle('TNL3100_Power')
 local ready=get_param_handle('TNL3100_Ready')
 local alive=get_param_handle('TNL3100_ReceiverTime')
-local dc=get_param_handle('DC_Bus_Voltage')
-local ac=get_param_handle('AC_26_Bus_Voltage')
+local dc=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.lua')('GPS')
 local pwrKnob=0
 local powered=false
 local knobs={[device_commands.TNL_OutKnob]=0,[device_commands.TNL_InnKnob]=0}
@@ -19,7 +18,7 @@ local codes={};for i,key in ipairs(keys)do codes[key]=i+2 end
 local function finite(v)return type(v)=='number' and v==v and math.abs(v)<math.huge end
 local function time()local t=get_model_time();return finite(t) and t or 0 end
 local function refreshPower()
-    local on=dc:get()>16 and ac:get()>16 and pwrKnob==1
+    local on=finite(dc:get()) and dc:get()>16 and pwrKnob==1
     if on~=powered then powered=on;link:reset()end
     power:set(on and 1 or 0)
 end

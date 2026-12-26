@@ -4,9 +4,12 @@
 local M={}
 local function finite(v)return type(v)=='number'and v==v and math.abs(v)<math.huge end
 local function clamp(v,a,b)return math.max(a,math.min(b,v))end
+local function newHead()
+    return {menu='MAIN',sym=1,pnl=.7,mode=0,down={},presses={},held={},headingHeld={},notice='',page=nil}
+end
 function M.new(layout,services)
     local c={heads={},owners={},layout=layout,services=services}
-    for side=1,2 do c.heads[side]={menu='MAIN',sym=1,pnl=.7,mode=0,down={},presses={},held={},headingHeld={},notice='',page=nil}end
+    for side=1,2 do c.heads[side]=newHead()end
     function c:release(side,key)
         local h=self.heads[side]
         if h.headingHeld[key]then
@@ -27,6 +30,14 @@ function M.new(layout,services)
         -- Keep physical down latches until release: page/unfold must NOT acquire
         -- a key already held while its old context was unavailable.
         h.menu='MAIN'
+    end
+    function c:remove()
+        -- Removed controls can no longer send releases. Clear their latches
+        -- only on physical removal, never on a fold or power interruption.
+        for side=1,2 do
+            self:cancel(side)
+            self.heads[side]=newHead()
+        end
     end
     function c:update()
         for side=1,2 do
@@ -111,6 +122,18 @@ function M.new(layout,services)
         if not finite(value)then return true end
         local side=math.floor((index-1)/#layout.controls)+1
         local row=layout.controls[(index-1)%#layout.controls+1];local key=row.key;local h=self.heads[side]
+        -- The SYM mouse axis sends successive absolute positions without a
+        -- release. Keyboard/HOTAS still use the separate latched step path.
+        if source=='MOUSE'and key=='SYM'then
+            if value<.15 or value>1 then return true end
+            self:update()
+            local s=services.read(side)
+            if s.power and s.ready and s.dc then
+                if services.input then services.input(side,key,s,h.menu)end
+                h.sym=value
+            end
+            return true
+        end
         if value~=0 and value~=1 and not(value==-1 and row.kind~='button')then return true end
         self:update()
         local presses=h.presses[key]or{};h.presses[key]=presses
@@ -164,9 +187,9 @@ function M.new(layout,services)
         if s.page=='HSD'then services.nav(side,key=='L6'and'INIT'or key);return true end
         if s.page=='FLT'then
             if h.menu=='SYSTEMS'then
-                local menu=({L1='ENG',L2='FUEL',L3='WPN',L4='LSR',R1='SETTINGS'})[key]
+                local menu=({L1='ENG',L2='FUEL',L3='WPN',L4='LSR',R1='SETTINGS',R2='ELEC',R3='XMSN'})[key]
                 if menu then self:cancel(side);h.menu=menu end
-            elseif h.menu=='ENG'or h.menu=='FUEL'or h.menu=='WPN'or h.menu=='LSR'then
+            elseif h.menu=='ENG'or h.menu=='FUEL'or h.menu=='WPN'or h.menu=='LSR'or h.menu=='ELEC'or h.menu=='XMSN'then
                 if services.system then services.system(side,key)end
             elseif h.menu=='SETTINGS'then self:invoke(side,key,layout.display[key])
             elseif key=='L1'or(s.hover and(key=='L3'or key=='L4'))then self:invoke(side,key,layout.flt[key])
@@ -194,10 +217,10 @@ function M.new(layout,services)
             context=h.menu=='MAIN'and layout.tgp or h.menu=='SETTINGS'and layout.settings or layout.targets
         elseif s.page=='FLT'then
             if h.menu=='SYSTEMS'then
-                out.L1='ENG';out.L2='FUEL';out.L3='WPN';out.L4='LSR';out.R1='DISPLAY';return out
+                out.L1='ENG';out.L2='FUEL';out.L3='WPN';out.L4='LSR';out.R1='DISPLAY';out.R2='ELEC';out.R3='XMSN';return out
             elseif h.menu=='FUEL'then out.L1='RSV LB';out.L2='RSV MIN';out.L3='RSV RESET';return out
             elseif h.menu=='LSR'then out.L1='CODE';return out
-            elseif h.menu=='ENG'or h.menu=='WPN'then return out end
+            elseif h.menu=='ENG'or h.menu=='WPN'or h.menu=='ELEC'or h.menu=='XMSN'then return out end
             context=h.menu=='SETTINGS'and layout.display or layout.flt
         elseif s.page=='HSD'then
             for _,row in ipairs(layout.controls)do if row.key:match('^[LR]')then out[row.key]=services.navLabel(side,row.key)or''end end

@@ -50,6 +50,37 @@ local function context(path,owner,clipboardOn)
     end
     return e
 end
+-- Exercise the real display adapter before the bus is live. Mission start
+-- selects the initial switch positions; supply availability remains separate.
+local function start(birth,installed,expected)
+    local device=context(scripts,'MFD')
+    device.LockOn_Options.init_conditions=birth and {birth_place=birth}
+    device.lfs={writedir=function()return ''end}
+    device.GetDevice=function(id)
+        eq(id,2)
+        return {get_station_info=function()return nil end}
+    end
+    device.get_aircraft_property_or_nil=function(key)
+        if key=='AllowMFDInstallation'then return nil end
+        eq(key,'MFDsInstalled');return installed
+    end
+    device.dofile(scripts..'TGP/device.lua')
+    eq(device.AH6LMFD_HOT_START,expected)
+    eq(device.AH6LMFD_INSTALLED(),installed)
+    eq(device.AH6LMFD_DC_AVAILABLE(),false)
+    params.DC_Bus_Voltage=28
+    eq(device.AH6LMFD_DC_AVAILABLE(),installed)
+    eq(device.AH6LMFD_HOT_START,expected)
+    params.DC_Bus_Voltage=0
+end
+start('GROUND_COLD',true,false)
+start('GROUND_HOT',true,true)
+start('AIR_HOT',true,true)
+start('GROUND_HOT',false,true)
+start('GROUND_COLD',false,false)
+start(nil,true,nil)
+start('UNKNOWN',true,nil)
+params.AH6L_AVIONICS_KIT=1
 params.DC_Bus_Voltage=28
 for _,side in ipairs({'PILOT','COPILOT'})do
     params['AH6LMFD_'..side..'_POWER']=1;params['AH6LMFD_'..side..'_UNFOLDED']=1
@@ -76,17 +107,109 @@ local function key(id)
 end
 local function typeText(text)for char in text:gmatch('.')do key(char==' 'and'SPC'or char=='.'and'DOT'or char=='-'and'MINUS'or char)end end
 local layout=dofile(scripts..'MFDL/layout.lua')
-local function click(side,keyName)
+local function click(side,keyName,direction)
     for i,row in ipairs(layout.controls)do
         if row.key==keyName then
             local cmd=layout.semantic_base+(side-1)*#layout.controls+i
-            nav.SetCommand(cmd,1);nav.SetCommand(cmd,0);return
+            nav.SetCommand(cmd,direction or 1);nav.SetCommand(cmd,0);return
         end
     end
     error('No key '..keyName)
 end
 local function frame(side,field)return params['AH6LNAV_'..(side==1 and'PILOT'or'COPILOT')..'_'..field]end
 local function newPoint(side)click(side,'B3');click(side,'R1');click(side,'L1');eq(frame(side,'PAGE_ID'),3)end
+
+-- Exercise the actual child draw bridges, NAV listener and display setup menu.
+for side,name in ipairs({'PILOT','COPILOT'})do
+    local p='AH6LMFDL_'..name..'_';local m='AH6LMFD_'..name..'_'
+    local other=side==1 and 'AH6LMFDL_COPILOT_'or 'AH6LMFDL_PILOT_'
+    local child=context(root..'Cockpit/'..(side==1 and'MFD10/'or'MFD10Copilot/'),'BEZEL')
+    child.dofile(child.LockOn_Options.script_path..'bridge.lua')
+    child.class_type={BTN=1,LEV=3};child.dofile(child.LockOn_Options.script_path..'clickabledata.lua')
+    -- A rearmed head starts folded. Its hinge stays accessible while
+    -- the moving pick volumes must be refreshed at the open position.
+    local hidden,updates={},{}
+    child.get_clickable_element_reference=function(id)
+        return {hide=function(_,value)hidden[id]=value end,
+                update=function()updates[id]=(updates[id]or 0)+1 end}
+    end
+    local function pose(fitted,open)
+        params.AH6L_AVIONICS_KIT=fitted
+        params[m..'UNFOLDED']=open
+        child.AH6LMFDL_DRAW()
+        for id in pairs(child.elements)do
+            local fixed=id=='AH6LL_PNT_FOLD_NUT'or id=='AH6LL_PNT_FOLD_HINGE'
+            eq(hidden[id],fitted==0 or (not fixed and open==0))
+        end
+    end
+    pose(0,0);pose(1,0);pose(1,1);pose(1,1)
+    eq(updates.AH6LL_PNT_MODE,2)
+    pose(1,0);pose(1,1)
+    eq(updates.AH6LL_PNT_MODE,4)
+    eq(updates.AH6LL_PNT_FOLD_HINGE,2)
+    pose(0,1);pose(1,1)
+    local knob=child.elements.AH6LL_PNT_SYM
+    contains(knob.hint,'screen brightness');contains(knob.hint,'Scroll')
+    eq(knob.class[1],child.class_type.LEV);eq(#knob.class,1)
+    eq(knob.device,1);eq(knob.action[1],layout.raw_bases[side]+18);eq(knob.arg[1],967)
+    eq(knob.relative[1],false);eq(knob.cycle,false);eq(knob.gain[1],.1)
+    eq(knob.arg_lim[1][1],.15);eq(knob.arg_lim[1][2],1)
+    eq(knob.stop_action,nil);eq(knob.use_release_message,nil)
+    -- Simulate the child bridge forwarding the axis value without a button release.
+    local function turn(value)
+        nav.SetCommand(layout.semantic_base+(side-1)*#layout.controls+18,value)
+    end
+    contains(child.elements.AH6LL_PNT_BRT.hint,'TGP camera')
+    eq(child.elements.AH6LL_PNT_BRT.class[1],child.class_type.BTN)
+    local detents=dofile(scripts..'MFDL/rig.lua')[name].mode_detent_arguments
+    local function check(mode,knob)
+        local selector,position=child.AH6LMFDL_DRAW()
+        eq(selector,detents[mode]);assert(math.abs(position-knob)<1e-9)
+        local brightness=params[p..'SYM']
+        assert(math.abs(brightness+params[p..'DIM']-1)<1e-9)
+        eq(params[other..'DIM'],0)
+        return brightness
+    end
+    eq(check('DAY',1),1)
+    click(side,'MODE',-1)
+    local night=check('NT',1);assert(night>0 and night<=.2)
+    click(side,'MODE');eq(check('DAY',1),1)
+    click(side,'B1');click(side,'B4');click(side,'R1');click(side,'R2')
+    eq(check('NT',1),night);contains(params[p..'DISPLAY_INFO'],'NIGHT')
+    click(side,'L2');assert(check('NT',.95)<night)
+    click(side,'L1');eq(check('NT',1),night)
+    local previous=night
+    for step=1,17 do
+        turn(math.max(.15,1-step*.05))
+        local value=check('NT',1-step*.05)
+        assert(value>0 and value<previous);previous=value
+    end
+    for _,invalid in ipairs({0,-1,.14,1.01,0/0,math.huge})do
+        turn(invalid);eq(check('NT',.15),previous)
+    end
+    click(side,'R1');assert(check('DAY',.15)>previous)
+    turn(.627);local partial=check('DAY',.627)
+    turn(.83);assert(check('DAY',.83)>partial)
+    turn(.627);eq(check('DAY',.627),partial)
+    nav.SetCommand(knob.action[1],1);nav.SetCommand(knob.action[1],1)
+    nav.SetCommand(knob.action[1],0);assert(check('DAY',.677)>partial)
+    click(side,'R3');eq(check('DAY',1),1)
+    local decrease=3914+(side-1)*5
+    nav.SetCommand(decrease,1);nav.SetCommand(decrease,0)
+    local reduced=check('DAY',.95);assert(reduced<.95)
+    click(side,'PNL',-1);eq(check('DAY',.95),reduced)
+    click(side,'B3');eq(check('DAY',.95),reduced)
+    params[m..'UNFOLDED']=0;tick();turn(.45);eq(check('DAY',.95),reduced)
+    params[m..'UNFOLDED']=1;tick()
+    params[m..'POWER']=0;tick();turn(.45);check('OFF',.95)
+    params[m..'POWER']=1;tick();eq(check('DAY',.95),reduced)
+    params.AH6LTGP_INSTALLED=1;params[m..'TGP']=1;click(side,'B2')
+    local calls=#rootCalls
+    turn(.5);assert(check('DAY',.5)<reduced)
+    turn(1);eq(check('DAY',1),1);eq(#rootCalls,calls)
+    click(side,'BRT',-1);eq(rootCalls[calls+1][1],3966);eq(check('DAY',1),1)
+    params[m..'TGP']=0;params.AH6LTGP_INSTALLED=0;click(side,'B3');click(side,'PNL')
+end
 
 -- Idle stays unobstructed on every main page; input/clipboard readiness is NOT
 -- gated by visibility, so the first character/paste still works while hidden.
@@ -140,6 +263,66 @@ click(1,'B4');click(1,'L4');params.AH6LTGP_INSTALLED=1;params.AH6LCAMERA_LASER_C
 typeText('1687');local before=#rootCalls;click(1,'L1')
 eq(#rootCalls,before+1);eq(rootCalls[#rootCalls][1],3991);eq(rootCalls[#rootCalls][2],1687)
 key('DEL');click(1,'L1');eq(#rootCalls,before+1);eq(params.AH6LMFK_DELETE,0)
+
+-- New monitoring pages are independently selected, with no flight/switch actions.
+for side,name in ipairs({'PILOT','COPILOT'})do
+    click(side,'B1');click(side,'B4');tick()
+    eq(params['AH6LMFDL_'..name..'_R2'],'ELEC');eq(params['AH6LMFDL_'..name..'_R3'],'XMSN')
+    for _,row in ipairs({{'R2',7},{'R3',8}})do
+        click(side,'B4');click(side,row[1]);tick()
+        eq(params['AH6LSYS_'..name..'_PAGE'],row[2])
+        local calls=#rootCalls
+        for _,keyName in ipairs({'L1','L2','L3','L4','L5','L6','R1','R2','R3','R4','R5','R6'})do
+            click(side,keyName);eq(params['AH6LMFDL_'..name..'_'..keyName],'')
+        end
+        eq(#rootCalls,calls);eq(params['AH6LSYS_'..name..'_PAGE'],row[2])
+    end
+end
+
+-- Actual native-like parameter coercion: keep '=' protection for legacy text,
+-- but publish independent number/valid pairs for plain ELEC/XMSN numeric formats.
+local monitor={FM_PHYSICS_REVISION=23,ELEC_MODEL_SCHEMA=1,ELEC_SAMPLE_SEQ=1,
+    ELEC_SCHEMA=1,ELEC_VALID=1,DC_Bus_Voltage=28,AC_115_Bus_Voltage=115,
+    AC_26_Bus_Voltage=26,Radio_Bus_Voltage=28,ELEC_BATTERY_CHARGE_PCT=90,
+    ELEC_GENERATOR_SELECTED=1,ELEC_GENERATOR_ONLINE=1,ELEC_BATTERY_CONNECTED=1,
+    AH6L_DMG_BATTERY_AVAILABLE=1,ELEC_EXTERNAL_AVAILABLE=0,ELEC_EXTERNAL_CONNECTED=0,
+    ELEC_INVERTER_SELECTED=1,ELEC_LOAD_SCHEMA=1,ELEC_LOAD_VALID=1,
+    ELEC_GENERATOR_VOLTAGE=28,ELEC_BATTERY_VOLTAGE=25.5,ELEC_EXTERNAL_VOLTAGE=0,
+    ELEC_EST_GENERATOR_AMPS=25,ELEC_EST_BATTERY_AMPS=-5,ELEC_EST_EXTERNAL_AMPS=0,
+    ELEC_EST_DC_AMPS=20,ELEC_EST_RADIO_AMPS=6,ELEC_EST_AC115_AMPS=.65,ELEC_EST_AC26_AMPS=1.5,
+    EFM_NR_RPM=98,EFM_N2_RPM=105.1,
+    ENG_THERMAL_SCHEMA=1,ENG_THERMAL_SEQ=1,ENG_THERMAL_VALID=1,ENG_THERMAL_OIL_QUANTITY=.37,
+    ENG_OIL_SCHEMA=1,ENG_OIL_VALID=1,ENG_OIL_THERMAL_VALID=1,ENG_OIL_TEMPERATURE_C=-40,
+    ENG_OIL_PRESSURE_PSI=120,ENG_OIL_QUALIFIED=1,ENG_OIL_LOW=0,
+    XMSN_OIL_SCHEMA=1,XMSN_OIL_VALID=1,XMSN_OIL_PRESSURE_PSI=40,XMSN_OIL_TEMPERATURE_C=65,
+    TAIL_OIL_TEMPERATURE_C=45,XMSN_OIL_LOW=0,XMSN_OIL_HOT=0,XMSN_OIL_QUANTITY=1,TAIL_OIL_QUANTITY=.5}
+local savedMonitor={}
+for key,value in pairs(monitor)do savedMonitor[key]=params[key];params[key]=value end
+tick()
+eq(params.AH6LSYS_ELEC_GEN_V,'=28.0') -- Existing text/native safety is not weakened.
+eq(params.AH6LSYS_ELEC_GEN_V_NUM,28);eq(params.AH6LSYS_ELEC_GEN_V_VALID,1)
+eq(params.AH6LSYS_ELEC_BATT_A_NUM,-5);eq(params.AH6LSYS_ELEC_BATT_A_VALID,1)
+eq(params.AH6LSYS_ELEC_NOTE,'BATT 90% EST')
+eq(params.AH6LSYS_XMSN_NR_CAUTION,0);eq(params.AH6LSYS_XMSN_N2_CAUTION,1)
+eq(params.AH6LSYS_OIL_TABLE_ENGINE_P,'=120.0')
+eq(params.AH6LSYS_OIL_TABLE_ENGINE_P_NUM,120);eq(params.AH6LSYS_OIL_TABLE_ENGINE_P_VALID,1)
+eq(params.AH6LSYS_OIL_TABLE_ENGINE_T_NUM,-40);eq(params.AH6LSYS_OIL_TABLE_ENGINE_T_VALID,1)
+eq(params.AH6LSYS_OIL_TABLE_ENGINE_Q_NUM,37);eq(params.AH6LSYS_OIL_TABLE_TAIL_P,'N/A')
+for _,cell in ipairs({'ENGINE_P','ENGINE_T','ENGINE_Q','MAIN_P','MAIN_T','MAIN_Q','TAIL_T','TAIL_Q'})do
+    eq(type(params['AH6LSYS_OIL_TABLE_'..cell..'_NUM']),'number')
+    eq(params['AH6LSYS_OIL_TABLE_'..cell..'_VALID'],1)
+end
+params.XMSN_OIL_PRESSURE_PSI=0/0;tick()
+eq(params.AH6LSYS_OIL_TABLE_MAIN_P_VALID,0);eq(params.AH6LSYS_OIL_TABLE_MAIN_P_NUM,0)
+eq(params.AH6LSYS_OIL_TABLE_MAIN_T_VALID,1);eq(params.AH6LSYS_OIL_TABLE_MAIN_T_NUM,65)
+for _,row in ipairs({'GEN','BATT','EXT','DC','RADIO','AC115','AC26'})do
+    for _,column in ipairs({'V','A'})do eq(type(params['AH6LSYS_ELEC_'..row..'_'..column..'_NUM']),'number')end
+end
+params.ELEC_EST_DC_AMPS=0/0;tick()
+eq(params.AH6LSYS_ELEC_DC_V_NUM,28);eq(params.AH6LSYS_ELEC_DC_V_VALID,1)
+eq(params.AH6LSYS_ELEC_DC_A_NUM,0);eq(params.AH6LSYS_ELEC_DC_A_VALID,0)
+for key in pairs(monitor)do params[key]=savedMonitor[key]end
+tick()
 
 -- Physical duplicate/packed press and independent release semantics stay intact.
 key('CLR');tick();local k=keys.A;local seq=params.AH6LMFK_KEY_SEQ
@@ -203,6 +386,24 @@ assert(not frame(2,'TARGET_NAME'):find('FIND',1,true))
 typeText('BBBB');click(2,'L5');contains(frame(2,'TARGET_NAME'),'FIND BBBB');contains(frame(2,'ROW1'),'BBBB')
 click(1,'B3');click(1,'R1');click(1,'L5');contains(frame(1,'TARGET_NAME'),'FILTER ALL');contains(frame(1,'TARGET_NAME'),'2 FOUND')
 assert(not frame(1,'TARGET_NAME'):find('FIND',1,true))
+-- Pull the complete kit with the bus live and a key held. Even a stale
+-- display power sample must not permit hidden controls or clipboard input.
+key('CLR');typeText('ABC');tick()
+token=bridge.AH6L_CLIPBOARD_CONTEXT('MFK');contains(token,'MFK:SP:')
+nav.SetCommand(layout.semantic_base+13,1)
+producer.SetCommand(keys.A.press,1)
+local events=params.AH6LMFK_KEY_SEQ
+params.AH6L_AVIONICS_KIT=0
+assert(not bridge.AH6L_CLIPBOARD_DELIVER('MFK',token,'STALE'))
+tick();tick()
+eq(params.AH6LMFK_AVAILABLE,0);eq(params.AH6LMFK_SCRATCH_ACTIVE,0)
+local commands=#rootCalls
+key('A');click(1,'B2');tick()
+eq(params.AH6LMFK_KEY_SEQ,events);eq(#rootCalls,commands)
+params.AH6L_AVIONICS_KIT=1;tick();tick()
+key('A');tick();eq(params.AH6LMFK_KEY_SEQ,events+1)
+eq(params.AH6LMFK_SCRATCH,'SP A_')
+click(1,'B1');assert(#rootCalls>commands)
 local current=params.AH6LMFK_KEY_SEQ;params.AH6LMFK_KEY_SEQ=current-1;tick();contains(params.AH6LMFK_COPILOT_STATUS,'INPUT CANCELLED')
 params.AH6LMFK_KEY_SEQ=current;tick();params.AH6LMFK_KEY_SEQ=0/0;tick();contains(params.AH6LMFK_COPILOT_STATUS,'SEQUENCE INVALID')
 eq(owners.AH6LMFK_AVAILABLE,'KEYPAD');eq(owners.AH6LMFK_SCRATCH_AVAILABLE,'NAV')

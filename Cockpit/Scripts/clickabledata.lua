@@ -7,6 +7,7 @@ local gettext = require("i_18n")
 _ = gettext.translate
 
 elements = {}
+use_pointer_name = true -- Exact model connector names, including AH6L_CB_*.
 -- Electric system
 elements["PNT_17"]	= default_3_position_tumb(_("Power Selector Switch, BATT/OFF/EXT"),	devices.EFM_HELPER, device_commands.batterySwitch,		17)
 elements["PNT_18"]	= default_2_position_tumb(_("Generator Switch, ON/OFF"),			devices.EFM_HELPER, device_commands.generatorSwitch,	18)
@@ -57,8 +58,10 @@ elements["PNT_47"]	= default_axis_limited(_("RWR Display Brightness Knob"), 		de
 
 -- External Lights
 elements["PNT_23"] = default_3_position_tumb(_("Position Light Switch, POS CVRT/OFF/NORM"),			devices.LIGHTING, device_commands.PositionLights,	23)
---elements["PNT-027"] = default_3_position_tumb(_("Anti-Collision Light Switch, BOTTOM/OFF/TOP"),	devices.LIGHTING, device_commands.AntiCollision,27)
---elements["PNT-010"] = default_2_position_tumb(_("Covert Light Switch, NORM/OFF"),			devices.LIGHTING, device_commands.CovertLight,	10)
+-- Measured model controls: 25 is TOP/BOTH, 24 is CVRT/OFF/NORM.
+-- Old commented arguments 27/10 belong to VIDS brightness/scavenge air.
+elements["PNT_25"] = default_2_position_tumb(_("Strobe Selection, BOTH/TOP"), devices.LIGHTING, device_commands.AntiCollision, 25)
+elements["PNT_24"] = default_3_position_tumb(_("Strobe Mode, NORM/OFF/CVRT (CVRT suppresses visible strobes; IR not modeled)"), devices.LIGHTING, device_commands.CovertLight, 24)
 elements["PNT_159"]	= default_2_position_tumb(_("Landing Light Switch, ON/OFF"),			devices.LIGHTING, device_commands.P_LandingLightSw,	159)
 elements["PNT_165"]	= default_2_position_tumb(_("Landing Light Switch, ON/OFF"),			devices.LIGHTING, device_commands.CP_LandingLightSw,	165)
 elements["PNT_167"]	= default_button(_("Lighting Kill Switch"),	devices.LIGHTING,device_commands.LightKillSw,167)
@@ -173,8 +176,12 @@ elements["PNT_121"]	= multiposition_switch(_("TACAN Channel Selector Tens"), dev
 elements["PNT_122"]	= multiposition_switch(_("TACAN Channel Selector Ones"), devices.TACAN, device_commands.TACAN1s, 122,10,0.1,false,0,3,true)
 elements["PNT_123"]	= default_axis_limited(_("TACAN Power/Volume Knob"), 	 devices.TACAN, device_commands.TACANPwrVol, 123, 1)
 
+-- Electrical heater load; icing effects are not modeled.
+elements["PNT_11"]	= default_2_position_tumb(_("Pitot Heat Switch, ON/OFF (electrical load only)"), devices.EFM_HELPER, device_commands.PitotHeatSw, 11)
 -- non functional
-elements["PNT_11"]	= default_2_position_tumb(_("Pitot Heat Switch, ON/OFF (No function)"),		devices.EFM_HELPER, device_commands.PitotHeatSw,	11)
 elements["PNT_14"]	= default_2_position_tumb(_("Auxilary Power Switch, ON/OFF (No function)"),	devices.EFM_HELPER, device_commands.AuxPowerSw,	14)
 elements["PNT_15"]	= default_2_position_tumb(_("Engine Anti-Ice Switch, ON/OFF (No function)"),	devices.EFM_HELPER, device_commands.AntiIceSw,	15)
 elements["PNT_10"]	= default_2_position_tumb(_("Scav Air Switch, ON/OFF (No function)"),			devices.EFM_HELPER, device_commands.ScavAirSw,	10)
+
+-- Measured static breaker heads; existing cockpit geometry/animations stay intact.
+dofile(LockOn_Options.script_path..'Systems/BreakerPanel.lua').bind(elements,devices.EFM_HELPER,_)

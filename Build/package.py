@@ -1,34 +1,51 @@
-"""Verify one delivery ZIP containing runtime, native source and provenance."""
+"""Package only the verified AH-6L runtime; native source stays internal.
+
+The approval-gated entry point is trial.py. This lower-level tool does not grant
+flight acceptance, distribution rights or permission to publish.
+"""
 import argparse
 import hashlib
-import json
 from pathlib import Path
-import shutil
 import uuid
 import zipfile
 
-from assemble import safe_output, sha
+from assemble import linked, safe_output, sha
 from build import output_root
-from native_bundle import CONTRACT, SOURCE, DLLS, read_json, safe_name, unique_object, unlinked_file, validate_source
+from native_bundle import CONTRACT, SOURCE, DLLS, read_json, safe_name, unlinked_file, validate_source
 
-SOURCE_PREFIX = 'Source/NativeAvionics/'
-NATIVE_MANIFEST = 'Provenance/native-bundle.json'
-DELIVERY_MANIFEST = 'Provenance/delivery.json'
-INSTALL_NOTE = 'INSTALL.txt'
-INSTALL_TEXT = (
-    'AH-6L delivery package\n\n'
-    'Close DCS and ModelViewer. Back up your existing AH-6L outside Mods.\n'
-    'Copy ONLY the AH-6L directory into your active Saved Games/DCS/Mods/aircraft/.\n'
-    'Do not install Source, Provenance or this file into Mods or official DCS folders.\n\n'
-    'Source/NativeAvionics contains matching native source, build tools and licences.\n'
-    'Provenance contains the original component manifest and delivery payload hashes.\n'
-    'The component manifest describes the original producer bundle layout; its\n'
-    'source archive has been expanded into Source/NativeAvionics in this delivery.\n'
-    'Matching aircraft/FM source must also be available from the release source tag.\n'
-    'Retain all included copyright, licence and attribution notices.\n\n'
-    'Module/source READMEs belong to their frozen build snapshots; use this file\n'
-    'for delivery layout/installation if older snapshot wording differs.\n'
-)
+
+def runtime_name(name):
+    """Fail closed if internal handoff/development files enter a runtime receipt."""
+    name = safe_name(name)
+    if any(part.casefold() in ('source', 'build', 'assets', 'tests', '.git',
+                               'thirdparty', '__pycache__') for part in name.split('/')):
+        raise ValueError('Development file selected for runtime: '+name)
+    if name.split('/')[-1].casefold() in (SOURCE.casefold(), 'native-bundle.json',
+                                          'source-manifest.json'):
+        raise ValueError('Internal native artifact selected for runtime: '+name)
+    return name
+
+
+def runtime_inventory(directory):
+    """Inventory without following links/junctions, including directory entries."""
+    if any(linked(p) for p in (directory, *directory.parents)) or not directory.is_dir():
+        raise ValueError('Missing or linked runtime refused')
+    hashes, folded, pending = {}, set(), [directory]
+    while pending:
+        for path in pending.pop().iterdir():
+            if linked(path):
+                raise ValueError('Linked runtime refused')
+            name = runtime_name(path.relative_to(directory).as_posix())
+            if name.casefold() in folded:
+                raise ValueError('Runtime path collision')
+            folded.add(name.casefold())
+            if path.is_dir():
+                pending.append(path)
+            elif path.is_file():
+                hashes[name] = sha(path)
+            else:
+                raise ValueError('Non-regular runtime file refused')
+    return hashes
 
 
 def package(receipt_path, output):
@@ -38,6 +55,10 @@ def package(receipt_path, output):
     spec = read_json(unlinked_file(receipt_path))
     if spec.get('schema') != 2 or spec.get('module') != 'AH-6L':
         raise ValueError('Unsupported assembly receipt')
+    for name in spec['sha256']:
+        runtime_name(name)
+    # Validate confidential provenance locally, but never copy any of it into
+    # the runtime ZIP. Source retention and source disclosure are separate.
     source = unlinked_file(Path(spec['corresponding_source']['path']))
     manifest = unlinked_file(Path(spec['native_bundle']['path']))
     if sha(source) != spec['corresponding_source']['sha256'] or sha(manifest) != spec['native_bundle']['manifest_sha256']:
@@ -50,48 +71,18 @@ def package(receipt_path, output):
     if any(spec['sha256'].get('bin/'+n) != native['sha256']['bin/'+n] for n in DLLS):
         raise ValueError('Staged native binary mismatch')
     validate_source(source, native['provenance']['source_tree_sha256'])
-    directory = Path(spec['directory'])
-    from assemble import linked
-    if any(linked(p) for p in (directory, *directory.parents)) or any(linked(p) for p in directory.rglob('*')):
-        raise ValueError('Linked runtime refused')
-    actual = {p.relative_to(directory).as_posix(): sha(p) for p in directory.rglob('*') if p.is_file()}
+    directory = Path(spec['directory']).absolute()
+    if output.is_relative_to(directory.resolve()):
+        raise ValueError('Output must not be inside the runtime')
+    actual = runtime_inventory(directory)
     if actual != spec['sha256']:
         raise ValueError('Assembled module changed; rebuild before packaging')
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = output.with_name(output.name+'.'+uuid.uuid4().hex+'.tmp')
     expected = {'AH-6L/'+name: pin for name, pin in actual.items()}
-    manifest_bytes = manifest.read_bytes()
-    expected[NATIVE_MANIFEST] = hashlib.sha256(manifest_bytes).hexdigest()
-    if expected[NATIVE_MANIFEST] != spec['native_bundle']['manifest_sha256']:
-        raise ValueError('Native manifest changed before packaging')
-    install_bytes = INSTALL_TEXT.encode('utf-8')
-    expected[INSTALL_NOTE] = hashlib.sha256(install_bytes).hexdigest()
-    with zipfile.ZipFile(source) as inputs:
-        source_manifest_bytes = inputs.read('source-manifest.json')
-        source_files = json.loads(source_manifest_bytes, object_pairs_hook=unique_object)['sha256']
-        source_pins = dict(source_files, **{'source-manifest.json': hashlib.sha256(source_manifest_bytes).hexdigest()})
-        if set(inputs.namelist()) != set(source_pins):
-            raise ValueError('Source archive changed before packaging')
-        for name, pin in source_pins.items():
-            expected[SOURCE_PREFIX+safe_name(name)] = pin
-        with zipfile.ZipFile(temporary, 'x', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-            for name in sorted(actual):
-                archive.write(directory/name, 'AH-6L/'+name)
-            # Stream validated entries into the delivery ZIP, never extract to disk
-            # or create a second/nested delivery archive.
-            for name in sorted(source_pins):
-                with inputs.open(name) as reader, archive.open(SOURCE_PREFIX+name, 'w') as writer:
-                    shutil.copyfileobj(reader, writer)
-            archive.writestr(NATIVE_MANIFEST, manifest_bytes)
-            archive.writestr(INSTALL_NOTE, install_bytes)
-            delivery = {'schema': 1, 'module': 'AH-6L', 'configuration': spec['configuration'],
-                        'native_bundle_sha256': spec['native_bundle']['manifest_sha256'],
-                        'native_source_archive_sha256': spec['corresponding_source']['sha256'],
-                        'native_source_tree_sha256': native['provenance']['source_tree_sha256'],
-                        'sha256': expected}
-            data = (json.dumps(delivery, indent=2)+'\n').encode('utf-8')
-            archive.writestr(DELIVERY_MANIFEST, data)
-            expected[DELIVERY_MANIFEST] = hashlib.sha256(data).hexdigest()
+    with zipfile.ZipFile(temporary, 'x', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+        for name in sorted(actual):
+            archive.write(unlinked_file(directory/name), 'AH-6L/'+name)
     with zipfile.ZipFile(temporary) as archive:
         if set(archive.namelist()) != set(expected) or len(archive.namelist()) != len(expected):
             raise ValueError('ZIP membership mismatch')
@@ -99,14 +90,16 @@ def package(receipt_path, output):
             with archive.open(name) as stream:
                 if hashlib.file_digest(stream, 'sha256').hexdigest() != pin:
                     raise ValueError('ZIP payload mismatch: '+name)
-    if {p.relative_to(directory).as_posix(): sha(p) for p in directory.rglob('*') if p.is_file()} != actual:
+    if runtime_inventory(directory) != actual:
         raise ValueError('Runtime changed while packaging')
     if sha(source) != spec['corresponding_source']['sha256'] or sha(manifest) != spec['native_bundle']['manifest_sha256']:
         raise ValueError('Native source/manifest changed during packaging')
+    if output.exists() or output.with_name(output.name+'.sha256').exists():
+        raise ValueError('Choose a fresh .zip output path')
     temporary.rename(output)
-    (output.with_name(output.name+'.sha256')).write_text(
-        sha(output)+'  '+output.name+'\n', encoding='ascii', newline='\n')
-    print('Verified single delivery ZIP (runtime, native source, provenance): '+str(output))
+    with output.with_name(output.name+'.sha256').open('x', encoding='ascii', newline='\n') as stream:
+        stream.write(sha(output)+'  '+output.name+'\n')
+    print('Verified runtime-only ZIP (AH-6L/ exactly matches the selected candidate): '+str(output))
 
 
 if __name__ == '__main__':

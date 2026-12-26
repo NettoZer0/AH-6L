@@ -1,5 +1,10 @@
 # Manual GitHub releases
 
+The archive payload is **only `AH-6L/`**, identical to the approved test installation.
+Private native source/provenance stay internal and must never be uploaded. Archive
+verification does not establish distribution rights or authorize publication; see
+[Release source policy](ReleaseSourcePolicy.md).
+
 There is no GitHub Actions workflow or other CI/CD pipeline for this project.
 Build, test and package locally; publish the approved artifacts manually when
 needed. Do not register your PC as a self-hosted runner. Pushing source or a tag
@@ -21,21 +26,24 @@ does not automatically build binaries or publish a release.
 
 ## One delivery ZIP
 
-Publish **one** `AH-6L-<version>.zip` and its `.sha256` checksum. The ZIP contains:
+The packager emits one `AH-6L-<version>.zip` and its `.sha256` checksum. The ZIP
+contains only `AH-6L/`:
 
 ```text
-AH-6L/                   exact tested installable runtime
-Source/NativeAvionics/   matching native source, build tools and licences
-Provenance/             original component manifest and delivery payload hashes
-INSTALL.txt             install only AH-6L/ into Mods/aircraft/
+AH-6L/                   exact tested installable runtime, unchanged
 ```
 
-Source files are expanded into the delivery ZIP: no nested source ZIP, separate
-source archive upload or standalone provenance download is produced. The native
-producer's source ZIP is an internal build/staging input, not a second release.
-Matching aircraft/FM source must also be available from the release's source tag.
-GitHub offers automatic repository source archives; these are platform features,
-not additional delivery artifacts that our local packaging tools build/upload.
+No source/provenance folders, internal manifests, approval receipts, root-level
+installation notes or nested ZIPs are appended. Runtime licences/notices are
+copied unchanged. Native source ZIPs and provenance remain confidential local
+build/audit inputs, not release assets. Verify exact archive membership and every
+runtime hash against the approved staged candidate and owned installation.
+
+Matching aircraft/FM source is identified by the release source tag. GitHub's
+automatic repository source archives are platform features, not extra delivery
+artifacts made by our tools. Never copy private native source into the aircraft
+repository to make it appear in those automatic archives. The ZIP layout is not
+a licence exception; resolve distribution rights separately before publication.
 
 ## One-time setup
 
@@ -79,7 +87,7 @@ package --trial ... --output ...` after approval.
    Record the source SHA with `git rev-parse HEAD`. Do not package unrelated or
    uncommitted changes as if they belonged to that tag.
 2. Obtain a fresh, tested native bundle with matching source. Component build
-   instructions accompany that source. Review its source ZIP and retain the
+   instructions accompany that internal source. Review its source ZIP and retain the
    manifest hash. In the aircraft repository, run the public tests and rebuild:
 
    ```powershell
@@ -185,14 +193,12 @@ gh release edit v0.1.0 --repo $repo --draft=false
 Finally, open the release, download the ZIP/checksum and verify the downloaded
 hash against the approved local package. Check access as the intended audience;
 private repositories require authorization. Announce the release only when
-the delivery ZIP, checksum and tagged aircraft/FM source are available. Open the
-downloaded delivery and verify that its included native source tree, build tools,
-interface definitions, licences and provenance are present. Component repository
-hosting/access does not remove source obligations; a binary-only ZIP is not this
-workflow. The automatic AH-6L source archive does not replace included native source.
-Retain GPL
-corresponding-source obligations and all included notices/licences. Do not
-silently replace published artifacts; use a new version for changed content.
+the delivery ZIP, checksum and tagged aircraft/FM source are available. Verify
+that the downloaded ZIP contains only the approved `AH-6L/` runtime and its exact
+hashes, with no private source/provenance or added files. Retain all runtime
+notices/licences and applicable corresponding-source obligations; the archive
+format itself does not resolve distribution rights. Do not silently replace
+published artifacts; use a new version for changed content.
 
 Official documentation: [managing GitHub releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository),
 [manual release creation](https://cli.github.com/manual/gh_release_create),
