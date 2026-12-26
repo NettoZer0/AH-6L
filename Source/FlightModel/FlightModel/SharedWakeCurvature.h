@@ -10,6 +10,17 @@ namespace SharedWakeCurvature {
 using ShadowModels::Vector;
 struct Output {double mean=0,sine=0,cosine=0,gate=0,skew=0,diskQ=0,diskP=0;bool active=false,limited=false;};
 inline double smooth(double t){t=std::max(0.0,std::min(1.0,t));return t*t*(3-2*t);}
+// Trial reduction of the manoeuvre-induced increment near hover. Keep this
+// build-time choice separate from speed scheduling (H1: 0.5, H2: 1.0).
+inline constexpr double HoverReduction=1.0;
+static_assert(HoverReduction>=0.0 && HoverReduction<=1.0);
+// Use air velocity in the shaft plane, including lateral and rearward flight.
+// The 5 and 20 kt blend points are experimental, not measured limits.
+inline double lowSpeedGain(double planeSpeedFeetPerSecond){
+    constexpr double feetPerSecondPerKnot=1852.0/(3600.0*0.3048);
+    const double blend=smooth((planeSpeedFeetPerSecond/feetPerSecondPerKnot-5.0)/15.0);
+    return 1.0-HoverReduction*(1.0-blend);
+}
 inline bool solve(double a[3][3],double b[3],double out[3]){
     for(int i=0;i<3;++i){int pivot=i;for(int j=i+1;j<3;++j)if(std::abs(a[j][i])>std::abs(a[pivot][i]))pivot=j;
         if(!(std::isfinite(a[pivot][i])&&std::abs(a[pivot][i])>1e-10))return false;
@@ -70,6 +81,10 @@ public:
         out.mean=(c[0]-b[0])*factor;out.sine=(c[1]-b[1])*factor;out.cosine=(c[2]-b[2])*factor;
         const double magnitude=std::abs(out.mean)+std::hypot(out.sine,out.cosine);
         if(magnitude>.01){const double s=.01/magnitude;out.mean*=s;out.sine*=s;out.cosine*=s;out.limited=true;}
+        // Keep both wake histories running. Blend after the existing limiter
+        // so even a saturated correction fades out, and log the applied flow.
+        const double speedGain=lowSpeedGain(std::hypot(muX,muY)*omegaRef*radius);
+        out.mean*=speedGain;out.sine*=speedGain;out.cosine*=speedGain;out.gate*=speedGain;
         out.active=out.gate>0;output_=out;return output_;
     }
 };

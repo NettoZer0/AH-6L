@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Focused numerical invariants; no simulator API or DLL loading.
 #include "FlightModel/FlightModel/Profiles/FullPackageMath.h"
+#include "FlightModel/FlightModel/SharedWakeCurvature.h"
 #include <iostream>
 #include <stdexcept>
 
@@ -23,7 +24,51 @@ void oilPressureTests();
 void impactStateTests();
 void groundContactObserverTests();
 
+static void wakeCurvatureTests() {
+    using namespace SharedWakeCurvature;
+    constexpr double knot=1852.0/3600.0/0.3048;
+    const double hover=1.0-HoverReduction;
+    require(lowSpeedGain(0)==hover && lowSpeedGain(5*knot)==hover);
+    require(std::abs(lowSpeedGain(12.5*knot)-(1+hover)/2)<1e-12);
+    require(lowSpeedGain(20*knot)==1 && lowSpeedGain(100*knot)==1);
+    double last=hover;
+    for(int i=0;i<=2500;++i){
+        const double gain=lowSpeedGain(i*.01*knot);
+        require(gain>=last && gain<=1 && gain-last<=.001000001);
+        last=gain;
+    }
+    // A flat rotating disk follows imposed body rates. Keep both internal
+    // histories alive through hover, then check the first full-speed sample.
+    constexpr double radius=13.675, ref=49.7419;
+    double beta[5]{},psi[5]{},lag[5]{};
+    for(int i=0;i<5;++i)psi[i]=i*2*FullPackage::pi/5;
+    auto sample=[&](Model& model,double vx,double vy,double p,double q,double rpmFraction){
+        const double mu=knot/(ref*radius);
+        return model.update(beta,psi,lag,5,radius,.46,0,p,q,0,ref*rpmFraction,
+                            ref,.003,vx*mu,vy*mu,0,.05,.001);
+    };
+    for(double rpm:{.9,1.0,1.05}){
+        Model model;
+        for(int i=0;i<2000;++i){
+            const auto a=sample(model,0,0,.04,-.06,rpm);
+            require(a.gate<=hover && std::abs(a.mean)+std::hypot(a.sine,a.cosine)<=.010000001*hover);
+            if(hover==0)require(!a.active);
+        }
+        const auto b=sample(model,0,-21,.04,-.06,rpm);
+        require(b.active && b.gate==1 && b.sine>0 && b.cosine<0);
+        require(std::abs(b.diskP-.04)<1e-7 && std::abs(b.diskQ+.06)<1e-7);
+        for(double sign:{-1.,1.}){
+            const auto c=sample(model,7.5*sign,10*sign,.04,-.06,rpm);
+            require(std::abs(c.gate-(1+hover)/2)<1e-12);
+            require(std::abs(c.mean)+std::hypot(c.sine,c.cosine)<=.010000001*c.gate);
+        }
+        model.reset();
+        require(!sample(model,30,0,0,0,rpm).active);
+    }
+}
+
 static void runTests() {
+    wakeCurvatureTests();
     governorTests();
     governorEngineTests();
     electricSystemTests();
