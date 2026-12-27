@@ -10,6 +10,10 @@ MODE = b'ar_ARC-186 mode select switch'
 DRUM = b'ar_ARC-186.003'
 TUNE = b'ar_ARC-210 chan/freq knob'
 PUSH_ARG = 911
+# EDM v10 argument count just before the transform count in the pinned
+# breaker input. Appending ANIMATION to the string pool shifts both fields.
+ARG_COUNT_OFFSET = 8900
+BASE_ARG_COUNT = 456
 # Original two basis vectors retained for byte-exact reversal (including roundoff).
 BASIS = bytes.fromhex('00000020baa6f3bd000000b0cd36113e1aa9a0dfffffefbf0000000000000000'
                       '000000506e7a4b3e34292cdfffffef3f000000e08570583e')
@@ -23,6 +27,11 @@ def animate(base):
     if hashlib.sha256(base).hexdigest() != BREAKER_SHA:
         raise ValueError('Unreviewed radio animation input')
     data = bytearray(base)
+    # The push track is indexed independently of the original rotation.
+    # Reserve the whole zero-based span even when the knob is never pressed.
+    if struct.unpack_from('<I', base, ARG_COUNT_OFFSET)[0] != BASE_ARG_COUNT:
+        raise ValueError('Unexpected cockpit argument count')
+    struct.pack_into('<I', data, ARG_COUNT_OFFSET, max(BASE_ARG_COUNT, PUSH_ARG+1))
     # Align the 10 MHz drum in its window without rotating its shaft or
     # changing the 13 detents. Rotate the local Y/Z basis around X.
     offset = end(data, DRUM) + 40
@@ -66,6 +75,7 @@ def strip(data):
     size = base.index(ANIMATION)-9
     del base[9+size:9+size+len(ANIMATION)]
     struct.pack_into('<I', base, 5, size)
+    struct.pack_into('<I', base, ARG_COUNT_OFFSET, BASE_ARG_COUNT)
     struct.pack_into('<I', base, base.index(TUNE)-8, 55)
     offset = end(base, TUNE)+248
     base[offset:offset+76] = bytes(4)

@@ -40,6 +40,54 @@ class BreakerPanelChecks(unittest.TestCase):
         self.assertAlmostEqual(math.hypot(*struct.unpack_from('<3d', self.runtime, offset+52)), .0015, places=6)
         self.assertEqual(struct.unpack_from('<III', self.runtime, offset+76), (1, 111, 5))
 
+    def test_cockpit_transform_arguments_fit_declared_span(self):
+        # Walk the pinned v10 transform table independently of the radio pass.
+        # Combined nodes have separate position and rotation argument lists.
+        data = self.runtime
+        pool_size, = struct.unpack_from('<I', data, 5)
+        names = data[9:9+pool_size].split(b'\0')
+        declared, count = struct.unpack_from('<II', data, 8924)
+        self.assertEqual((declared, count), (912, 508))
+        pos = 8932
+        references = []
+        for _ in range(count):
+            tag, length = struct.unpack_from('<II', data, pos)
+            kind = names[tag]
+            name = data[pos+8:pos+8+length].decode('ascii')
+            pos += 16+length
+            if kind == b'model::Node':
+                continue
+            if kind == b'model::TransformNode':
+                pos += 128
+                continue
+            if kind == b'model::ArgVisibilityNode':
+                widths = (16,)
+            else:
+                self.assertIn(kind, (b'model::ArgRotationNode', b'model::ArgPositionNode',
+                                     b'model::ArgAnimationNode'))
+                pos += 240
+                widths = (32, 40, 0)  # position, rotation, unused scale
+            for width in widths:
+                tracks, = struct.unpack_from('<I', data, pos)
+                pos += 4
+                if not width:
+                    self.assertEqual(tracks, 0, name)
+                for _ in range(tracks):
+                    arg, keys = struct.unpack_from('<II', data, pos)
+                    self.assertLess(arg, declared, name)
+                    references.append((name, arg))
+                    pos += 8+keys*width
+        self.assertEqual(struct.unpack_from('<I', data, pos)[0], 0xffffffff)  # root parent
+        self.assertEqual([arg for name, arg in references if name == 'ar_ARC-210 chan/freq knob'],
+                         [911, 111])
+
+    def test_radio_pass_rejects_undersized_argument_span(self):
+        for count in (456, 911):
+            damaged = bytearray(self.runtime)
+            struct.pack_into('<I', damaged, 8924, count)
+            with self.assertRaises(ValueError):
+                radios.strip(bytes(damaged))
+
     def test_append_only_model_and_generated_lua_match(self):
         self.assertEqual(self.current, self.generated)
         self.assertEqual(builder.sha(self.base), self.layout['baseline_edm_sha256'])

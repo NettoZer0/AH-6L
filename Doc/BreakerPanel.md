@@ -82,8 +82,10 @@ uses 6/3/6 mm half-extents with a 1 mm outward standoff. Added controls use comm
 IDs 3601–3652 for OPEN and 3701–3752 for CLOSED, with nonanimated argument slots
 2001–2052. Both sides use value 1 for press and value 0 for an inert release.
 The breaker pass preserves all original 456 transforms / 193 connectors, lights,
-shaders, animations and render/UV/index buffers. The radio pass changes only
-ARC-186 mode and drum alignment and ARC-210 encoder travel. No full-cockpit import or
+shaders, animations and render/UV/index buffers. The radio pass changes
+ARC-186 mode and drum alignment and ARC-210 encoder travel. It expands the
+cockpit argument count from 456 to 912 to cover both ARC-210 knob tracks:
+rotation on 111 and push on 911. No full-cockpit import or
 lossy re-export is used; the 11,906-byte addition is reversibly removable, yielding
 the exact original SHA-256. The connector candidate has 508 transforms / 245 connectors.
 
