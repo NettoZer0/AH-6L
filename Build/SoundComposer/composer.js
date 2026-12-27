@@ -533,7 +533,7 @@ function review() {
 }
 function guide() {
   modal('Guide & shortcuts',`<p><b>Listen.</b> Pick a scene using its title. Space plays or pauses, Esc stops, L toggles looping. Click the ruler to seek. The small play buttons audition a sample alone at its current trim, bypassing scene levels, mute and solo.</p>
-    <p><b>Flight presets.</b> Switch between cabin doors off, doors on and a nearby exterior listener at the same point. Use −/+ to move all present tracks in a group by 1 dB. Click the group name to show only those faders while hearing the full mix. Click again to show all.</p>
+    <p><b>Flight presets.</b> Compare doors off and on, or listen from 25 m in front, beside or behind the aircraft. Solo Aft exhaust to check its direction. Use −/+ to move all present tracks in a group by 1 dB. Click the group name to show only those faders while hearing the full mix. Click again to show all.</p>
     <p><b>Tune.</b> Drag a gain fader or type a dB change. Double-click to reset. The × value is the suggested linear gain. The thin bars under faders show track peaks on the same scale before the master. Use M for mute, S for solo, A for original gains and B for your mix.</p>
     <p><b>Compose.</b> Use + to add a layer. Loops start at zero; clicks start at the playhead. Drag clips to move, double-click a lane to add another hit and right-click a clip to remove it. Ctrl+Z undoes, Ctrl+Y redoes.</p>
     <p><b>Keep your work.</b> Trims follow a sound across scenes. Each grip speed has a separate arrangement. Export JSON to back up or share settings. This local preview never writes DCS files.</p>

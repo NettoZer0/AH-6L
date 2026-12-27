@@ -197,4 +197,6 @@ device_commands = { -- commands for lua
 	CP_N2GovTrim = counter(), -- copilot collective; independent held-command ownership
 	ReignitionTest = counter(), -- momentary TEST; electrical demand follows argument 13
 	ARC210_tunePush = counter(), -- CHAN/FREQ press, independent of the cursor button
+	TACAN_AA_AG = counter(),
+	TACAN_XY = counter(),
 }

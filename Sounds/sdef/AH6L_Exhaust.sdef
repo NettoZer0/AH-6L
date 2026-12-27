@@ -1,0 +1,11 @@
+wave = "Effects/AH6L_Exhaust"
+position = {-1.8, -0.565, 0}
+direction = {-1, 0, 0}
+cone_inner_angle = 35
+cone_outer_angle = 115
+cone_outer_gain = 0.10
+silent_radius = 4
+peak_radius = 7
+inner_radius = 19.6
+outer_radius = 850
+gain = 2.9

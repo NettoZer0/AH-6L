@@ -1,0 +1,7 @@
+wave = "Effects/AH6L_GasFlow"
+position = {-1.8, -0.565, 0}
+silent_radius = 4
+peak_radius = 5
+inner_radius = 11
+outer_radius = 1000
+gain = 1.0

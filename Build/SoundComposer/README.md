@@ -7,7 +7,7 @@ configured external workdir with Chrome or Edge. The file includes the audio
 and runs offline. Keep this local development copy out of Git and releases.
 
 1. Start with low playback volume. Pick **In-cabin · Hover** and press Space.
-   Switch between **Cabin · doors off**, **Cabin · doors on** and **Exterior**
+   Switch between **Doors off**, **Doors on**, **Front**, **Side** and **Rear**
    to hear the same point from each position. Click the scene title for
    startup, idle, cruise, loaded turn or the individual checks.
 2. Drag a fader or type a dB change. **M** mutes and **S** solos a track.
@@ -48,13 +48,27 @@ a cyclic buffet cue for tuning. Muted zero-gain layers are omitted. The
 older short checks remain available separately, including **Throttle cycle**
 and its steady idle background variant.
 
-The exterior is a nearby listener with all world sources in range. Cabin
-views retain those sources and add the active local ones. With doors fitted,
+The three exterior views approximate a listener at hub height, 25 m from
+the shaft. They keep the player aircraft's world-source trims and omit
+local cockpit channels. They use each emitter's position, an inverse-distance estimate
+beyond its inner radius and a linear interpolation across the exhaust cone.
+The forward disc and windscreen reflections are out of range. Compare **Front**
+and **Rear** at hover, then solo **Aft exhaust** in each view to hear how
+much of the change comes from the nozzle. Each view has its own mute and solo
+settings. A solo preview in the library bypasses the listener position.
+
+The **Distant engine** and **Distant rotor** tracks carry the level removed
+from the direct tracks by the 5 dB seat trim. The cabin presets omit these
+tracks and the aft exhaust because both seats are within their silent radii.
+Use the linked groups to adjust both parts of the running sounds together
+in an exterior view. The igniter uses its original gain in both cabin presets.
+
+Cabin views use the original world and local layers. With doors fitted,
 only the world contribution gets an estimated 0.32 gain and 1.2 kHz low-pass;
 the cabin engine reinforcement shares its corresponding fader. All flight
 presets use the same −27 dB monitor trim for headroom. There is no individual
 scene normalization. Flight inputs, listener position and filtering are
-approximations. DCS propagation, directional response, user volume settings
+approximations. DCS propagation, speaker processing, user volume settings
 and live telemetry are absent.
 
 Trims follow their sound across views and scenes. Only per-sound trims

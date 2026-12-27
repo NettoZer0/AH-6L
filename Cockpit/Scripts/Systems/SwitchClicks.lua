@@ -5,7 +5,7 @@ local toggles = {
     10,11,12,14,15,17,18,19,20,21, -- systems and electrical
     23,24,25,26,34,                -- lights, VIDS and fuel display
     59,61,63,65,66,68,113,114,115,116,117,118, -- weapons panel
-    86,90,100,101,102,103,104,105,144, -- radios and RWR
+    86,90,100,101,102,103,104,105,119,120,144, -- radios, TACAN and RWR
     158,159,164,165,               -- both collective grips
 }
 local bus = get_param_handle("DC_Bus_Voltage")

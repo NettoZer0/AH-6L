@@ -36,8 +36,9 @@ function create_sound_host()
     end}
 end
 local switches
+-- DCS keeps the player's cockpit hosts alive across camera changes.
+e:createSoundsCpt("cabin","structure")
 if VIEW~="outside" then
-    e:createSoundsCpt("cabin","structure")
     LockOn_Options = {script_path=ROOT.."Cockpit/Scripts/"}
     switches=dofile(LockOn_Options.script_path.."Systems/SwitchClicks.lua")
     switches.initialize()
@@ -85,7 +86,9 @@ return function(t,n1,nr,speed,blade,cyclic)
     e:update(n1,nr,0,carrier,0,speed)
     for _,s in ipairs(sources) do
         if s.playing or s.hit then
-            capture(s.name,s.host,s.gain,s.pitch,s.hit==true)
+            if VIEW~="outside" or s.host=="world" then
+                capture(s.name,s.host,s.gain,s.pitch,s.hit==true)
+            end
             s.hit=false
         end
     end

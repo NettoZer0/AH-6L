@@ -1,5 +1,6 @@
 """Build a standalone, local listening tool from the selected AH-6L sounds."""
 import base64
+from copy import deepcopy
 import hashlib
 import json
 import math
@@ -12,6 +13,28 @@ from assemble import ROOT, safe_output, sha
 from build import output_root
 
 UI = Path(__file__).with_name('SoundComposer')
+
+
+def exterior_levels(name):
+    """Approximate a listener at hub height, 25 metres from the shaft."""
+    text = (ROOT/'Sounds/sdef'/f'AH6L_{name}.sdef').read_text(encoding='utf-8')
+
+    def number(key):
+        return float(re.search(rf'(?m)^\s*{key}\s*=\s*([\d.]+)', text)[1])
+
+    position = tuple(map(float, re.search(r'position\s*=\s*\{([^}]+)', text)[1].split(',')))
+    levels = {}
+    for view, eye in [('front', (25, .85, 0)), ('outside', (0, .85, 25)), ('rear', (-25, .85, 0))]:
+        distance = math.dist(eye, position)
+        level = min(1, number('inner_radius')/distance) if distance < number('outer_radius') else 0
+        if name == 'Exhaust':
+            # Off-axis angle from the aft (-X) nozzle. DCS mixes its own cone.
+            angle = math.degrees(math.acos((position[0]-eye[0])/distance))
+            inner, outer = number('cone_inner_angle'), number('cone_outer_angle')
+            fade = min(1, max(0, (angle-inner)/(outer-inner)))
+            level *= 1 - fade*(1-number('cone_outer_gain'))
+        levels[view] = level
+    return levels
 
 
 def listening_presets(channels):
@@ -41,6 +64,9 @@ def listening_presets(channels):
             def capture(name, host, gain, pitch, hit):
                 if name not in channels:
                     raise ValueError('Missing preset source: '+name)
+                # Both seats are inside these emitters' silent radii.
+                if view != 'outside' and (name == 'Exhaust' or name.startswith('Far')):
+                    return
                 # With doors on the same sample can also play on a cabin host.
                 # Keep a single trim, filtering only the world contribution.
                 direct, filtered, rate, once = frame.get(name, (0, 0, pitch, hit))
@@ -78,6 +104,25 @@ def listening_presets(channels):
                     event['automated'] = True
             presets[view+'_'+phase] = dict(view=view, phase=phase, length=length,
                                            tracks=tracks, curves=curves)
+    # Reuse the same controller trace for each aspect, including startup.
+    names = {name for phase in phases for name in presets['outside_'+phase]['tracks']}
+    gains = {name: exterior_levels(name) for name in names}
+    for phase in phases:
+        source = presets['outside_'+phase]
+        for view in ('front', 'outside', 'rear'):
+            scene = deepcopy(source)
+            scene['view'] = view
+            for name in source['tracks']:
+                scale = gains[name][view]
+                if not scale:
+                    del scene['tracks'][name]
+                    scene['curves'].pop(name, None)
+                    continue
+                for event in scene['tracks'][name]:
+                    event['level'] *= scale
+                for point in scene['curves'].get(name, []):
+                    point[0] *= scale
+            presets[view+'_'+phase] = scene
     return presets
 
 

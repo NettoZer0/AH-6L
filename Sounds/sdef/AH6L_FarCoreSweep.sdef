@@ -1,0 +1,7 @@
+wave = "Effects/AH6L_CoreSweep"
+position = {-1.0, 0.3, 0}
+silent_radius = 4
+peak_radius = 5
+inner_radius = 25
+outer_radius = 120
+gain = 1.0

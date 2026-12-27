@@ -1,0 +1,7 @@
+wave = "Effects/AH6L_Turbine"
+position = {-1.2, 0.3, 0}
+silent_radius = 4
+peak_radius = 5
+inner_radius = 9.5
+outer_radius = 1000
+gain = 1.0

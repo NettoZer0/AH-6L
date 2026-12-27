@@ -11,6 +11,13 @@ local function ident(v,default)
 end
 local function channel(n)return number(n) and n>=1 and n<=126 and n%1==0 end
 local function each(t)return pairs(type(t)=='table' and t or {}) end
+local function explicitBand(b)
+    local value=b.modeChannel or b.channelMode or b.band
+    if type(value)=='string' then
+        value=value:upper()
+        if value=='X' or value=='Y' then return value end
+    end
+end
 
 -- Only explicit, enabled route actions. A trigger is not evidence that a
 -- transmitter has switched on. Never substitute a unit's initial coordinates.
@@ -35,7 +42,7 @@ function M.mission(data)
     local tracks={}
     for _,g in ipairs(groups) do
         local points=g.route and g.route.points or {}
-        local track={events={},cursor=1,channels={}}
+        local track={events={},cursor=1}
         for index,p in ipairs(points) do
             local task=p.task and p.task.params
             for _,item in ipairs(task and task.tasks or {}) do
@@ -48,15 +55,15 @@ function M.mission(data)
                     and g.units and g.units[1] and units[g.units[1].unitId])
                 if item.enabled~=false and action and (stop or (start and unit and channel(ch)
                     and (not a.type or a.type==4 or a.type==5))) then
-                    local band=a.modeChannel or a.channelMode or 'X'
-                    if start then track.channels[ch..band]=true end
-                    track.events[#track.events+1]={start=start,unit=unit,band=band,channel=ch,
+                    if start then track.hasBeacon=true end
+                    track.events[#track.events+1]={start=start,unit=unit,band=explicitBand(a),channel=ch,
+                        frequency=tonumber(a.frequency),air=a.AA==true,
                         ident=ident(a.callsign or a.callsignName,'TCN'),first=index==1,
                         x=p.x,z=p.y,time=index==1 and (tonumber(g.start_time) or 0) or nil}
                 end
             end
         end
-        if next(track.channels) then tracks[#tracks+1]=track end
+        if track.hasBeacon then tracks[#tracks+1]=track end
     end
     return tracks
 end
@@ -83,10 +90,22 @@ function M.advance(tracks,now,lookup)
     end
 end
 
-function M.tacan(static,tracks,ch,band,frequency,now,lookup,own,visible)
+local function matches(tuning,ch,declared,hz,terrainType)
+    if ch~=nil and tonumber(ch)~=tuning.channel then return false end
+    local exact=hz and hz>0 and (hz==tuning.hz or (terrainType==5 and hz==tuning.paired))
+    if ch==nil and not exact then return false end
+    if declared then return declared==tuning.band end
+    if hz and hz>0 then return exact end
+    -- Several terrain files only supply a channel. Preserve their X default;
+    -- a mission transmitter needs an explicit band or an exact frequency.
+    return terrainType and tuning.band=='X'
+end
+
+function M.tacan(static,tracks,tuning,now,lookup,own,visible)
     M.advance(tracks,now,lookup)
     local x,y,z=xyz(own)
-    if not x or not channel(ch) then return end
+    if not x or not channel(tuning.channel) or (tuning.band~='X' and tuning.band~='Y') then return end
+    local air=tuning.air==true
     local best
     local function consider(p,id,mobile)
         local bx,by,bz=xyz(p)
@@ -99,15 +118,14 @@ function M.tacan(static,tracks,ch,band,frequency,now,lookup,own,visible)
         end
     end
     for _,b in each(static) do
-        if b.type==4 or b.type==5 then
-            local match=b.frequency and b.frequency>0 and b.frequency==frequency
-            if not b.frequency or b.frequency==0 then match=b.channel==ch and (b.modeChannel or 'X')==band end
-            if match then consider(b.position,b.callsign,false) end
+        if (b.type==4 or b.type==5) and (b.AA==true)==air and
+            matches(tuning,b.channel,explicitBand(b),tonumber(b.frequency),b.type) then
+            consider(b.position,b.callsign,false)
         end
     end
     for _,track in ipairs(tracks) do
         local a=track.active
-        if a and a.channel==ch and a.band==band and lookup then
+        if a and a.air==air and lookup and matches(tuning,a.channel,a.band,a.frequency) then
             consider(lookup(a.unit.group,a.unit.id,a.unit.slot),a.ident,true)
         end
     end

@@ -1,0 +1,7 @@
+wave = "Effects/AH6L_TailRotor"
+position = {-4.890, 0.119, -0.279}
+silent_radius = 7
+peak_radius = 10
+inner_radius = 27
+outer_radius = 1200
+gain = 1.62

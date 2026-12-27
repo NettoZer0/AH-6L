@@ -19,12 +19,23 @@ const library = [
     CoreWhine: 'Core whine', CoreWhineScatter: 'Core reflection',
     Burn: 'Combustion', BurnScatter: 'Burn reflection',
     GasFlow: 'Gas flow', GasFlowScatter: 'Flow reflection',
+    Exhaust: 'Aft exhaust',
     Turbine: 'Turbine', TurbineScatter: 'Turbine reflection',
     GearMesh: 'Gear mesh', DriveWhine: 'Drive whine', Accessory: 'Accessory train',
+  }],
+  ['Distant engine', 'engine', {
+    FarStarterMotor: 'Distant starter', FarCoreSweep: 'Distant sweep', FarLightOff: 'Distant light-off',
+    FarCoreWhine: 'Distant core', FarBurn: 'Distant combustion', FarGasFlow: 'Distant flow',
+    FarTurbine: 'Distant turbine',
   }],
   ['Exterior rotor', 'rotor', {
     RotorThumpInt: 'Hub thump', ForwardDisc: 'Forward disc', RotorSlapInt: 'Blade slap',
     BladeWashInt: 'Rotor wash', RotorWhistleInt: 'Rotor whistle', TailRotor: 'Tail rotor',
+  }],
+  ['Distant rotor', 'rotor', {
+    FarRotorThumpInt: 'Distant thump', FarRotorSlapInt: 'Distant slap',
+    FarBladeWashInt: 'Distant wash', FarRotorWhistleInt: 'Distant whistle',
+    FarTailRotor: 'Distant tail', FarBuffetHub: 'Distant hub buffet', FarBuffetSlap: 'Distant slap buffet',
   }],
   ['Cabin rotor', 'cabin', {
     RotorFrame: 'Frame vibration', OpenRumble: 'Cabin rumble', OpenDisc: 'Cabin disc',
@@ -35,36 +46,35 @@ const library = [
     CabinBuffetRumble: 'Rumble buffet', CabinBuffetSlap: 'Cabin slap buffet',
     CabinBuffetThump: 'Cabin thump buffet',
   }],
-  ['Fallback engine', 'layers', {
-    EngineTV3117InL: 'Intake left', EngineTV3117InR: 'Intake right', EngineTV3117L: 'Engine left',
-    EngineTV3117R: 'Engine right', EngineTV3117Start: 'Engine start',
-  }],
 ];
 const labels = Object.assign({}, ...library.map(group => group[2]));
 const shots = new Set(['GripStop','CutoffOpen','CutoffLock','Contactor','Toggle','ToggleDown',
-  'CautionTest','ReignTest','ReignReturn','StarterRelay','Igniter','LightOff','EngineTV3117Start']);
+  'CautionTest','ReignTest','ReignReturn','StarterRelay','Igniter','LightOff','FarLightOff']);
 const speeds = [25, 50, 75, 100];
 const phases = {startup:'Startup', idle:'Idle', hover:'Hover', cruise:'Cruise', loaded:'Loaded turn'};
-const views = {open:'Cabin · doors off', closed:'Cabin · doors on', outside:'Exterior'};
+const views = {open:'Doors off', closed:'Doors on', front:'Front', outside:'Side', rear:'Rear'};
 const checks = {
   throttle: 'Throttle cycle', running: 'Throttle · idle background',
   switches: 'Switch check', power: 'Electrical check', df: 'ADF · open then squelched',
   start: 'Short engine start', idle: 'Idle engine only', hover: 'Cabin rotor check', rotor: 'Exterior rotor',
-  buffet: 'Buffet layers', legacy: 'Fallback engine', custom: 'Custom mix',
+  buffet: 'Buffet layers', custom: 'Custom mix',
 };
 const scenes = {...checks};
 for (const [key, {view, phase}] of Object.entries(bank.presets)) {
-  scenes[key] = `${view==='outside'?'Exterior':'In-cabin'} · ${phases[phase]}`;
+  const location = view==='open' || view==='closed' ? 'In-cabin' : 'Exterior · 25 m';
+  scenes[key] = `${location} · ${phases[phase]}`;
 }
 // A linked adjustment writes the individual trims of the present layers.
 // Each definition belongs to one group. There is no hidden second gain.
 const linked = {
   'Main rotor': ['RotorThumpInt','ForwardDisc','RotorSlapInt','BladeWashInt','RotorWhistleInt',
     'RotorFrame','OpenRumble','OpenDisc','OpenThump','OpenSlap','OpenWash','BuffetHub',
-    'BuffetSlap','CabinBuffetDisc','CabinBuffetRumble','CabinBuffetSlap','CabinBuffetThump'],
-  'Tail rotor': ['TailRotor','OpenTail'],
-  'Turbine': ['Turbine','TurbineScatter'],
-  'Core & flow': ['CoreWhine','CoreWhineScatter','Burn','BurnScatter','GasFlow','GasFlowScatter'],
+    'BuffetSlap','CabinBuffetDisc','CabinBuffetRumble','CabinBuffetSlap','CabinBuffetThump',
+    'FarRotorThumpInt','FarRotorSlapInt','FarBladeWashInt','FarRotorWhistleInt','FarBuffetHub','FarBuffetSlap'],
+  'Tail rotor': ['TailRotor','OpenTail','FarTailRotor'],
+  'Turbine': ['Turbine','TurbineScatter','FarTurbine'],
+  'Core & flow': ['CoreWhine','CoreWhineScatter','Burn','BurnScatter','GasFlow','GasFlowScatter','Exhaust',
+    'FarCoreWhine','FarBurn','FarGasFlow'],
 };
 const priority = ['Turbine','RotorThumpInt','TailRotor','CoreWhine','RotorFrame','RotorSlapInt'];
 const hasGripSpeed = id => id === 'throttle' || id === 'running';
@@ -167,14 +177,6 @@ function arrangement(id, speed) {
       tracks = {
         BuffetHub: loop(.34), BuffetSlap: loop(.34), CabinBuffetDisc: loop(.21),
         CabinBuffetRumble: loop(.21), CabinBuffetSlap: loop(.21), CabinBuffetThump: loop(.21),
-      };
-      break;
-    case 'legacy':
-      length = 20;
-      tracks = {
-        EngineTV3117Start: [cue(.1, 0, .44)], EngineTV3117InL: [cue(4, 16, .3)],
-        EngineTV3117InR: [cue(4, 16, .3)], EngineTV3117L: [cue(6, 14, .38)],
-        EngineTV3117R: [cue(6, 14, .38)],
       };
       break;
     case 'custom':

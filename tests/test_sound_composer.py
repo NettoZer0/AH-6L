@@ -25,8 +25,8 @@ class SoundComposerChecks(unittest.TestCase):
         channels = self.bank['channels']
         self.assertEqual({'Sounds/sdef/AH6L_'+key+'.sdef' for key in channels},
                          {p for p in selected if p.endswith('.sdef')} - {'Sounds/sdef/AH6L_NONE.sdef'})
-        self.assertEqual(channels['EngineTV3117R']['gain'], channels['EngineTV3117L']['gain'])
-        self.assertEqual(channels['EngineTV3117InR']['pitch'], 1.122)
+        self.assertFalse(any(name.startswith('EngineTV') for name in channels))
+        self.assertEqual(channels['Exhaust']['gain'], 2.9)
         self.assertEqual(channels['GripOpen']['gain'], .65)
         self.assertEqual(channels['RotorThumpInt']['sample'], channels['BuffetHub']['sample'])
         self.assertNotEqual(channels['RotorThumpInt']['gain'], channels['BuffetHub']['gain'])
@@ -58,19 +58,41 @@ class SoundComposerChecks(unittest.TestCase):
     @unittest.skipUnless(importlib.util.find_spec('lupa'), 'Composer presets require lupa.lua51')
     def test_paired_flight_presets_follow_active_sounder_sources(self):
         presets = composer.listening_presets(self.bank['channels'])
-        engine = {'CoreWhine', 'Burn', 'GasFlow', 'Turbine'}
-        engine |= {name+'Scatter' for name in engine}
+        direct = {'CoreWhine', 'Burn', 'GasFlow', 'Turbine'}
+        engine = direct | {name+'Scatter' for name in direct}
         rotor = {'RotorThumpInt', 'RotorSlapInt', 'ForwardDisc', 'TailRotor', 'RotorWhistleInt'}
         local = {'Accessory', 'DriveWhine', 'GearMesh', 'Inverter', 'RotorFrame'}
         open_only = {'OpenDisc', 'OpenRumble', 'OpenThump', 'OpenSlap', 'OpenTail'}
-        self.assertEqual(len(presets), 15)
+        self.assertEqual(len(presets), 25)
+        for phase in ('startup', 'idle', 'hover', 'cruise', 'loaded'):
+            views = [presets[view+'_'+phase] for view in ('front', 'outside', 'rear')]
+            front, side, rear = [v['tracks']['Exhaust'][0]['level'] for v in views]
+            self.assertLess(front*2, side)
+            self.assertLess(side*2, rear)
+            hub = [v['tracks']['RotorThumpInt'][0]['level'] for v in views]
+            self.assertAlmostEqual(hub[0]/hub[2], 1, delta=.002)
+            if phase == 'hover':
+                # F2 inherits the player aircraft's trim, then distance falloff.
+                seat = presets['open_hover']['tracks']
+                for name in ('RotorThumpInt', 'TailRotor', 'Turbine', 'GasFlow'):
+                    gains = composer.exterior_levels(name)
+                    for scene in views:
+                        self.assertAlmostEqual(scene['tracks'][name][0]['level'],
+                                               seat[name][0]['level'] * gains[scene['view']])
+            if phase == 'startup':
+                for v in views:
+                    self.assertEqual(v['curves']['Exhaust'][0][0], v['tracks']['Exhaust'][0]['level'])
+                    self.assertGreater(v['curves']['Exhaust'][-1][0], v['curves']['Exhaust'][0][0])
         for key, scene in presets.items():
             with self.subTest(scene=key):
                 tracks = scene['tracks']
                 expected = engine | rotor
-                cabin = scene['view'] != 'outside'
+                cabin = scene['view'] in ('open','closed')
                 if cabin:
                     expected |= local
+                else:
+                    expected -= {name for name in expected if name.endswith('Scatter')} | {'ForwardDisc'}
+                    expected.add('Exhaust')
                 if scene['view'] == 'open':
                     expected |= open_only
                 if scene['phase'] in ('hover', 'cruise', 'loaded'):
@@ -84,6 +106,30 @@ class SoundComposerChecks(unittest.TestCase):
                                      'CabinBuffetSlap', 'CabinBuffetThump'}
                 if scene['phase'] == 'startup':
                     expected |= {'LightOff', 'StarterMotor', 'CoreSweep'}
+                if not cabin:
+                    paired = rotor | direct | {'BladeWashInt', 'BuffetHub', 'BuffetSlap',
+                                                'LightOff', 'StarterMotor', 'CoreSweep'}
+                    for name in expected & paired:
+                        far = 'Far'+name
+                        expected.add(far)
+                        a, b = tracks[name][0], tracks[far][0]
+                        for field in ('start', 'pitch', 'duration'):
+                            self.assertEqual(a[field], b[field], (name, field))
+                        if name in direct or name in ('LightOff','StarterMotor','CoreSweep'):
+                            self.assertAlmostEqual(a['level']/(a['level']+b['level']), 10**(-5/20), delta=.0001)
+                            near_curve = scene['curves'].get(name, [])
+                            far_curve = scene['curves'].get(far, [])
+                            self.assertEqual(len(near_curve), len(far_curve))
+                            for near_point, far_point in zip(near_curve, far_curve):
+                                self.assertEqual(near_point[2], far_point[2])
+                                self.assertAlmostEqual(near_point[0], (near_point[0]+far_point[0])*10**(-5/20),
+                                                       delta=1e-6)
+                        elif scene['phase'] == 'hover':
+                            channels = self.bank['channels']
+                            ratio = b['level']*channels[far]['gain']/(a['level']*channels[name]['gain'])
+                            beat = name in ('RotorThumpInt', 'RotorSlapInt')
+                            self.assertAlmostEqual((1+ratio)*10**(-5/20), 5 if beat else 3.16, delta=.005)
+                if scene['phase'] == 'startup':
                     if cabin:
                         expected |= {'Contactor', 'Toggle', 'StarterRelay', 'Igniter', 'GripOpen', 'CutoffLock'}
                         self.assertEqual([e['start'] for e in tracks['StarterRelay']], [2, 33])
@@ -103,8 +149,9 @@ class SoundComposerChecks(unittest.TestCase):
                     for name, curve in curves.items():
                         self.assertEqual(len(curve), round(tracks[name][0]['duration']*20))
                         self.assertTrue(tracks[name][0]['automated'])
-                    for left, right in [('Turbine', 'TurbineScatter'), ('RotorThumpInt', 'ForwardDisc')]:
-                        self.assertEqual([x[2] for x in curves[left]], [x[2] for x in curves[right]])
+                    if cabin:
+                        for left, right in [('Turbine', 'TurbineScatter'), ('RotorThumpInt', 'ForwardDisc')]:
+                            self.assertEqual([x[2] for x in curves[left]], [x[2] for x in curves[right]])
                     self.assertAlmostEqual(curves['CoreWhine'][-1][2], 1.525)
                 self.assertEqual(set(tracks), expected)
                 self.assertEqual(tracks['RotorThumpInt'][0]['filtered'] > 0, scene['view']=='closed')

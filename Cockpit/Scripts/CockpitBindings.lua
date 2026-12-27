@@ -143,6 +143,8 @@ M.controls = {
         {values={-1,0,1}, labels={'NORM','OFF','CVRT (visible suppressed; IR not modeled)'}}),
     control(111, 'ReignitionTest', 'EFM_HELPER', 13, 'Auto Re-ignition Test', 'Systems', 'hold'),
     control(112, 'ARC210_tunePush', 'RADIO_3', 911, 'ARC-210 Channel/Frequency Push', 'Radio ARC-210', 'hold'),
+    control(113, 'TACAN_AA_AG', 'TACAN', 119, 'TACAN Function', 'TACAN', 'binary', {labels={'G/A','A/A'}}),
+    control(114, 'TACAN_XY', 'TACAN', 120, 'TACAN Band', 'TACAN', 'binary', {labels={'X','Y'}}),
 }
 
 -- Clickable animation alone is not an implemented system. Keep these visible

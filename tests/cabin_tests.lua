@@ -232,7 +232,7 @@ args[18],params.DC_Bus_Voltage=0,0
 expect(1,"Simultaneous GEN and dropout",1,"ToggleDown")
 expect(0,"Dark cockpit",6)
 for _,arg in ipairs({10,11,12,14,15,17,18,19,20,21,23,24,25,26,34,59,61,63,65,66,68,
-                      86,90,100,101,102,103,104,105,113,114,115,116,117,118,144,158,159,164,165}) do
+                      86,90,100,101,102,103,104,105,113,114,115,116,117,118,119,120,144,158,159,164,165}) do
     args[arg]=.5;expect(0,"Travel "..arg)
     args[arg]=1;expect(1,"Up "..arg,1,arg==17 and "Contactor" or "Toggle")
     expect(0,"Held "..arg,5)
@@ -248,7 +248,7 @@ end
 for _,value in ipairs({0/0,math.huge,-2,1.7,.55,0}) do
     args[19]=value;expect(0,"Invalid or incomplete movement")
 end
-print("PASS: both directions on 40 toggles, spring returns, dark cockpit, DC pairing and silent spawn")
+print("PASS: both directions on 42 toggles, spring returns, dark cockpit, DC pairing and silent spawn")
 
 assert(sounds.AH6L_CautionTest)
 args[69]=.5;expect(0,"Caution test travel")

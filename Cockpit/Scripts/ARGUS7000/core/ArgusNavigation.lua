@@ -46,7 +46,7 @@ function M.new(N,route,facilities)
             elseif button=='ENR' then self:waypoint(1)
             elseif button=='ARR' then self.source=self.source=='GPS' and 'TACAN' or 'GPS'
             elseif button=='SEL' then self.resetRequested=true
-            elseif button=='INFO' then self.bandY=not self.bandY
+            elseif button=='INFO' then self.toggleTacanBand=true
             elseif button=='AUX' then self.menu=false end
             return
         end

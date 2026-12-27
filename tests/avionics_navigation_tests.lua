@@ -18,7 +18,7 @@ local function lookup(g,id,slot)
     if north then return {x=north,y=100,z=0} end
 end
 local function receive(time,band,visibility)
-    return B.tacan({},tracks,13,band,nil,time,lookup,{0,100,0},visibility or yes)
+    return B.tacan({},tracks,{channel=13,band=band},time,lookup,{0,100,0},visibility or yes)
 end
 assert(not receive(11,'Y') and not receive(12,'X'))
 near(receive(12,'Y').distance,4000);north=3000;near(receive(13,'Y').distance,3000)
@@ -26,8 +26,45 @@ assert(not receive(14,'Y',no));north=nil;assert(not receive(15,'Y'))
 north=9000;assert(not receive(16,'Y'));north=2000;assert(not receive(17,'Y'))
 local stations={{type=4,channel=13,frequency=974e6,position={5000,0,0},callsign='FAR'},
     {type=5,channel=13,frequency=974e6,position={0,0,1000},callsign='NEAR'}}
-assert(B.tacan(stations,{},13,'X',974e6,1,nil,{0,0,0},yes).ident=='NEAR')
-assert(not B.tacan(stations,{},13,'Y',1100e6,1,nil,{0,0,0},yes))
+assert(B.tacan(stations,{},{channel=13,band='X',hz=974e6},1,nil,{0,0,0},yes).ident=='NEAR')
+assert(not B.tacan(stations,{},{channel=13,band='Y',hz=1100e6},1,nil,{0,0,0},yes))
+-- Simultaneous transmitters on the same channel, including a closer ground
+-- station. A live position alone never establishes a mode or band.
+local function transmitter(id,fields)
+    fields.unitId=id;fields.channel=13
+    return {groupId=id,units={{unitId=id}},route={points={
+        waypoint({id='ActivateBeacon',params=fields},0)}}}
+end
+local mixed=B.mission({coalition={blue={country={{plane={group={
+    transmitter(1,{AA=true,callsign='UNKNOWN'}),
+    transmitter(2,{AA=true,band='y',callsign='AIRY'}),
+    transmitter(3,{AA=true,frequency=974e6,callsign='AIRX'}),
+    transmitter(4,{AA=false,channelMode='Y',callsign='GNDY'}),
+    transmitter(5,{modeChannel='x',frequency=1100e6,callsign='GNDX'}),
+}}}}}}})
+local function tune(band,air,terrain)
+    local tuning={channel=13,band=band,hz=band=='X' and 974e6 or 1100e6,air=air}
+    return B.tacan(terrain or {},mixed,tuning,0,
+        function(g,id,slot)assert(g==id and slot==1);return {id*1000,0,0} end,
+        {0,0,0},yes)
+end
+assert(tune('X',false).ident=='GNDX' and tune('Y',false).ident=='GNDY')
+assert(tune('X',true,stations).ident=='AIRX' and tune('Y',true,stations).ident=='AIRY')
+assert(tune('X',false,stations).ident=='NEAR')
+local fixed={{type=4,channel=13,position={100,0,0},callsign='FIX'}}
+assert(tune('X',false,fixed).ident=='FIX' and tune('Y',false,fixed).ident=='GNDY')
+fixed[1].modeChannel='y'
+assert(tune('X',false,fixed).ident=='GNDX' and tune('Y',false,fixed).ident=='FIX')
+fixed[1].channel=12;fixed[1].frequency=1100e6
+assert(tune('Y',false,fixed).ident=='GNDY')
+local vortac={{type=5,channel=96,frequency=114900000,position={100,0,0}}}
+local x96={channel=96,band='X',hz=1183e6,paired=114900000}
+local y96={channel=96,band='Y',hz=1057e6,paired=114950000}
+assert(B.tacan(vortac,{},x96,0,nil,{0,0,0},yes))
+assert(not B.tacan(vortac,{},y96,0,nil,{0,0,0},yes))
+vortac[1].channel=nil
+assert(B.tacan(vortac,{},x96,0,nil,{0,0,0},yes))
+assert(not B.tacan(vortac,{},y96,0,nil,{0,0,0},yes))
 local ils={{type=16640,frequency=110300000,direction=180,position={10000,0,0},callsign='LOC'}}
 local function loc(x,z,vis)return B.localizer(ils,110300000,{x,100,z},vis or yes)end
 assert(B.locChannel(108100000) and B.locChannel(111950000) and not B.locChannel(110200000))

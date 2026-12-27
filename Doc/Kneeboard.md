@@ -35,9 +35,12 @@ The instructions follow the aircraft's [ARGUS controller](../Cockpit/Scripts/ARG
   valid GPS leg, press SEL to restart cross-track guidance at the current
   position. The destination and stored route stay unchanged. Selecting a new
   leg clears the reset. A linked HSD follows the reset.
-- **TACAN:** In the same menu, INFO switches X/Y; ARR selects GPS or TACAN
-  guidance. Tune the channel on the TACAN panel. The closest visible matching
-  station wins. Mobile stations need an enabled mission route beacon action
+- **TACAN:** Tune the channel, G/A or A/A, and X or Y on the TACAN panel
+  (defaults: G/A, X). In the ARGUS menu, INFO moves the same X/Y switch;
+  ARR selects GPS or TACAN guidance. A/A receives only beacons marked `AA=true`;
+  G/A receives the others. The closest visible matching station wins. Terrain
+  entries with only a channel default to X. Mission beacons need a band or an
+  exact channel frequency. Mobile stations need an enabled mission route beacon action
   and a live unit position. Later route actions are estimated from proximity
   to their fix. Trigger-only or scripted transmitter changes are unsupported.
 - **ARC-186 localizer:** With the radio overlay enabled, tune a localizer

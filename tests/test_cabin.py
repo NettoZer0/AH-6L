@@ -39,7 +39,7 @@ class CabinTests(unittest.TestCase):
             definition = (ROOT/'Sounds/sdef'/f'AH6L_{name}.sdef').read_text()
             self.assertIn(f'gain = {gain}', definition.splitlines(), name)
         for suffix in ('Accessory','Burn','Contactor','CoreSweep','CoreWhine','DriveWhine','GasFlow','GearMesh','Igniter','Inverter','LightOff',
-                        'Toggle','ToggleDown','CautionTest','CutoffOpen','CutoffLock','TailRotor','BladeWashInt',
+                         'Toggle','ToggleDown','CautionTest','CutoffOpen','CutoffLock','TailRotor','BladeWashInt','Exhaust',
                         'GripOpen','GripClose','GripStop',
                        'ReignTest','ReignReturn','ReignTicks',
                        'Pump','StarterMotor','StarterRelay','Turbine','EngineWarning'):
@@ -91,6 +91,18 @@ class CabinTests(unittest.TestCase):
         aircraft = (ROOT/'AH-6L.lua').read_text(encoding='utf-8')
         self.assertEqual(re.findall(r'(?m)^\s*sound_name\s*=\s*"([^"]+)"', aircraft), ['AH6L_NONE'] * 2)
         self.assertIn('Sounds/sdef/AH6L_NONE.sdef', files)
+
+    def test_exhaust_loop(self):
+        with wave.open(str(ROOT/'Sounds/Effects/AH6L_Exhaust.wav')) as w:
+            self.assertEqual(w.getparams()[:4], (1, 2, 48000, 480000))
+            pcm = struct.unpack('<480000h', w.readframes(480000))
+        self.assertLess(max(map(abs, pcm)), 30000)
+        energy = sum(x*x for x in pcm)
+        self.assertAlmostEqual(math.sqrt(energy/len(pcm))/32768, .238, delta=.003)
+        # Reject long fades or holes at either edge of the repeating sound.
+        for i in range(0, len(pcm), 4800):
+            power = sum(x*x for x in pcm[i:i+4800])*100/energy
+            self.assertTrue(.6 < power < 1.5)
 
     def test_paired_loops(self):
         def samples(name):
@@ -199,7 +211,9 @@ class CabinTests(unittest.TestCase):
         for name in ('RotorThumpInt', 'RotorSlapInt', 'BladeWashInt', 'RotorWhistleInt',
                      'BuffetHub','BuffetSlap'):
             self.assertLess(math.dist(vector(source(name), 'position'), hub), .02, name)
-            self.assertIn('inner_radius = 27\n', source(name))
+            radius = 16 if name == 'RotorThumpInt' else 27
+            self.assertIn(f'inner_radius = {radius}\n', source(name))
+        self.assertIn('inner_radius = 27\n', source('TailRotor'))
         thump = source('RotorThumpInt')
         self.assertIn('silent_radius = 0\n', thump)
         self.assertIn('peak_radius = 1.95\n', thump)
@@ -213,15 +227,48 @@ class CabinTests(unittest.TestCase):
             self.assertIn('inner_radius = '+('2.5' if name=='ForwardDisc' else '2')+'\n', text)
         nozzle = aircraft.split('engines_nozzles', 1)[1]
         self.assertEqual(vector(source('GasFlow'), 'position'), vector(nozzle, 'pos'))
+        exhaust = source('Exhaust')
+        self.assertEqual(vector(exhaust, 'position'), vector(nozzle, 'pos'))
+        self.assertEqual(vector(exhaust, 'direction'), (-1,0,0))
+        self.assertIn('cone_inner_angle = 35\n', exhaust)
+        self.assertIn('cone_outer_angle = 115\n', exhaust)
+        self.assertIn('cone_outer_gain = 0.10\n', exhaust)
+        self.assertIn('inner_radius = 19.6\n', exhaust)
+        self.assertIn('silent_radius = 4\n', exhaust)
+        self.assertIn('peak_radius = 7\n', exhaust)
+        for seat in ((.83,.13,.38), (.83,.13,-.38)):
+            # Include room for head motion in either seat.
+            self.assertLess(math.dist(vector(exhaust, 'position'), seat) + 1, 4)
         for name in ('StarterMotor', 'CoreSweep', 'CoreWhine', 'LightOff', 'Burn', 'GasFlow', 'Turbine'):
             radii = dict(re.findall(r'(?m)^\s*(inner|outer)_radius\s*=\s*([\d.]+)', source(name)))
             # Both seated listeners are inside the engine's reference distance.
-            # The direct engine should already be receding at the rotor radius.
+            # The direct engine carries farther than the crew positions.
             for seat in ((.83,.13,.38), (.83,.13,-.38)):
                 self.assertGreater(float(radii['inner']), math.dist(vector(source(name), 'position'), seat), name)
-            self.assertEqual(float(radii['inner']), 8 if name in ('StarterMotor', 'CoreSweep') else 3.5, name)
+            expected = {'StarterMotor': 25, 'CoreSweep': 25, 'Turbine': 9.5}
+            self.assertEqual(float(radii['inner']), expected.get(name, 11), name)
             self.assertGreater(float(radii['outer']), float(radii['inner']), name)
             self.assertGreaterEqual(float(radii['outer']), 100, name)
+
+    def test_distant_sources_match_direct_sources_and_exclude_both_seats(self):
+        def fields(name):
+            text = (ROOT/'Sounds/sdef'/f'AH6L_{name}.sdef').read_text()
+            return dict(re.findall(r'(?m)^(\w+) = (.+)$', text))
+
+        rotors = ('RotorThumpInt','RotorSlapInt','BladeWashInt','RotorWhistleInt',
+                  'BuffetHub','BuffetSlap','TailRotor')
+        for name in (*rotors,'CoreWhine','Burn','GasFlow','Turbine','StarterMotor','CoreSweep','LightOff'):
+            near, far = fields(name), fields('Far'+name)
+            position = tuple(map(float, far['position'].strip('{}').split(',')))
+            silent, peak = float(far['silent_radius']), float(far['peak_radius'])
+            for seat in ((.83,.13,.38), (.83,.13,-.38)):
+                self.assertLess(math.dist(position, seat) + 1, silent, name)
+            self.assertTrue(silent < peak <= float(far['inner_radius']))
+            self.assertAlmostEqual(float(far['gain'])/float(near['gain']), 1.8 if name in rotors else 1)
+            for prop in ('gain','silent_radius','peak_radius'):
+                near.pop(prop, None)
+                far.pop(prop)
+            self.assertEqual(near, far, name)
 
     def test_core_sweep_separated_from_running_loop(self):
         # Measure the orders that would otherwise shift to 8.9, 14.6 and

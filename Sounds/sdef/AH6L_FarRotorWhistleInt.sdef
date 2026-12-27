@@ -1,0 +1,10 @@
+wave = "Effects/AH6L_RotorWhistleInt"
+position = {-0.013, 0.853, 0.0}
+silent_radius = 3
+peak_radius = 7
+inner_radius = 27
+outer_radius = 1500
+direction = {0, 1, 0}
+cone_inner_angle = 60
+cone_outer_angle = 30
+gain = 1.44

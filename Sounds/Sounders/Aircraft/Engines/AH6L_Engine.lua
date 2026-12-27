@@ -1,26 +1,13 @@
 dofile("AH6L_SoundTools.lua")
 
--- World rotor layers and the fallback for aircraft without engine state.
+-- World rotor layers.
 local SOUND_LAYERS = {
     thump         = {gain = 1.5,    pitch = 1.0},
     tail          = {gain = 1.45,   pitch = 1.0}, -- 94.6 passes/s at nominal Nr.
-    engine_l      = {gain = 1.25,   pitch = 1.0}, -- EngineTV3117InL.
-    engine_r      = {gain = 1.25,   pitch = 1.0}, -- EngineTV3117InR.
-    turbine_l     = {gain = 2.0,    pitch = 1.0}, -- EngineTV3117L.
-    turbine_r     = {gain = 2.0,    pitch = 1.0}, -- EngineTV3117R.
-    start         = {gain = 4.0,    pitch = 1.0},
     wash          = {gain = 2.7,    pitch = 1.0},
     whistle       = {gain = 0.1,    pitch = 1.15},
 }
 local cabinBuffet = {"CabinBuffetRumble","CabinBuffetDisc","CabinBuffetThump","CabinBuffetSlap"}
--- Startup pitch envelope before its layer multiplier (not volume controls).
-local START_PITCH_BASE = 0.5
-local START_PITCH_RPM_MULT = 0.5
--- Presentation-only phase detection from normalized gas-producer RPM. The
--- engine model changes to its running fuel schedule at 58% N1 (Systems/Engine.h).
-local START_RUNNING_RPM = 0.58
-local START_FADE_RPM = 0.45
-local START_STOPPED_RPM = 0.01
 
 -- Audio carrier reserved in the FM thrust outputs; not physical thrust.
 -- Wire format shared with Systems/BuffetAudio.h. No cockpit API dependency.
@@ -48,33 +35,14 @@ end
 engine = {number = 0}
 
 function engine:new()
-    local o = {exterior = {}, airborne = {}, cockpit = {}, cabinEngine = {}}
+    local o = {exterior = {}, distant = {}, airborne = {}, cockpit = {}, cabinEngine = {}}
     setmetatable(o, self)
     self.__index = self
     return o
 end
 
-function engine:initNames()
-    self.thump_cpt_name = "AH6L_RotorThumpInt"
-    self.slap_cpt_name = "AH6L_RotorSlapInt"
-    self.wash_cpt_name = "AH6L_BladeWashInt"
-    self.whistle_cpt_name = "AH6L_RotorWhistleInt"
-    self.engine_name = "AH6L_EngineTV3117L"
-    self.engine_r_name = "AH6L_EngineTV3117R"
-    self.start_name = "AH6L_EngineTV3117Start"
-end
-
-function engine:initCptNames()
-    self.engine_l_cpt_name = "AH6L_EngineTV3117InL"
-    self.engine_r_cpt_name = "AH6L_EngineTV3117InR"
-end
-
 function engine:init(number, host)
     self.number = number
-    self.startPhase = 'waiting'
-    self.startPreviousCore = nil
-    self:initNames()
-    self:initCptNames()
     self:createSounds(host)
 end
 
@@ -96,31 +64,29 @@ end
 function engine:createSounds(host)
     -- World loops continue across cockpit and exterior camera changes.
     createEngineSources(self.airborne,host)
-    self.exterior.thump = ED_AudioAPI.createSource(host, self.thump_cpt_name)
-    self.exterior.disc = ED_AudioAPI.createSource(host,"AH6L_ForwardDisc")
-    self.exterior.tail = ED_AudioAPI.createSource(host,"AH6L_TailRotor")
-    self.exterior.engine_l = ED_AudioAPI.createSource(host, self.engine_l_cpt_name)
-    self.exterior.engine_r = ED_AudioAPI.createSource(host, self.engine_r_cpt_name)
-    self.exterior.slap = ED_AudioAPI.createSource(host, self.slap_cpt_name)
-    self.exterior.wash = ED_AudioAPI.createSource(host, self.wash_cpt_name)
-    self.exterior.whistle = ED_AudioAPI.createSource(host, self.whistle_cpt_name)
-    self.exterior.BuffetHub = ED_AudioAPI.createSource(host,"AH6L_BuffetHub")
-    self.exterior.BuffetSlap = ED_AudioAPI.createSource(host,"AH6L_BuffetSlap")
-    self.exterior.turbine_l = ED_AudioAPI.createSource(host, self.engine_name)
-    self.exterior.turbine_r = ED_AudioAPI.createSource(host, self.engine_r_name)
-    self.exterior.start = ED_AudioAPI.createSource(host, self.start_name)
-end
-
-function engine:stopLegacy()
-    for _,key in ipairs({"start","engine_l","engine_r","turbine_l","turbine_r"}) do
-        local source = self.exterior[key]
-        if source then ED_AudioAPI.stopSource(source) end
+    for _,name in ipairs({"CoreWhine","Burn","GasFlow","Turbine","StarterMotor","CoreSweep","LightOff"}) do
+        self.airborne["Far"..name] = ED_AudioAPI.createSource(host,"AH6L_Far"..name)
     end
+    self.airborne.Exhaust = ED_AudioAPI.createSource(host,"AH6L_Exhaust")
+    local function rotor(key,name)
+        self.exterior[key] = ED_AudioAPI.createSource(host,"AH6L_"..name)
+        self.distant[key] = ED_AudioAPI.createSource(host,"AH6L_Far"..name)
+    end
+    rotor("thump","RotorThumpInt")
+    self.exterior.disc = ED_AudioAPI.createSource(host,"AH6L_ForwardDisc")
+    rotor("tail","TailRotor")
+    rotor("slap","RotorSlapInt")
+    rotor("wash","BladeWashInt")
+    rotor("whistle","RotorWhistleInt")
+    rotor("BuffetHub","BuffetHub")
+    rotor("BuffetSlap","BuffetSlap")
 end
 
 function engine:createSoundsCpt(hostCpt,host2D)
     self.inCockpit = true
-    if not self.hasEngineState then self:stopLegacy() end
+    if not self.hasEngineState then
+        for _,source in pairs(self.airborne) do ED_AudioAPI.stopSource(source) end
+    end
     -- This separate cockpit host aligns the engine with the airframe.
     -- Only the fitted-door signal enables playback here.
     self.engineHost=ED_AudioAPI.createHost(ED_AudioAPI.ContextCockpit,"AH6LEngine")
@@ -161,7 +127,7 @@ end
 function engine:DBGstop()
     self.engineFlags,self.coast = nil,nil
     self.cyclicActive,self.regimeActive = false,false
-    for _, sources in ipairs({self.exterior, self.airborne, self.cockpit, self.cabinEngine}) do
+    for _, sources in ipairs({self.exterior, self.distant, self.airborne, self.cockpit, self.cabinEngine}) do
         for _, source in pairs(sources) do
             ED_AudioAPI.stopSource(source)
         end
@@ -191,9 +157,11 @@ local STRUCTURE_TRIM = .18
 local CORE_TRIM = 10^(6/20)
 local RUN_GAIN = 2.94
 local MAX_LIVE_GAIN = 2.95
--- Leave room for DCS weapon audio at the crew seats. The listener hears
--- both world and local loops, so trim them together after the limiter.
-local COCKPIT_MACHINERY_GAIN = 10^(-6/20)
+-- Cockpit creation follows the player aircraft, including in external views.
+-- The seat trim affects direct and local machinery. World emitters that
+-- are silent at both seats carry the difference outside the aircraft.
+local PLAYER_GAIN = 10^(-6/20)
+local SEAT_GAIN = 10^(-5/20)
 local COCKPIT_TURBINE_GAIN = 10^(-3/20)
 
 local function strike(source,pitch,gain)
@@ -204,12 +172,41 @@ local function strike(source,pitch,gain)
     ED_AudioAPI.playSourceOnce(source)
 end
 
+-- Both parts of a loop must use the original stop threshold and pitch.
+local function loop(source,pitch,gain,level)
+    if not source then return end
+    if gain < .01 then
+        ED_AudioAPI.stopSource(source)
+        return
+    end
+    ED_AudioAPI.setSourcePitch(source,math.max(.05,pitch))
+    ED_AudioAPI.setSourceGain(source,math.min(MAX_LIVE_GAIN,level))
+    if not ED_AudioAPI.isSourcePlaying(source) then
+        ED_AudioAPI.playSourceLooped(source)
+    end
+end
+
+function engine:controlSound(source,pitch,gain,groupGain)
+    local level=math.min(MAX_LIVE_GAIN,gain*(groupGain or 1))
+    local seat=level
+    if self.inCockpit and source~=self.cockpit.Inverter and source~=self.cockpit.Pump then
+        level=level*PLAYER_GAIN
+        seat=source==self.airborne.Exhaust and level or level*SEAT_GAIN
+    end
+    loop(source,pitch,gain,seat)
+    return level-seat
+end
+
+function engine:controlAirborne(name,pitch,gain,trim)
+    local difference=self:controlSound(self.airborne[name],pitch,gain,trim)
+    loop(self.airborne["Far"..name],pitch,self.inCockpit and gain or 0,difference)
+end
+
 function engine:controlEnginePair(name,pitch,level,trim)
     local reflection=reflections[name]
-    -- Soften the power turbine and its reflection on both cabin paths.
     if self.inCockpit and name=="Turbine" then trim=trim*COCKPIT_TURBINE_GAIN end
     local direct,bounce=trim*.91,trim*.83
-    self:controlSound(self.airborne[name],pitch,level,direct*.93)
+    self:controlAirborne(name,pitch,level,direct*.93)
     self:controlSound(self.airborne[reflection],pitch,level,bounce*.96)
     if self.reinforced then
         self:controlSound(self.cabinEngine[name],pitch,level,direct*.86)
@@ -221,7 +218,7 @@ end
 -- independent of door fit and let some of the motor carry through the cabin.
 function engine:controlStarter(name,pitch,level)
     local trim=ENGINE_GAIN*AIRBORNE_TRIM
-    self:controlSound(self.airborne[name],pitch,level,trim)
+    self:controlAirborne(name,pitch,level,trim)
     if self.reinforced then
         self:controlSound(self.cabinEngine[name],pitch,level,trim*.72)
     end
@@ -236,13 +233,17 @@ function engine:updateEngine(flags,core,rotor,doorsFitted)
     end
     self.reinforced=reinforce
     if not prev or not flags then self.coast=nil end
-    if not flags then
+    -- Some exterior instances never supply a tagged FM packet. Keep the
+    -- estimated state out of engineFlags so pickup cannot invent an edge.
+    local estimate=not self.hasEngineState and not self.inCockpit
+    if not flags and not estimate then
         if prev then
             for _,source in pairs(air) do ED_AudioAPI.stopSource(source) end
             for _,source in pairs(s) do ED_AudioAPI.stopSource(source) end
         end
         return
     end
+    flags=flags or 0
     -- SwitchClicks.lua owns the contactor, toggles and both exciter sounds.
     local inverter,pump=on(flags,2),on(flags,4)
     local starter,burning=on(flags,8),on(flags,32)
@@ -252,11 +253,14 @@ function engine:updateEngine(flags,core,rotor,doorsFitted)
         if starter~=on(prev,8) then strike(s.StarterRelay,starter and 1 or .78,(starter and .7 or .42)*ENGINE_GAIN) end
         if burning and not on(prev,32) then
             local gain=.8*ENGINE_GAIN*AIRBORNE_TRIM
-            strike(air.LightOff,1,gain)
-            if reinforce then strike(self.cabinEngine.LightOff,1,gain*.82) end
+            local direct=self.inCockpit and gain*SEAT_GAIN or gain
+            strike(air.LightOff,1,direct)
+            if self.inCockpit then strike(air.FarLightOff,1,gain-direct) end
+            if reinforce then strike(self.cabinEngine.LightOff,1,direct*.82) end
         elseif not burning and on(prev,32) then
             -- An aborted catch must cut short the combustion swell.
             ED_AudioAPI.stopSource(air.LightOff)
+            ED_AudioAPI.stopSource(air.FarLightOff)
             if reinforce then ED_AudioAPI.stopSource(self.cabinEngine.LightOff) end
         end
     end
@@ -266,6 +270,8 @@ function engine:updateEngine(flags,core,rotor,doorsFitted)
     -- Motoring follows the contactor even with flat or falling N1. The
     -- gas producer continues to turn after release and during an abort.
     local n=math.min(1.2,core)
+    local running=burning and 1 or 0
+    if estimate then running=math.max(0,math.min(1,(n-.45)/.19)) end
     local assist=1-math.min(1,math.max(0,(n-.18)/.4))
     self:controlStarter("StarterMotor",.28+math.min(1.65,6*n),starter and (.16+.75*assist) or 0)
     -- Build through starter release to idle, independent of elapsed time.
@@ -281,7 +287,7 @@ function engine:updateEngine(flags,core,rotor,doorsFitted)
     -- it can become a sustained 9 kHz tone at operating speed.
     local fade=math.max(0,math.min(1,(.20-n)/.08))
     self:controlStarter("CoreSweep",corePitch,starter and coreGain*fade*fade*(3-2*fade) or 0)
-    self:controlEnginePair("Burn",.8+.6*n,burning and (.57+.43*math.min(1,n/.4)) or 0,ENGINE_GAIN*AIRBORNE_TRIM)
+    self:controlEnginePair("Burn",.8+.6*n,running*(.57+.43*math.min(1,n/.4)),ENGINE_GAIN*AIRBORNE_TRIM)
 
     -- Losing combustion removes the rumble immediately. Keep the already
     -- spinning machinery audible without inventing a catch on a dry crank.
@@ -322,32 +328,18 @@ function engine:updateEngine(flags,core,rotor,doorsFitted)
         mesh=self.coast.mesh*residual^.48*math.min(1,nr/.20)
         drive=rotation*(.52*self.coast.spool+.28*spool)
     elseif not burning then
-        flow,drive,level,mesh,accessory=0,0,0,0,0
+        flow,level=flow*running,level*running
+        drive,mesh,accessory=0,0,0
     end
+    -- Separate aft radiation from the shared gas flow. The sound definition
+    -- handles angle and distance; N1 supplies the rise from idle to power.
+    local exhaust=math.max(0,math.min(1,(n-.44)/.46))
+    self:controlSound(air.Exhaust,.55+.50*n,running*exhaust,2.55)
     self:controlEnginePair("GasFlow",.55+.7*n,flow,(ENGINE_GAIN+(RUN_GAIN-ENGINE_GAIN)*turbine)*EXHAUST_TRIM)
     self:controlEnginePair("Turbine",pitch,level,RUN_GAIN*AIRBORNE_TRIM)
     self:controlSound(s.DriveWhine,nr,drive,ENGINE_GAIN*MECHANICAL_TRIM)
     self:controlSound(s.GearMesh,meshPitch,mesh,RUN_GAIN*STRUCTURE_TRIM)
     self:controlSound(s.Accessory,accessoryPitch,accessory,ENGINE_GAIN*MECHANICAL_TRIM)
-end
-
-function engine:controlSound(source, pitch, gain, groupGain)
-    if source == nil then return end
-    if gain < 0.01 then
-        ED_AudioAPI.stopSource(source)
-        return
-    end
-    ED_AudioAPI.setSourcePitch(source, math.max(0.05, pitch))
-    -- Apply the group gain after the stop threshold to preserve onset timing.
-    local level = math.min(MAX_LIVE_GAIN, gain * (groupGain or 1))
-    local s = self.cockpit
-    if self.inCockpit and source ~= s.Inverter and source ~= s.Pump then
-        level = level * COCKPIT_MACHINERY_GAIN
-    end
-    ED_AudioAPI.setSourceGain(source, level)
-    if not ED_AudioAPI.isSourcePlaying(source) then
-        ED_AudioAPI.playSourceLooped(source)
-    end
 end
 
 -- Keep independent hysteresis for rapid cyclic and the FM's combined
@@ -372,30 +364,6 @@ end
 local function buffetGain(target,shared)
     if target==0 then return 0 end
     return math.sqrt(shared*shared+target*target)-shared
-end
-
-function engine:startupGain(core)
-    -- Missing/invalid samples must not masquerade as a stopped engine and
-    -- rearm the startup sound. No torque/pressure or cockpit API is involved.
-    if type(core)~='number' or core~=core or core<0 or core==math.huge then return 0 end
-    local previous = self.startPreviousCore
-    self.startPreviousCore = core
-    if core >= START_RUNNING_RPM then
-        self.startPhase = 'running'
-    elseif core <= START_STOPPED_RPM then
-        self.startPhase = 'ready'
-    elseif self.startPhase~='running' and self.startPhase~='inhibited' then
-        if previous and core < previous then
-            -- Aborted starts / shutdown are not another spool-up. Wait for
-            -- the core to stop before allowing a fresh start attempt.
-            self.startPhase = 'inhibited'
-        elseif previous and core > previous then
-            self.startPhase = 'starting'
-        end
-    end
-    if self.startPhase~='starting' then return 0 end
-    local fade = math.min(1, math.max(0, (core - START_FADE_RPM) / (START_RUNNING_RPM - START_FADE_RPM)))
-    return math.min(1, core / 0.25) * (1 - fade)
 end
 
 -- Target +14 dB of airborne rotor at the open seat. World and cabin
@@ -434,9 +402,22 @@ function engine:updateCabinRotor(fitted,nr,pitch,thump,slap,wash,tail,buffet)
     self:controlSound(s.OpenTail,nr,fitted and 0 or level*tail,OPEN_TAIL)
 end
 
+-- Keep the exterior beat 4 dB above the wash and tail trims. The distant
+-- SDEFs have 1.8 times the gain of the matching direct sources.
+local bladeBoost = {thump=1.85, slap=1.85, BuffetHub=1.85, BuffetSlap=1.85}
+function engine:controlRotor(key,pitch,gain,trim)
+    local difference=self:controlSound(self.exterior[key],pitch,gain,trim)
+    local far=math.min(MAX_LIVE_GAIN,gain*trim*1.2)
+    if self.inCockpit then far=far*PLAYER_GAIN end
+    loop(self.distant[key],pitch,gain,far*(bladeBoost[key] or 1)+difference/1.8)
+end
+
+local function rpm(value)
+    return type(value)=="number" and value>0 and value<math.huge and value or 0
+end
+
 function engine:update(coreRPM, fanRPM, turbPower, thrust, flame, vTrue)
-    local core = math.max(0, coreRPM or 0)
-    local rotor = math.max(0, fanRPM or 0)
+    local core,rotor=rpm(coreRPM),rpm(fanRPM)
     -- The EFM exports N1 as core-related RPM and main-rotor speed as
     -- engine-related RPM. DCS's mapping to these sounder parameters is not
     -- independently verified here; don't assume fanRPM is geared N2.
@@ -450,55 +431,33 @@ function engine:update(coreRPM, fanRPM, turbPower, thrust, flame, vTrue)
     local flyingRPM=math.min(1,math.max(0,(rotor-.65)/.25))
     local slapMix=math.max(.001,flyingRPM*emphasis)
     local washMix=flyingRPM*(.83*travel+.17*emphasis)
-    -- Once the FM identifies itself, a missing packet must not switch
-    -- engines. Zero flags is a valid cold aircraft, not a missing packet.
-    if flags and not self.hasEngineState then
-        self:stopLegacy()
-        self.hasEngineState=true
-    end
-    if self.hasEngineState then
-        self:updateEngine(flags,core,rotor,doorsFitted)
-    else
-        -- Track the fallback start phase in both views, even when muted.
-        local startGain = self:startupGain(coreRPM)
-        if not self.inCockpit then
-            self:updateLegacy(core,startGain)
-        end
-    end
+    -- A tagged cold aircraft (flags == 0) also retires the RPM estimate.
+    if flags then self.hasEngineState=true end
+    self:updateEngine(flags,core,rotor,doorsFitted)
 
     -- Keep the hub and forward disc on one playback schedule. Muting just
     -- one loop can shift its playhead and produce a second blade pulse.
     local bladePitch=rotor*SOUND_LAYERS.thump.pitch
     local thump=rotorGain*SOUND_LAYERS.thump.gain
-    self:controlSound(self.exterior.thump,bladePitch,thump,HUB_TRIM)
+    self:controlRotor("thump",bladePitch,thump,HUB_TRIM)
     self:controlSound(self.exterior.disc,bladePitch,thump,ROTOR_TRIM*.85/.89)
     -- The tail shaft is geared to the main rotor, including freewheel.
     -- Use the real blade rate in the loop, independent of visual anti-aliasing.
     local tailMix=self.tailStopped and 0 or math.min(1,rotor)*(1-.28*travel-.22*emphasis)
     local tailGain=rotorGain*tailMix*SOUND_LAYERS.tail.gain
-    self:controlSound(self.exterior.tail,rotor*SOUND_LAYERS.tail.pitch,tailGain,ROTOR_TRIM)
+    self:controlRotor("tail",rotor*SOUND_LAYERS.tail.pitch,tailGain,ROTOR_TRIM)
     -- Slap has the hub loop's exact duration and follows its pulse timing.
     -- Keep the same start threshold even when the transient layer is quiet.
-    self:controlSound(self.exterior.slap,bladePitch,thump,SLAP_TRIM*slapMix)
-    self:controlSound(self.exterior.wash, rotor * SOUND_LAYERS.wash.pitch, rotorGain * washMix * SOUND_LAYERS.wash.gain, ROTOR_TRIM)
-    self:controlSound(self.exterior.whistle, rotor * SOUND_LAYERS.whistle.pitch, rotorGain * SOUND_LAYERS.whistle.gain, ROTOR_TRIM)
+    self:controlRotor("slap",bladePitch,thump,SLAP_TRIM*slapMix)
+    self:controlRotor("wash", rotor * SOUND_LAYERS.wash.pitch, rotorGain * washMix * SOUND_LAYERS.wash.gain, ROTOR_TRIM)
+    self:controlRotor("whistle", rotor * SOUND_LAYERS.whistle.pitch, rotorGain * SOUND_LAYERS.whistle.gain, ROTOR_TRIM)
     local buffet=self:updateBuffet(rotor,valid,cyclic,regime)
     local shared=thump*HUB_TRIM*1.65*(.5734+.4266*slapMix)
     local extra=buffetGain(1.1901*buffet,shared)
     local running=thump>=.01 and 1 or 0
-    self:controlSound(self.exterior.BuffetHub,bladePitch,running,extra)
-    self:controlSound(self.exterior.BuffetSlap,bladePitch,running,extra)
+    self:controlRotor("BuffetHub",bladePitch,running,extra)
+    self:controlRotor("BuffetSlap",bladePitch,running,extra)
     if self.inCockpit and flags then
         self:updateCabinRotor(doorsFitted,rotor,bladePitch,thump,slapMix,washMix,tailMix,buffet)
     end
-end
-
-function engine:updateLegacy(core,startGain)
-    local running = math.min(1, math.max(0, (core - 0.45) / 0.30))
-    local engineGain = math.min(1.2, core) * running
-    self:controlSound(self.exterior.engine_l, core * SOUND_LAYERS.engine_l.pitch, engineGain * SOUND_LAYERS.engine_l.gain)
-    self:controlSound(self.exterior.engine_r, core * SOUND_LAYERS.engine_r.pitch, engineGain * SOUND_LAYERS.engine_r.gain)
-    self:controlSound(self.exterior.turbine_l, core * SOUND_LAYERS.turbine_l.pitch, engineGain * SOUND_LAYERS.turbine_l.gain)
-    self:controlSound(self.exterior.turbine_r, core * SOUND_LAYERS.turbine_r.pitch, engineGain * SOUND_LAYERS.turbine_r.gain)
-    self:controlSound(self.exterior.start, (START_PITCH_BASE + START_PITCH_RPM_MULT * core) * SOUND_LAYERS.start.pitch, startGain * SOUND_LAYERS.start.gain)
 end

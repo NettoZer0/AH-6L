@@ -184,6 +184,8 @@ elements["PNT_84"]	= default_button(_("Trimble MSG Button"), devices.TNL3100, de
 
 
 -- TACAN
+elements["PNT_119"] = default_2_position_tumb(_("TACAN Function, G/A or A/A"), devices.TACAN, device_commands.TACAN_AA_AG, 119)
+elements["PNT_120"] = default_2_position_tumb(_("TACAN Band, X or Y"), devices.TACAN, device_commands.TACAN_XY, 120)
 elements["PNT_121"]	= multiposition_switch(_("TACAN Channel Selector Tens"), devices.TACAN, device_commands.TACAN10s, 121,20,0.05,false,0,3,true)
 elements["PNT_122"]	= multiposition_switch(_("TACAN Channel Selector Ones"), devices.TACAN, device_commands.TACAN1s, 122,10,0.1,false,0,3,true)
 elements["PNT_123"]	= default_axis_limited(_("TACAN Power/Volume Knob"), 	 devices.TACAN, device_commands.TACANPwrVol, 123, 1)

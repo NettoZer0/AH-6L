@@ -1,5 +1,5 @@
 wave = "Effects/AH6L_CoreSweep"
-inner_radius = 8
+inner_radius = 25
 outer_radius = 120
 position = {-1.0, 0.3, 0}
 gain = 1.0

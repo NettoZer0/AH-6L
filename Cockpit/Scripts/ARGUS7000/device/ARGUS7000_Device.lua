@@ -135,6 +135,12 @@ function SetCommand(command,value)
         if N.finite(value) then set('ARGUS_Brightness',N.clamp(value,0,1)) end
     elseif buttons[command] and busPower() then
         state:button(buttons[command],value)
+        if state.toggleTacanBand then
+            state.toggleTacanBand=nil
+            -- Only the TACAN panel owns the switch and its published band.
+            GetDevice(devices.TACAN):performClickableAction(device_commands.TACAN_XY,
+                get('AH6L_TCN_Y')==1 and 0 or 1)
+        end
         set('ARGUS_Mode',state.mode);set('ARGUS_Scale',state.range)
     end
 end
@@ -180,7 +186,7 @@ local function panel(own,adf)
             'SEQ '..(state.autoSequence and (state.source=='GPS' and 'AUTO / GPS' or 'AUTO / TCN PAUSED') or 'MAN'),
             'AUX+DEP ETA/ETE','AUX+ENR RADIO ON/OFF','AUX+ARR NEXT/ROUTE',
             'ARR HOLD 1S AUTO/MAN','PREV    NEXT    SRC    RTN'}
-        rows[11]='SEL RES P.P. / INFO TCN '..tostring(get('AH6L_TCN_CHANNEL'))..(state.bandY and 'Y' or 'X')
+        rows[11]='SEL RES P.P. / INFO TCN '..tostring(get('AH6L_TCN_CHANNEL'))..(get('AH6L_TCN_Y')==1 and 'Y' or 'X')
         rows[12]=get('AH6L_TCN_MOBILE')==1 and 'TCN MISSION '..tostring(get('TACAN_IDENT')) or 'TCN '..tostring(get('TACAN_IDENT'))
         if adf.selected then
             rows[#rows+1]=N.finite(adf.frequency) and string.format('%s %.3f MHZ',adf.label,adf.frequency/1e6) or 'TUNING INVALID'
@@ -405,7 +411,6 @@ function update()
     if clipboardEnabled then clipboard:update()end
     local now=Data.call(get_model_time)
     RouteLink.argus(state,own,get,set,now)
-    set('AH6L_TCN_Y',state.bandY and 1 or 0)
     -- The receiver UI always reports its GPS route, not the independently selected
     -- TACAN/ADF overlay. No route transport or duplicated sequencing state exists.
     local row1,row2=receiver:rows()

@@ -11,6 +11,7 @@ local Terrain = require('terrain')
 local Beacon=dofile(LockOn_Options.script_path..'Radios/BeaconNavigation.lua')
 local tracks,lookup={},nil
 local bandY=get_param_handle('AH6L_TCN_Y')
+local airToAir=get_param_handle('AH6L_TCN_AA')
 local channelDisplay=get_param_handle('AH6L_TCN_CHANNEL')
 local mobile=get_param_handle('AH6L_TCN_MOBILE')
 local arc186=get_param_handle('ARC186_TUNED_HZ')
@@ -41,7 +42,8 @@ local function loadMission()
     if #tracks>0 then
         local open=package.loadlib(LockOn_Options.script_path..'../../bin/StockADF.dll','luaopen_StockADF')
         local api=open and open()
-        if api and api.read_only and api.version_gate and api.beacon_position then
+        if api and api.read_only and api.version_gate and api.beacon_ready
+            and type(api.beacon_position)=='function' then
             local reported={}
             lookup=function(group,id,slot)
                 local pos,reason=api.beacon_position(group,id,slot)
@@ -60,9 +62,7 @@ local DCbusVoltage=dofile(LockOn_Options.script_path..'Systems/ElectricalPower.l
 -- AN/ARN-154(V) TACAN via F-3849 control panel
 
 local tacanRange = get_param_handle("TACAN_RANGE")
-tacanRange:set(0)
 local tacanBearing = get_param_handle("TACAN_BEARING")
-tacanBearing:set(0)
 local TACAN_IDENT = get_param_handle("TACAN_IDENT")
 local TACAN_TTG_Hour = get_param_handle("TACAN_TTG_Hour")
 local TACAN_TTG_Min = get_param_handle("TACAN_TTG_Min")
@@ -76,17 +76,22 @@ local TACANvolume = 0.5
 
 local nm2meter = 1852
 local mps_to_knot = 1.94384
-local degrees_per_radian = 57.2957795
+local lastMobile=false
+local function clearSolution()
+    lastMobile=false
+    mobile:set(0)
+    TACAN_IDENT:set(' ')
+    tacanRange:set(-1)
+    tacanBearing:set(-1)
+    TACAN_TTG_Hour:set(0)
+    TACAN_TTG_Min:set(0)
+    TACAN_TTG_Sec:set(0)
+end
+clearSolution()
 
 function post_initialize()
-	
-	local birth = LockOn_Options.init_conditions.birth_place	--"GROUND_COLD","GROUND_HOT","AIR_HOT"
-    if birth=="GROUND_HOT" or birth=="AIR_HOT" then   
-	
-    elseif birth=="GROUND_COLD" then
-        	
-    end
-	
+    dev:performClickableAction(device_commands.TACAN_AA_AG, 0)
+    dev:performClickableAction(device_commands.TACAN_XY, 0)
 	dev:performClickableAction(device_commands.TACAN1s, 0.6)
 	dev:performClickableAction(device_commands.TACAN10s, 0.05)
 	dev:performClickableAction(device_commands.TACANPwrVol, 0.5)
@@ -105,6 +110,7 @@ end
 
 
 function SetCommand(command,value)
+    local previous=TACANchannel
     if command == device_commands.TACAN1s then
 		channelOnes = math.floor(value*10+0.1)
 		TACANchannel = channelTens + channelOnes	
@@ -113,15 +119,26 @@ function SetCommand(command,value)
 		TACANchannel = channelTens + channelOnes
 	elseif command == device_commands.TACANPwrVol then
 		TACANvolume = value
-	end	
+    elseif command==device_commands.TACAN_AA_AG or command==device_commands.TACAN_XY then
+        local selector=command==device_commands.TACAN_XY and bandY or airToAir
+        local setting=value>=0.5 and 1 or 0
+        if selector:get()~=setting then clearSolution() end
+        selector:set(setting)
+	end
+    if previous~=TACANchannel then clearSolution() end
 end
 
 
-local lastMobile=false
 local function getTACAN_BearingRange()
     local band=bandY:get()==1 and 'Y' or 'X'
-    local hz=TACANchannel>=1 and TACANchannel<=126 and getTACANFrequency(TACANchannel,band)
-    local hit=Beacon.tacan(beacons,tracks,TACANchannel,band,hz,get_model_time(),lookup,
+    local tuning={channel=TACANchannel,band=band,air=airToAir:get()==1}
+    if TACANchannel>=1 and TACANchannel<=126 then
+        if getTACANFrequency then tuning.hz=getTACANFrequency(TACANchannel,band) end
+        if getPaired_VOR_FrequencyBy_TACAN_Channel then
+            tuning.paired=getPaired_VOR_FrequencyBy_TACAN_Channel(TACANchannel,band)
+        end
+    end
+    local hit=Beacon.tacan(beacons,tracks,tuning,get_model_time(),lookup,
         {sensor_data.getSelfCoordinates()},Terrain.isVisible)
     local moving=hit and hit.mobile or false
     if moving~=lastMobile then
@@ -198,15 +215,12 @@ function update()
 		tacanBearing:set(TCNbearing)
 	else
         if #tracks>0 then Beacon.advance(tracks,get_model_time(),lookup) end
-        lastMobile=false
-        mobile:set(0)
-		TACAN_IDENT:set(" ")
-		tacanRange:set(-1)
-		tacanBearing:set(-1)
+        clearSolution()
+        return
 	end
 
 	local TCNHour, TCNMin, TCNSec = 0,0,0
-	if powered and TACANvolume>0.1 and tacanRange:get()>=0 then
+	if tacanRange:get()>=0 then
 		TCNHour, TCNMin, TCNSec = calculateTTG(tacanRange:get(), gridBearing)
 	end
 	TACAN_TTG_Hour:set(TCNHour)

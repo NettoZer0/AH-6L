@@ -96,6 +96,50 @@ assert(values.TACAN_RANGE>0 and values.TACAN_IDENT=='TEST','TACAN needs DC/local
 tacan.SetCommand(tacan.device_commands.TACANPwrVol,0);tacan.update()
 assert(values.TACAN_RANGE==-1 and values.TACAN_TTG_Min==0)
 tacan.SetCommand(tacan.device_commands.TACANPwrVol,.5)
+-- Exercise the actual TACAN device, including its private lookup boundary,
+-- with a synthetic mission and no native libraries loaded.
+local ready,live,calls=false,true,0
+tacan.safe_do_mission_file=function()
+    local action={id='ActivateBeacon',params={channel=16,AA=true,modeChannel='Y',unitId=77,callsign='AIR'}}
+    local point={task={params={tasks={{params={action=action}}}}}}
+    local group={groupId=9,units={{unitId=77}},route={points={point}}}
+    return true,{mission={coalition={blue={country={{plane={group={group}}}}}}}}
+end
+tacan.package.loadlib=function(path,entry)
+    assert(path:match('/StockADF%.dll$') and entry=='luaopen_StockADF')
+    return function()
+        return {read_only=true,version_gate=true,beacon_ready=ready,
+            beacon_position=function(group,id,slot)
+                calls=calls+1;assert(group==9 and id==77 and slot==1)
+                if live then return {x=3000,y=200,z=0} end
+                return false,'unit'
+            end}
+    end
+end
+tacan.beacons={{type=4,channel=16,position={9000,0,0},callsign='LAND'}}
+tacan.post_initialize();tacan.update()
+assert(calls==0 and values.TACAN_IDENT=='LAND' and values.AH6L_TCN_AA==0 and values.AH6L_TCN_Y==0)
+ready=true;tacan.post_initialize();tacan.update()
+assert(calls>0 and values.TACAN_IDENT=='LAND' and values.TACAN_TTG_Min>0)
+tacan.SetCommand(tacan.device_commands.TACAN_AA_AG,1)
+assert(values.TACAN_IDENT==' ' and values.TACAN_RANGE==-1 and values.TACAN_TTG_Min==0)
+tacan.update();assert(values.TACAN_RANGE==-1)
+tacan.SetCommand(tacan.device_commands.TACAN_XY,1);tacan.update()
+assert(values.TACAN_IDENT=='AIR' and values.AH6L_TCN_MOBILE==1)
+live=false;tacan.update();assert(values.TACAN_RANGE==-1 and values.AH6L_TCN_MOBILE==0)
+live=true;tacan.update();assert(values.TACAN_IDENT=='AIR')
+-- ARGUS INFO drives the same selector; a dark ARGUS cannot reset it.
+tick();assert(values.AH6L_TCN_Y==1)
+supply(28,26,0);tick()
+argus.GetDevice=function(id)assert(id==argus.devices.TACAN);return tacan.GetSelf()end
+local function tap(command)
+    argus.SetCommand(command,1);argus.SetCommand(command,0)
+end
+for i=1,3 do tap(argus.device_commands.ArgusAUXbutton) end
+tap(argus.device_commands.ArgusINFObutton)
+assert(values.AH6L_TCN_Y==0 and values.AH6L_TCN_MOBILE==0 and values.TACAN_BEARING==-1)
+tacan.SetCommand(tacan.device_commands.TACAN_AA_AG,0);tacan.update()
+assert(values.TACAN_IDENT=='LAND')
 for _,bad in ipairs({0/0,math.huge,-math.huge,0,17.9})do
     supply(bad,26,28);tacan.update();assert(values.TACAN_RANGE==-1)
 end

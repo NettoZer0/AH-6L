@@ -1,25 +1,29 @@
 # Cabin sounds and headset alerts
 
-Both seats and exterior views share the synthesized engine sound when
-the flight model supplies engine state. The **DoorsOn** mission option
-determines how much of the outside sound reaches the crew.
+Both seats and exterior views share the synthesized engine loops.
+The **DoorsOn** mission option determines how much of the outside sound
+reaches the crew.
 
 ## Doors and listening position
 
 - **Outside the airframe:** The starter motor, compressor, light-off,
   combustion, exhaust flow and power turbine play on the world sound host.
-  The exhaust source sits at the nozzle. Rotor slap, wash and whistle
-  originate at the hub. The faster buzz comes from the tail rotor hub.
+  The gas flow and a separate rear-facing exhaust source sit at the nozzle.
+  Rotor slap, wash and whistle originate at the hub. The faster buzz
+  comes from the tail rotor hub.
   Blade thump comes from the main hub and a second short-range source
   on the forward disc. Both share pitch and playback timing with the
   blade slap loop. DCS filters these sounds in cockpit view
   with doors fitted, especially at high frequencies.
-- **At a distance:** The running engine starts fading beyond 3.5 m.
-  The hub thump reaches its peak about 2 m from the source and the
-  main rotor layers have a 27 m reference distance. This lets the
-  rotor dominate at normal F2 distances while keeping the turbine
-  prominent in the cabin and close to the engine. The tail source peaks
-  8 m from its hub and starts fading beyond 21 m.
+- **At a distance:** The turbine starts fading beyond 9.5 m, the core,
+  combustion and gas flow beyond 11 m, and the starter and upper sweep
+  beyond 25 m. The rear-facing exhaust is silent within 4 m of the nozzle,
+  reaches full level at 7 m and starts fading beyond 19.6 m.
+  Additional engine sources fade in from 4 to 5 m. Additional rotor
+  sources fade in from 3 to 7 m at the main hub and from 7 to 10 m at
+  the tail hub. Both seats fall inside their silent zones. The low hub
+  thump starts fading beyond 16 m and the blade slap, wash and tail buzz
+  beyond 27 m.
 - **Inside the cabin:** The drive whine, accessory train, electrical
   equipment, starter relay and exciter stay on the cockpit host. Gear
   mesh represents vibration transmitted through the structure. It stays
@@ -46,13 +50,30 @@ about 14 dB more airborne rotor at the seat than the world sources alone.
 That estimate depends on the listening position and simulator mixing.
 The external camera omits local rotor, mechanical and electrical sounds.
 
-In cockpit view, the engine, drivetrain and rotor loops have a common
-**−6 dB** trim to make gunfire and rocket launches easier to hear. It applies
-to both world and local layers with either door fit. The power turbine
-and its reflection receive a further **−3 dB** in the cockpit (−9 dB
-total) to leave more room for other sounds. Exterior playback,
-electrical cues, relay and light-off transients, switches, radios, warnings
-and DCS weapon sounds retain their levels. No trigger input changes the mix.
+### Exterior listening check
+
+At normal flight RPM, compare the nose, side and tail from about 25 m
+away, looking toward the aircraft. From the front, listen for the main
+blade beat and the faster tail buzz. As the tail turns toward you, a
+broader rushing sound should build underneath them. The directional
+exhaust rises with gas-producer speed above 44% N1 and reaches full
+level at 90%. It stops at fuel cutoff and is silent in either cockpit.
+The shared gas-flow loop still follows engine coast-down.
+
+The player aircraft keeps its cockpit sound hosts when the camera moves
+outside. With either door fit, the engine, drivetrain and rotor loops
+use a **−6 dB** player trim and a further **−5 dB** at the seats. The
+power turbine and its reflection keep their additional **−3 dB** trim.
+The combustion swell at light-off also receives the seat reduction.
+The igniter, starter relay, electrical cues, switches, radios, warnings
+and DCS weapon sounds retain their levels.
+
+The distant sources carry the level removed from the direct engine and
+rotor sounds. They share the direct sources' samples, positions, pitch
+and start times. At full level the main blade beat and load accents
+retain about 4 dB more reinforcement than wash, whistle and tail buzz.
+The rear-facing exhaust already excludes both seats and keeps its own
+gain. Actual levels depend on distance, loop alignment and DCS mixing.
 
 **After switching from F1 to F2**, allow the DCS exterior fade to finish
 before comparing door fits. The default fade lasts four seconds. It can
@@ -223,10 +244,13 @@ and the buffet-only tag 5. Without blade telemetry it estimates emphasis
 from speed. Keep the FM and scripts together. Verify the new packet in
 DCS before accepting the mix, including transient buffet at low levels.
 
-The inherited exterior engine loops are a fallback for sounder instances
-that have never received either engine tag. A valid tag with all switches off still
-selects the synthesized engine. Losing the feed silences those sources
-until it recovers, without substituting the fallback or replaying light-off.
+An exterior aircraft that has never received an engine tag uses the same
+core loop and estimates the running layers from N1, fading them in from
+45% to 64%. RPM alone cannot establish combustion, starter engagement or
+light-off. This estimate omits the starter and ignition events. Once a
+valid tag arrives, even with all switches off, losing the feed silences
+the engine until it recovers. Recovery does not replay light-off.
+Remote aircraft still need a multiplayer listening check.
 
 The sounder keeps live source gains below 3. DCS reported invalid gains
 for cabin sounds on the ground and for blade slap and wash at speed.

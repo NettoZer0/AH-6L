@@ -70,6 +70,13 @@ assert(not three.on and parameters.ARC210_DF_NOISE==0)
 local catalog=a.dofile(scripts..'CockpitBindings.lua')
 local actions={}
 for _,row in ipairs(catalog.actions())do assert(not actions[row.id]);actions[row.id]=row end
+for index,command in ipairs({'TACAN_AA_AG','TACAN_XY'}) do
+    local id=11000+(112+index)*16
+    local element=e.elements['PNT_'..(118+index)]
+    assert(element.action[1]==e.device_commands[command] and element.arg[1]==118+index)
+    assert(actions[id].control.command==command and actions[id].operation=='toggle')
+    assert(actions[id+1].value==0 and actions[id+2].value==1 and actions[id+3].release==0)
+end
 local power=11000+53*16
 assert(actions[power+1].value==0 and actions[power+2].value==.5 and actions[power+4].value==1)
 assert(actions[11000+101*16].value<0 and actions[11000+101*16+1].value>0)

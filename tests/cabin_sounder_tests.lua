@@ -45,7 +45,7 @@ function api.playSourceLooped(s)
     s.starts=s.starts+1
 end
 function api.playSourceOnce(s)
-    if s.name=="AH6L_LightOff" then
+    if s.name=="AH6L_LightOff" or s.name=="AH6L_FarLightOff" then
         assert(s.host=="world" or s.host=="engine")
     else
         assert(s.host=="cabin")
@@ -58,22 +58,45 @@ env.dofile("Aircraft/Planes/AH-6L.lua")
 local e=env.AH6L.engines[1]
 local world=e.exterior
 local air=e.airborne
-local cabinTrim=10^(-6/20)
-local turbineTrim=10^(-9/20)
+local seatTrim=10^(-5/20)
+local playerTrim=10^(-6/20)
+local cabinTrim=playerTrim*seatTrim
+local turbineTrim=10^(-14/20)
+local function checkDistant()
+    local count=0
+    for key,far in pairs(e.distant) do
+        local near=world[key]
+        assert(far.host=="world" and far.name==near.name:gsub("AH6L_","AH6L_Far"))
+        assert(far.playing==near.playing and far.starts==near.starts and far.pitch==near.pitch)
+        if near.playing then
+            local cap=2.95*(e.inCockpit and playerTrim or 1)
+            local direct=near.gain/(e.inCockpit and seatTrim or 1)
+            local beat=key=="thump" or key=="slap" or key=="BuffetHub" or key=="BuffetSlap"
+            local expected=math.min(cap,1.2*direct)*(beat and 1.85 or 1)+(direct-near.gain)/1.8
+            assert(math.abs(far.gain-math.min(2.95,expected))<1e-7,key)
+        end
+        count=count+1
+    end
+    assert(count==7 and not e.distant.disc)
+    for _,name in ipairs({"CoreWhine","Burn","GasFlow","Turbine","CoreSweep","StarterMotor"}) do
+        local near,far=air[name],air["Far"..name]
+        assert(far.host=="world" and far.playing==(e.inCockpit==true and near.playing),name)
+        if far.playing then
+            assert(far.pitch==near.pitch and math.abs((near.gain+far.gain)*seatTrim-near.gain)<1e-7)
+        end
+    end
+end
 for _,key in ipairs({"CoreWhine","CoreSweep","StarterMotor","Burn","LightOff","GasFlow","Turbine",
                      "CoreWhineScatter","BurnScatter","GasFlowScatter","TurbineScatter"}) do
     assert(air[key].host=="world" and air[key].name=="AH6L_"..key)
 end
-local function checkLegacy(start,running)
-    assert(world.start.playing==start,"Unexpected legacy startup sound")
-    for _,key in ipairs({"engine_l","engine_r","turbine_l","turbine_r"}) do
-        assert(world[key].playing==running,"Unexpected legacy engine layer: "..key)
-    end
-end
+assert(air.Exhaust.host=="world" and air.Exhaust.name=="AH6L_Exhaust")
+assert(not created.AH6L_EngineTV3117L and not created.AH6L_EngineTV3117Start)
 local function tick(n,flags,nr,fitted)
     local tag=fitted and 6 or 7
     env.onUpdate({coreRPM_1=n,fanRPM_1=nr or .6,thrust_1=(tag*1048576+flags*16384+127+64*128)/8388608,vTrue=0})
-    checkLegacy(false,false)
+    checkDistant()
+    assert(air.Exhaust.playing==(flags>=32 and n>=.4446),"Unexpected exhaust")
     assert(not created.AH6L_Igniter,"Only the cockpit switch controller plays the igniter")
     assert(world.disc.host=="world" and world.disc.playing==world.thump.playing)
     assert(world.disc.starts==world.thump.starts and world.disc.pitch==world.thump.pitch)
@@ -100,33 +123,42 @@ local function tick(n,flags,nr,fitted)
         end
     end
 end
--- An aircraft without engine state retains the exterior fallback, never both banks.
-local function legacy(n)
-    e:update(n,.6,0,(5*1048576+1023)/8388608,0,0)
-    for _,source in pairs(air) do assert(not source.playing) end
+-- Before the first engine packet, the same exterior loops follow RPM.
+-- Uncertain switch states cannot start a relay, starter or light-off.
+local function untagged(n,carrier)
+    e:update(n,.6,0,carrier,0,0)
+    assert(not air.StarterMotor.playing and air.LightOff.starts==0)
 end
-legacy(0)
-legacy(.2)
-checkLegacy(true,false)
-assert(world.start.gain==2.95)
+untagged(0)
+untagged(.2)
+assert(air.CoreWhine.playing and not air.Burn.playing and not air.Exhaust.playing)
+untagged(.53,0)
+local partial=air.Burn.gain
+untagged(.8,(5*1048576+1023)/8388608)
+assert(air.Burn.playing and air.Burn.gain>partial and air.Turbine.playing and air.Exhaust.playing)
+assert(not e.engineFlags and not e.hasEngineState)
+for _,invalid in ipairs({-1,0/0,math.huge,"missing"}) do
+    untagged(invalid)
+    assert(not air.CoreWhine.playing and not air.Exhaust.playing)
+end
+untagged(.8)
 env.onEvent_cockpitCreate()
-checkLegacy(false,false)
-legacy(.8)
-checkLegacy(false,false)
+untagged(.8)
+for _,source in pairs(air) do assert(not source.playing) end
 env.onEvent_cockpitDestroy()
-legacy(.3)
-checkLegacy(false,false)
-legacy(.8)
-checkLegacy(false,true)
+untagged(.8)
+local handoff=air.Exhaust.starts
+tick(.8,35)
+assert(air.Exhaust.starts==handoff and air.LightOff.starts==0,"Seamless handoff to FM")
 tick(0,0)
 assert(not next(e.cockpit))
-legacy(.8)
-checkLegacy(false,false) -- Zero flags already selected the detailed engine.
+untagged(.8)
+for _,source in pairs(air) do assert(not source.playing) end
+local priorFlow,priorTurbine,priorBurn=air.GasFlow.starts,air.Turbine.starts,air.Burn.starts
 tick(.2,25)
 assert(air.StarterMotor.playing and air.CoreWhine.playing)
 local starterStarts=air.StarterMotor.starts
 env.onEvent_cockpitCreate()
-checkLegacy(false,false)
 local s=e.cockpit
 assert(s.GearMesh.host=="2d")
 local function checkBuffet(gain,fitted)
@@ -139,7 +171,7 @@ local function checkBuffet(gain,fitted)
         local added=(shared+source.gain)^2-shared^2
         local trim=e.inCockpit and cabinTrim or 1
         target=target*trim
-        assert(math.abs(added-target^2)<1e-6 or (source.gain==2.95*trim and added<target^2))
+        assert(math.abs(added-target^2)<1e-6 or (math.abs(source.gain-2.95*trim)<1e-7 and added<target^2))
     end
     local hub=.5734*1.65*live(world.thump)+.4266*1.2*live(world.slap)
     for _,name in ipairs({"BuffetHub","BuffetSlap"}) do
@@ -165,7 +197,8 @@ tick(.2,25)
 assert(air.StarterMotor.starts==starterStarts and s.StarterRelay.starts==0)
 local function checkEngineGain(source,base)
     local trim=source.host=="world" and .96 or 1
-    if source~=s.StarterRelay and source~=air.LightOff then trim=trim*cabinTrim end
+    if source==air.LightOff then trim=trim*seatTrim
+    elseif source~=s.StarterRelay then trim=trim*cabinTrim end
     assert(math.abs(source.gain/base-2.81838293*trim)<1e-7,source.name.." unexpected gain")
 end
 tick(0,0)
@@ -198,7 +231,7 @@ assert(not s.Pump.playing and not s.Inverter.playing)
 for i=1,3000 do tick(.16-.000001*i,25) end
 assert(air.StarterMotor.pitch>pitch and air.StarterMotor.starts==starterStarts+1)
 assert(air.LightOff.starts==0 and not air.Burn.playing)
-assert(air.GasFlow.starts==0 and s.DriveWhine.starts==0 and air.Turbine.starts==0,"No powered sound in dry crank")
+assert(air.GasFlow.starts==priorFlow and s.DriveWhine.starts==0 and air.Turbine.starts==priorTurbine,"No powered sound in dry crank")
 assert(s.Accessory.starts==0 and s.GearMesh.starts==0)
 tick(.15,1)
 assert(not air.CoreSweep.playing,"No upper sweep on coast-down")
@@ -209,6 +242,7 @@ assert(air.StarterMotor.starts==starterStarts+2 and s.StarterRelay.starts==relay
 tick(.14,57,0)
 assert(air.StarterMotor.playing,"Starter continues through light-off")
 checkEngineGain(air.LightOff,.8)
+assert(air.FarLightOff.playing and math.abs(air.LightOff.gain+air.FarLightOff.gain-.8*10^(9/20)*.96)<1e-7)
 checkEngineGain(air.Burn,(.57+.43*.14/.4)*direct)
 assert(air.GasFlow.playing and not s.DriveWhine.playing and not air.Turbine.playing)
 local flow,core=air.GasFlow.gain,air.CoreWhine.gain
@@ -233,11 +267,11 @@ local lastPitch=air.CoreWhine.pitch
 for _,nr in ipairs({.35,.52,.75,.98}) do
     tick(.64,33,nr)
     assert(s.DriveWhine.playing and s.DriveWhine.pitch==nr and s.DriveWhine.gain>drive)
-    assert(air.Turbine.playing and air.Turbine.starts==1 and air.Turbine.gain>whine)
+    assert(air.Turbine.playing and air.Turbine.starts==priorTurbine+1 and air.Turbine.gain>whine)
     assert(s.GearMesh.playing and s.GearMesh.pitch==nr and s.Accessory.pitch==1)
     assert(math.abs(air.Turbine.pitch-(.34+.66*nr))<1e-6)
     whine=air.Turbine.gain
-    assert(air.GasFlow.gain>flow and air.GasFlow.starts==1 and s.DriveWhine.starts==1)
+    assert(air.GasFlow.gain>flow and air.GasFlow.starts==priorFlow+1 and s.DriveWhine.starts==1)
     drive=s.DriveWhine.gain
 end
 for _,n in ipairs({.64,.76,.94,1,1.2}) do
@@ -246,11 +280,11 @@ for _,n in ipairs({.64,.76,.94,1,1.2}) do
     checkEngineGain(air.Burn,direct)
     checkEngineGain(s.DriveWhine,.50)
     checkEngineGain(s.Accessory,.36*.50)
-    assert(math.abs(air.Turbine.gain-2.94*.96*direct*turbineTrim)<1e-7 and s.GearMesh.gain==2.94*.18*cabinTrim)
+    assert(math.abs(air.Turbine.gain-2.94*.96*direct*turbineTrim)<1e-7 and math.abs(s.GearMesh.gain-2.94*.18*cabinTrim)<1e-7)
     local expectedFlow=.9+.1*math.min(1,(n-.64)/.24)
     assert(air.GasFlow.gain>=flow and math.abs(air.GasFlow.gain-expectedFlow*2.94*.89*direct*cabinTrim)<1e-6)
     flow=air.GasFlow.gain
-    assert(air.Burn.playing and air.CoreWhine.playing and air.Burn.starts==1 and air.CoreWhine.starts==coreStarts+1)
+    assert(air.Burn.playing and air.CoreWhine.playing and air.Burn.starts==priorBurn+1 and air.CoreWhine.starts==coreStarts+1)
     assert(air.CoreWhine.pitch>lastPitch and air.CoreWhine.pitch<2)
     lastPitch=air.CoreWhine.pitch
 end
@@ -263,7 +297,7 @@ tick(.64,1,.78)
 assert(not air.Burn.playing and air.CoreWhine.gain==runningCore)
 assert(air.Turbine.playing and air.Turbine.pitch==runPitch and air.Turbine.gain==runGain)
 assert(air.GasFlow.playing and air.GasFlow.gain<runFlow and s.DriveWhine.playing and s.DriveWhine.gain<runDrive)
-assert(air.Turbine.starts==1 and air.GasFlow.starts==1 and s.DriveWhine.starts==1)
+assert(air.Turbine.starts==priorTurbine+1 and air.GasFlow.starts==priorFlow+1 and s.DriveWhine.starts==1)
 assert(s.GearMesh.gain==mesh and s.Accessory.gain==acc)
 assert(s.GearMesh.starts==1 and s.Accessory.starts==1)
 tick(.38,1,.73)
@@ -279,7 +313,7 @@ local oldMesh=s.GearMesh
 env.onEvent_cockpitDestroy()
 assert(oldMesh.destroyed and not next(s))
 tick(.38,0,.73)
-assert(air.Turbine.playing and air.Turbine.starts==1 and air.Turbine.pitch==coastPitch)
+assert(air.Turbine.playing and air.Turbine.starts==priorTurbine+1 and air.Turbine.pitch==coastPitch)
 assert(math.abs(air.Turbine.gain*turbineTrim-coastGain)<1e-7)
 env.onEvent_cockpitCreate()
 tick(.38,0,.73)
@@ -311,7 +345,6 @@ assert(air.LightOff.starts==2)
 tick(.21,25)
 assert(not air.Turbine.playing and not air.GasFlow.playing,"Dry motoring cancels tail after abort")
 e:update(.2,.6,0,0/0,0,0)
-checkLegacy(false,false)
 for _,source in pairs(s) do assert(not source.playing) end
 for _,source in pairs(air) do assert(not source.playing) end
 tick(.22,57)
@@ -329,14 +362,12 @@ assert(air.Burn.playing and air.Burn.starts==burnStarts and air.StarterMotor.pla
 tick(.8,35)
 assert(air.Turbine.playing and not air.StarterMotor.playing)
 env.onEvent_cockpitCreate()
-checkLegacy(false,false)
 tick(.8,35)
 assert(air.LightOff.starts==2 and s.Inverter.playing and s.StarterRelay.starts==0)
 assert(air.CoreWhine.playing and air.Burn.playing and air.Burn.starts==burnStarts)
 assert(not air.StarterMotor.playing and not air.CoreSweep.playing)
 assert(air.GasFlow.playing and s.DriveWhine.playing and air.Turbine.playing)
 e:update(.8,.6,0,(5*1048576+1023)/8388608,0,0)
-checkLegacy(false,false)
 checkBuffet(2.95,nil)
 assert(not s.Inverter.playing)
 tick(0,0)
@@ -352,7 +383,6 @@ assert(air.LightOff.starts==3 and s.StarterRelay.starts==0,"No replay on entry")
 env.onEvent_cockpitDestroy()
 -- Exercise the forward-flight layers as well as the parked engine cycle.
 e:update(.8,1,0,0,0,65)
-checkLegacy(false,false)
 for _,source in pairs(air) do assert(not source.playing) end
 assert(world.wash.playing and world.slap.playing)
 -- Recover directly into a running exterior view, then enter the cockpit.
@@ -366,10 +396,12 @@ for _,bank in ipairs({world,air})do
         if source.playing and source~=air.LightOff then exteriorGains[source]=source.gain end
     end
 end
+local exhaustStarts=air.Exhaust.starts
 local function checkCabinGains()
+    assert(air.Exhaust.playing and air.Exhaust.starts==exhaustStarts and not e.cabinEngine.Exhaust)
     for source,gain in pairs(exteriorGains)do
         local turbine=source==air.Turbine or source==air.TurbineScatter
-        local trim=turbine and turbineTrim or cabinTrim
+        local trim=source==air.Exhaust and playerTrim or turbine and turbineTrim or cabinTrim
         assert(source.playing and math.abs(source.gain-gain*trim)<1e-7,source.name.." cockpit trim")
     end
 end
@@ -411,7 +443,7 @@ tick(.14,57,0,true)
 assert(cabin.LightOff.playing and cabin.LightOff.starts==1 and air.LightOff.starts==catches+1)
 assert(not s.RotorFrame.playing)
 tick(.15,25,0,true)
-assert(not cabin.LightOff.playing and not air.LightOff.playing)
+assert(not cabin.LightOff.playing and not air.LightOff.playing and not air.FarLightOff.playing)
 assert(cabin.StarterMotor.playing,"Keep motoring after a failed catch")
 tick(.16,57,0,true)
 assert(cabin.LightOff.starts==2 and air.LightOff.starts==catches+2)
@@ -461,6 +493,7 @@ buffetStep(3,3,0)
 local function rotorPacket(tag,blade,speed,nr)
     local packet=(tag*1048576+35*16384+blade*1024+16*32+6+.5)/8388608
     e:update(.78,nr or 1,0,packet,0,speed)
+    checkDistant()
     assert(e.engineFlags==35 and e.reinforced==(tag==6))
     local gain=5.1*(16/31)^2
     checkBuffet(gain,tag==6)
@@ -538,6 +571,32 @@ env.onEvent_cockpitDestroy()
 assert(oldDisc.destroyed and oldFrame.destroyed and not next(s))
 assert(oldImpact.destroyed and world.BuffetHub.playing)
 assert(world.thump.playing and world.slap.starts==starts)
+local function outside(n,flags,blade)
+    local packet=(7*1048576+flags*16384+blade*1024+.5)/8388608
+    e:update(n,1,0,packet,0,0)
+    checkDistant()
+end
+outside(.64,35,0)
+local idle,quiet,plays=air.Exhaust.gain,world.slap.gain,air.Exhaust.starts
+assert(air.Exhaust.playing and idle>0 and idle<1.2 and world.tail.playing)
+outside(.9,35,14)
+assert(air.Exhaust.starts==plays and air.Exhaust.gain==2.55 and air.Exhaust.pitch==1)
+assert(world.slap.gain>quiet*5 and world.slap.starts==starts)
+outside(.9,35,15)
+assert(not world.tail.playing and air.Exhaust.playing)
+outside(.9,1,0)
+assert(not air.Exhaust.playing and air.Turbine.playing,"No nozzle roar during coast")
+outside(.8,25,0)
+assert(not air.Exhaust.playing and not air.Turbine.playing)
+outside(.8,35,0)
+assert(air.Exhaust.playing)
+e:update(.8,1,0,nil,0,0)
+assert(not air.Exhaust.playing and not air.Burn.playing,"No estimate after a tagged feed drops")
+outside(.8,35,0)
+e:DBGstop()
+checkDistant()
+for _,source in pairs(e.distant) do assert(not source.playing) end
+assert(not air.Exhaust.playing)
 for name in pairs(created) do assert(played[name],"Unused sound source: "..name) end
 local manifest=assert(io.open((AH6L_TEST_ROOT or "./").."Build/runtime.json","r"))
 local files=manifest:read("*a")
@@ -554,6 +613,6 @@ for name in files:gmatch('"Sounds/sdef/([^"]+)%.sdef"') do
 end
 assert(not next(played),"Missing sound definition: "..tostring(next(played)))
 print("PASS: audio carrier, dry cranking, retry, release, catch, hot entry and source cleanup")
-print("PASS: airborne engine continuity, local cabin sources and legacy fallback")
+print("PASS: airborne engine continuity, local cabin sources, aft exhaust and RPM fallback")
 print("PASS: rising gas flow and powered drive, continuous release, rotor and accessories")
 print("PASS: fuel cutoff, falling turbine pitch, electrical shutdown and rotor freewheel")
