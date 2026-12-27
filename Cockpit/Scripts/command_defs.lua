@@ -41,6 +41,7 @@ Keys =
 	throttleCutoffAxis = counter(),
 	ThrottleCutoffHold = counter(), -- optional hold-to-release, original ID 10029
 	ThrottleCutoffBypass = counter(), -- retired bypass toggle; reserve ID 10030, ignored
+	ToggleCockpitCrew = counter(), -- 10031, local view only
 
 	iCommandPlane_ShowControls = 851;--need this bc show controls is in common_keyboard_binding
 }

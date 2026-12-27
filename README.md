@@ -201,6 +201,12 @@ blade-torsion/control-compliance research is not part of this model.
 
 ### Cockpit, navigation and communications
 
+Press **Right Shift + P** to hide or restore both pilot bodies in the cockpit.
+To assign a joystick button, look under **AH-6L → General → Show/Hide Pilot
+Bodies in Cockpit**. Each flight starts with the crew visible. The exterior
+view still follows the Mission Editor's **Solo Flight** setting: both crew
+when unchecked, only the right-seat pilot when checked.
+
 - Conventional cockpit plus optional modern equipment selected in mission
   aircraft properties.
 - ARGUS 7000 navigation display and Trimble-style navigator, with mission-route

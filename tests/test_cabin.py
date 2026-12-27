@@ -392,6 +392,9 @@ class CabinTests(unittest.TestCase):
     def test_avionics_door_fit_and_alerts(self):
         self.run_lua('cabin_tests.lua')
 
+    def test_cockpit_crew_toggle(self):
+        self.run_lua('cockpit_crew_tests.lua')
+
     def test_engine_sounder(self):
         self.run_lua('cabin_sounder_tests.lua')
 

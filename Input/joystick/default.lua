@@ -41,7 +41,8 @@ join(res.keyCommands,{
 	{down = iCommandViewCockpitChangeSeat, value_down = 2, name = _('Occupy Copilot Seat'),	category = _('Crew Control')},	
 	{down = iCommandNetCrewRequestControl,				name = _('Request Aircraft Control'),category = _('Crew Control')},
 	
-	--{combos = {{key = 'P', reformers = {'RShift'}}}, down = iCommandCockpitShowPilotOnOff, name = _('Show Pilot Body'), category = _('General')},
+	{down = Keys.ToggleCockpitCrew, value_down = 1,
+	 name = _('Show/Hide Pilot Bodies in Cockpit'), category = _('General')},
 	
 -- Flight Controls
 	{pressed = Keys.KeyRudderLeft,	up = Keys.KeyRudderStop, name = _('Aircraft Yaw Left'),	category = _('Flight Control')},

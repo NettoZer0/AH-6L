@@ -34,7 +34,7 @@ class ThrottleInputChecks(unittest.TestCase):
         keys = re.findall(r'^\s*(\w+)\s*=\s*counter\(\)', lua.split('count = 3020')[0], re.M)
         self.assertEqual(keys[19], 'throttleAxis')
         self.assertEqual(keys[26:], ['RotorBrakeToggle', 'throttleCutoffAxis', 'ThrottleCutoffHold',
-                                    'ThrottleCutoffBypass'])
+                                    'ThrottleCutoffBypass', 'ToggleCockpitCrew'])
         # Restore hold at its original slot; retire bypass without reusing its ID.
         helper = (ROOT/'Cockpit/Scripts/Systems/EFM_Helper.lua').read_text()
         self.assertIn('Keys.ThrottleCutoffHold', helper)

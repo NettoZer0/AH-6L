@@ -1,0 +1,65 @@
+-- Run the real profiles and EFM helper with mocked DCS command delivery.
+local root = AH6L_TEST_ROOT or './'
+LockOn_Options = {script_path=root..'Cockpit/Scripts/',init_conditions={}}
+function external_profile() return {keyCommands={},axisCommands={}} end
+function defaultDeviceAssignmentFor() return {} end
+function join(to,from) for _,v in ipairs(from) do to[#to+1]=v end end
+function _(s) return s end
+
+local actions = {}
+for _,kind in ipairs({'keyboard','joystick'}) do
+    folder = root..'Input/'..kind..'/'
+    local profile = dofile(folder..'default.lua')
+    assert(Keys.ToggleCockpitCrew==10031)
+    local action
+    for _,row in ipairs(profile.keyCommands) do
+        if row.down==Keys.ToggleCockpitCrew then
+            assert(not action and row.name=='Show/Hide Pilot Bodies in Cockpit')
+            assert(row.category=='General' and row.value_down==1 and not row.pressed and not row.up)
+            action = row
+        end
+        for _,combo in ipairs(row.combos or {}) do
+            if combo.key=='P' and combo.reformers and #combo.reformers==1 and combo.reformers[1]=='RShift' then
+                assert(row.down==Keys.ToggleCockpitCrew)
+            end
+        end
+    end
+    assert(action)
+    if kind=='keyboard' then
+        local key = action.combos[1]
+        assert(key.key=='P' and #key.reformers==1 and key.reformers[1]=='RShift')
+    else
+        assert(not action.combos)
+    end
+    actions[#actions+1] = action
+end
+
+local listeners,writes = {},{}
+local function noop() end
+local function zero() return 0 end
+local helper = {listen_command=function(_,id) listeners[id]=true end,
+                performClickableAction=noop,listen_event=noop}
+function GetSelf() return helper end
+function get_param_handle() return {get=zero,set=noop} end
+make_default_activity=noop
+get_plugin_option_value=zero
+function set_aircraft_draw_argument_value(id,value)
+    if id==288 then writes[#writes+1]=value
+    else assert(id==510 or id==511,'Unexpected exterior write: '..id) end
+end
+function dispatch_action() error('Unexpected FM input') end
+dofile(LockOn_Options.script_path..'Systems/EFM_Helper.lua')
+for _,birth in ipairs({'GROUND_COLD','GROUND_HOT','AIR_HOT'}) do
+    LockOn_Options.init_conditions.birth_place=birth
+    writes={}
+    post_initialize()
+    assert(#writes==1 and writes[1]==0)
+    for i,row in ipairs(actions) do
+        assert(listeners[row.down])
+        SetCommand(row.down,row.value_down)
+        SetCommand(row.down,0)
+        assert(#writes==i+1 and writes[i+1]==(i==1 and .75 or 0))
+    end
+    SetCommand(Keys.ToggleCockpitCrew,1)
+    assert(writes[4]==.75)
+end

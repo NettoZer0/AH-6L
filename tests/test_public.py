@@ -31,7 +31,7 @@ class PublicChecks(unittest.TestCase):
 
     def test_runtime_manifest_is_complete_and_contains_no_build_artifacts(self):
         names = json.loads((ROOT/'Build/runtime.json').read_text())['files']
-        self.assertEqual(len(names), 502)
+        self.assertEqual(len(names), 507)
         self.assertEqual(len(set(n.casefold() for n in names)), len(names))
         self.assertIn('LICENSE', names)
         self.assertIn('README.md', names)
@@ -41,6 +41,46 @@ class PublicChecks(unittest.TestCase):
             self.assertNotIn('..', Path(name).parts)
             self.assertNotIn(Path(name).suffix.lower(), ('.dll', '.lib', '.pdb', '.obj', '.py', '.cpp'))
         self.assertFalse(list(ROOT.rglob('*.dll')))
+
+    def test_exterior_crew_lods_and_solo_flight(self):
+        files = set(json.loads((ROOT/'Build/runtime.json').read_text())['files'])
+        aircraft = (ROOT/'AH-6L.lua').read_text(encoding='utf-8')
+        self.assertRegex(aircraft, r'id\s*=\s*"SoloFlight"[^}]*defValue\s*=\s*false'
+                                   r'[^}]*weightWhenOn\s*=\s*-80\b[^}]*arg\s*=\s*1006\b')
+        selector = (ROOT/'Shapes/AH-6L.lods').read_text()
+        bands = re.findall(r'\{\s*"([^"]+)"\s*,\s*(\d+)\s*\}',selector)
+        self.assertEqual(bands,[('AH-6L_Pilot.edm','65'),('AH-6L_Pilot_far.edm','400'),
+                                ('AH-6L.edm','10000')])
+        self.assertIn('collision_shell = "AH-6L_Collision.edm"',selector)
+        for name,_ in bands[:2]:
+            self.assertIn('Shapes/'+name,files)
+            data = (ROOT/'Shapes'/name).read_bytes()
+            pool = data[9:9+struct.unpack_from('<I',data,5)[0]].split(b'\0')
+            node = b'v_AH6L_Copilot'
+            self.assertEqual(data.count(node),1)
+            pos = data.index(node)
+            self.assertEqual(pool[struct.unpack_from('<I',data,pos-8)[0]],b'model::ArgVisibilityNode')
+            self.assertEqual(struct.unpack_from('<QIIIdd',data,pos+len(node)),(0,1,1006,1,-1.,.5))
+            for seat in ('right','left'):
+                for suffix,arg,lo,hi in [('all_views',288,-1,.5),('outside',114,-1,.5),
+                                         ('exterior_only',288,.5,1)]:
+                    label = f'v_AH6L_{seat}_{suffix}'.encode()
+                    self.assertEqual(data.count(label),1)
+                    start = data.index(label)
+                    self.assertEqual(pool[struct.unpack_from('<I',data,start-8)[0]],b'model::ArgVisibilityNode')
+                    self.assertEqual(struct.unpack_from('<QIIIdd',data,start+len(label)),(0,1,arg,1,lo,hi))
+                prefix = ('ar_Crew_'+seat+' : ').encode()
+                for joint,axis in [('Glove.R pitch',15),('Glove.R',11),('Glove.L',287),
+                                   ('Boot.R',17),('Boot.L',17)]:
+                    label = prefix+joint.encode()
+                    offset = data.index(struct.pack('<I',len(label))+label)+4+len(label)
+                    self.assertEqual(struct.unpack_from('<3I',data,offset+248),(0,1,axis))
+            for lever in (b'ar_Collective Pilot',b'ar_Collective CoPilot'):
+                self.assertEqual(struct.unpack_from('<I',data,data.index(lever)+len(lever)+256)[0],287)
+            for key in ('Color','Normal','RoughMet'):
+                texture = 'AH6L_Pilot_'+key
+                self.assertIn(texture.lower().encode(),pool)
+                self.assertIn('Textures/AH6L_ExternalTextures/'+texture+'.dds',files)
 
     def test_quick_start_menu_selects_existing_packaged_missions(self):
         directory = ROOT/'Missions/EN/QuickStart'
@@ -73,7 +113,8 @@ class PublicChecks(unittest.TestCase):
         block = re.sub(r'--[^\n]*', '', block)
         arguments = [int(n) for n in re.findall(r'\b\d+\b', block)]
         self.assertEqual(len(arguments), len(set(arguments)))
-        for argument in (36, 280, 281, 282, 283, 284, 285, 286):
+        self.assertNotIn(288, arguments, 'Cockpit crew preference must stay local')
+        for argument in (11, 15, 17, 36, 280, 281, 282, 283, 284, 285, 286, 287):
             self.assertIn(argument, arguments)
 
     def test_first_kneeboard_keeps_start_order_and_original_runtime_path(self):

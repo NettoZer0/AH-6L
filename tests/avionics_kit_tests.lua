@@ -42,6 +42,13 @@ assert(#stations==8 and stations[7].label=='TGP'and stations[8].label=='Avionics
 for i,p in ipairs(stations)do assert(p.number==i)end
 local controls={}
 for _,p in ipairs(db.aircraft.AddPropAircraft)do controls[p.id]=p end
+local solo=assert(controls.SoloFlight)
+assert(solo.control=='checkbox' and solo.defValue==false and solo.weightWhenOn==-80)
+assert(solo.arg==1006 and controls.DoorsOn.arg==1003 and controls.IRexhaustOn.arg==1004)
+for _,p in ipairs(db.aircraft.AddPropAircraft)do
+    assert(p==solo or p.arg~=solo.arg)
+end
+assert(db.aircraft.crew_size==2 and db.aircraft.crew_members[2].can_be_playable)
 assert(not controls.MFDsInstalled)
 for index,key in pairs({[7]='AllowTGPInstallation',[8]='AllowMFDInstallation'})do
     local control=controls[key]

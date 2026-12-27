@@ -773,9 +773,9 @@ void ed_fm_set_draw_args_v2(float* drawargs, size_t size)
 	drawargs[EXT_TRcollective] = (float)-flightControls->pedalOutput;
 	// External argument 9 also feeds generic DCS flap telemetry. AH-6L has
 	// no wing flaps: keep it retracted to avoid collective-driven flap effects.
-	// Cockpit collective uses INT_Collective independently. External collective
-	// animation on arg 9 is held until the EDM can use a non-reserved argument.
 	drawargs[EXT_Collective] = 0.0f;
+	if (size > EXT_CrewCollective)
+		drawargs[EXT_CrewCollective] = (float)flightControls->CollectiveInput;
 	drawargs[EXT_CyclicRoll] = (float)flightControls->rollOutput;
 	drawargs[EXT_CyclicPitch] = (float)flightControls->pitchOutput;
 	// Visual disk: equal accepted cone plus rigid parents before spin/blur.

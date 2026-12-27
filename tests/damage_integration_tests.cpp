@@ -932,6 +932,26 @@ void damageIntegrationTests() {
         float args[300]{};args[159]=.75f;args[118]=.25f;ed_fm_set_draw_args_v2(args,std::size(args));
         requireDamage(args[159]==0&&args[118]==.25f&&args[117]==1,"Actual draw callback owns only dedicated tail gate, preserves host blade damage");
     }
+    {
+        AircraftFixture fixture;
+        float outside[1007]{}, inside[400]{};
+        outside[1006]=1;
+        for (const double input : {0., .25, .5, 1.}) {
+            flightControls->CollectiveInput=input;
+            flightControls->rollOutput=2*input-1;
+            flightControls->pitchOutput=1-2*input;
+            flightControls->pedalOutput=input-.5;
+            outside[9]=.75f;
+            ed_fm_set_draw_args_v2(outside,std::size(outside));
+            ed_fm_set_fc3_cockpit_draw_args_v2(inside,std::size(inside));
+            requireDamage(outside[287]==input && outside[287]==inside[3] && outside[9]==0
+                          && outside[1006]==1 && outside[11]==inside[2] && outside[15]==inside[1]
+                          && outside[17]==inside[4],"Crew follow cockpit axes without touching Solo Flight or flaps");
+        }
+        outside[287]=.125f;
+        ed_fm_set_draw_args_v2(outside,287);
+        requireDamage(outside[287]==.125f,"Respect short exterior argument buffers");
+    }
     for(int reset=0;reset<4;++reset) {
         AircraftFixture fixture;ed_fm_on_damage(41,0);
         if(reset==0)ed_fm_cold_start();else if(reset==1)ed_fm_hot_start();else if(reset==2)ed_fm_hot_start_in_air();else ed_fm_repair();

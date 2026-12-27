@@ -14,6 +14,14 @@ local cockpitCatalogue = dofile(LockOn_Options.script_path.."CockpitBindings.lua
 local cockpitInput = dofile(LockOn_Options.script_path.."Systems/CockpitInput.lua")(cockpitCatalogue, devices, device_commands, dev)
 
 local SHOW_CONTROLS  = get_param_handle("SHOW_CONTROLS")
+-- The bodies are skinned into the aircraft EDM. Argument 288 selects
+-- either all views (0) or exterior only (inside the 0.5–1 visibility band).
+-- DCS supplies the view mask (114); the mission supplies Solo Flight (1006).
+local cockpitCrewHidden = false
+local function setCockpitCrewHidden(hidden)
+	cockpitCrewHidden = hidden
+	set_aircraft_draw_argument_value(288, hidden and 0.75 or 0)
+end
 local option_aimingMark = get_plugin_option_value("AH-6L","aimingMarkOption","local")
 local pedalTrimOption = get_param_handle("TRIM_PEDALS_ENABLED")
 local optionRead, optionValue = pcall(get_plugin_option_value,"AH-6L","trimPedals","local")
@@ -61,6 +69,7 @@ function post_initialize()
 	rotorIntensityOption:set(option_rotorIntensity)
 	cameraShakeOption:set(option_cameraShake)
 	SHOW_CONTROLS:set(0)
+	setCockpitCrewHidden(false)
 	dev:performClickableAction(device_commands.P_N2GovTrim,0)
 	dev:performClickableAction(device_commands.CP_N2GovTrim,0)
 	dev:performClickableAction(device_commands.ReignitionTest,0)
@@ -114,8 +123,13 @@ dev:listen_command(Keys.throttleCutoffAxis)
 dev:listen_command(Keys.ThrottleCutoffHold)
 dev:listen_command(Keys.RotorBrakeToggle)
 dev:listen_command(Keys.iCommandPlane_ShowControls)
+dev:listen_command(Keys.ToggleCockpitCrew)
 
 function SetCommand(command,value)
+	if command == Keys.ToggleCockpitCrew then
+		if value == 1 then setCockpitCrewHidden(not cockpitCrewHidden) end
+		return
+	end
 	if electrical:command(command,value)then return end
 	if cockpitInput(command,value) then return end
 	PwrSwpos = get_cockpit_draw_argument_value(17)

@@ -409,9 +409,11 @@ AH6L = {
 		280, 281, 282, 283, 284, -- corrected per-blade coning polarity
 		285, 286, -- rigid disk pitch/roll parents
 		-- transmits draw arguments over multiplayer for others to see
-		9, --collective
+		9, -- legacy rotor argument, held at zero for flap telemetry
+		287, -- collective levers and crew
 		11, -- stick roll
 		15, --stick pitch
+		17, -- pedals and tail rotor pitch
 		37, -- main rotor spin
 		40,-- tail rotor spin
 		156, --skid visibility
@@ -559,7 +561,8 @@ AH6L = {
 	
 	-- Aircraft Additional Properties in mission editor
 	AddPropAircraft = {
-		{id = "SoloFlight", control = 'checkbox' , label = _('Solo Flight'), defValue = false, weightWhenOn = -80},
+		{id = "SoloFlight", control = 'checkbox', label = _('Solo Flight'), defValue = false,
+		  weightWhenOn = -80, arg = 1006}, -- hide the exterior copilot when checked
 		{id = "NetCrewControlPriority" , control = 'comboList', label = _('Aircraft Control Priority'), playerOnly = true,
 		  values = {{id =  0, dispName = _("Pilot")},
 					{id =  1, dispName = _("Instructor")},

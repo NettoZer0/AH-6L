@@ -66,6 +66,7 @@ enum ExternalAnimationArgs
 	EXT_Blade3Flap = 282, // -3 deg to 11 deg
 	EXT_Blade4Flap = 283, // -3 deg to 11 deg
 	EXT_Blade5Flap = 284, // -3 deg to 11 deg
+	EXT_CrewCollective = 287, // both levers and left hands
 	//510 aiming mark
 };
 
