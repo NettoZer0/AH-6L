@@ -7,7 +7,7 @@ local names={['{AH6L_M134}']='M134',['{AH6LGAU-19}']='GAU-19',
     OH58D_FIM_92_L='FIM-92',OH58D_FIM_92_R='FIM-92',
     ['{M260_APKWS_M151}']='APKWS',
     ['{A021F29D-18AB-4d3e-985C-FC9C60E35E9E}']='M151',
-    ['{4F977A2A-CD25-44df-90EF-164BFA2AE72F}']='MK156',
+    ['{4F977A2A-CD25-44df-90EF-164BFA2AE72F}']='SM WHITE',
     ['{FD90A1DC-9147-49FA-BF56-CB83EF0BD32B}']='M151'}
 local function count(v)return type(v)=='number'and v==v and v>=0 and v<1000000 and v%1==0 end
 function M.new(dev,set,types,legacy,releaseType)
@@ -21,6 +21,8 @@ function M.new(dev,set,types,legacy,releaseType)
             local valid=ok and type(info)=='table'and type(info.weapon)=='table'and count(info.count)
             local kind=valid and info.weapon.level2;local id=valid and info.CLSID or''
             local label=names[id]
+            local colour=type(id)=='string' and id:match('^{AH6L_LAU68_M156_(%u+)}$')
+            if colour then label='SM '..(colour=='VIOLET' and 'MAGENTA' or colour) end
             if valid and kind==types.missile and info.weapon.level3==types.asMissile and info.weapon.level4==types.hellfire then label='AGM-114K'end
             if type(id)=='string'and id:find('AH6L_GIAT_M621_',1,true)then label='GIAT M621'
             elseif type(id)=='string'and id:find('AH6L_FN_HMP400',1,true)then label='HMP400'end

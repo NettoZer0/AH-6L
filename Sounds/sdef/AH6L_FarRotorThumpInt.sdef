@@ -1,4 +1,4 @@
-wave = "Effects/AH6L_Rotor"
+wave = "Effects/AH6L_FarRotor"
 position = {-0.013, 0.853, 0.0}
 silent_radius = 3
 peak_radius = 7

@@ -1,5 +1,7 @@
 wave = "Effects/AH6L_BurnScatter"
 position = {1.6,0.15,0}
+silent_radius = 1.9
+peak_radius = 2
 inner_radius = 2
 outer_radius = 5
 gain = 1.00000000

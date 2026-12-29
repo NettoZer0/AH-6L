@@ -8,15 +8,15 @@ reaches the crew.
 
 - **Outside the airframe:** The starter motor, compressor, light-off,
   combustion, exhaust flow and power turbine play on the world sound host.
-  The gas flow and a separate rear-facing exhaust source sit at the nozzle.
+  The sustained flame and a separate rear-facing exhaust source sit at the nozzle.
   Rotor slap, wash and whistle originate at the hub. The faster buzz
   comes from the tail rotor hub.
   Blade thump comes from the main hub and a second short-range source
-  on the forward disc. Both share pitch and playback timing with the
+  on the forward disc. Both receive the same pitch and start commands as the
   blade slap loop. DCS filters these sounds in cockpit view
   with doors fitted, especially at high frequencies.
 - **At a distance:** The turbine starts fading beyond 9.5 m, the core,
-  combustion and gas flow beyond 11 m, and the starter and upper sweep
+  combustion and flame beyond 11 m, and the starter and upper sweep
   beyond 25 m. The rear-facing exhaust is silent within 4 m of the nozzle,
   reaches full level at 7 m and starts fading beyond 19.6 m.
   Additional engine sources fade in from 4 to 5 m. Additional rotor
@@ -28,14 +28,18 @@ reaches the crew.
   equipment, starter relay and exciter stay on the cockpit host. Gear
   mesh represents vibration transmitted through the structure. It stays
   centred as you turn your head. Warnings use the headphone channel.
-  Four short-range reflections near the windscreen soften the change
-  in compressor, combustion, gas flow and turbine levels as you turn.
-  With doors fitted, a 3D cockpit host reinforces these engine layers,
+  Both seats hear the direct compressor, combustion, flame and turbine
+  sounds. The windscreen reflects the compressor whine and turbine.
+  The combustion reflection is silent within 1.9 m of its source and reaches
+  full level at 2 m. All three reflections fade out by 5 m. The sustained
+  flame has no reflection.
+  With doors fitted, a 3D cockpit host reinforces the direct engine
+  sounds, compressor and turbine reflections,
   the starter motor, its upper sweep and the combustion onset. A centred
   blade pulse conveys vibration through the airframe in both door fits.
   DCS applies canopy filtering to the world rotor. With the doors removed,
-  local rotor layers bring the rumble, blade impacts, wash and tail buzz
-  forward in the cockpit mix. These rise with rotor speed after light-off.
+  low rumble plays separately from the blade impacts. Wash and tail buzz
+  rise with rotor speed after light-off.
 - **Moving your head:** Turning toward a 3D source can make it louder.
   Leaning past the door frame leaves the cockpit mix active in the tested
   desktop views. The aircraft uses canopy argument 38 for the opening
@@ -45,9 +49,9 @@ reaches the crew.
 For a listening comparison, match the DCS **Cockpit** and **World**
 volume sliders and keep the same camera position and direction. In F1,
 Cockpit also affects world sounds heard through the cabin opening. In an
-external view, World controls those same sources. The open cockpit targets
-about 14 dB more airborne rotor at the seat than the world sources alone.
-That estimate depends on the listening position and simulator mixing.
+external view, World controls those same sources. With doors off, the local
+rumble retains a **−9 dB** cut relative to its boosted (+4 dB) reference.
+The total bass at the seat depends on the world sounds mixed in by DCS.
 The external camera omits local rotor, mechanical and electrical sounds.
 
 ### Exterior listening check
@@ -58,7 +62,7 @@ blade beat and the faster tail buzz. As the tail turns toward you, a
 broader rushing sound should build underneath them. The directional
 exhaust rises with gas-producer speed above 44% N1 and reaches full
 level at 90%. It stops at fuel cutoff and is silent in either cockpit.
-The shared gas-flow loop still follows engine coast-down.
+The shared flame loop falls in level and pitch as the engine coasts down.
 
 The player aircraft keeps its cockpit sound hosts when the camera moves
 outside. With either door fit, the engine, drivetrain and rotor loops
@@ -69,8 +73,12 @@ The igniter, starter relay, electrical cues, switches, radios, warnings
 and DCS weapon sounds retain their levels.
 
 The distant sources carry the level removed from the direct engine and
-rotor sounds. They share the direct sources' samples, positions, pitch
-and start times. At full level the main blade beat and load accents
+rotor sounds. They share the direct sources' positions, pitch and start
+times. The distant main rotor and buffet use separate renders that
+target a **−9 dB** reduction in the combined player rotor bass once
+the exterior layers are fully audible. The correction fades in from
+3 to 7 m from the hub and leaves the direct loops heard at the seats
+unchanged. At full level the main blade beat and load accents above the crossover
 retain about 4 dB more reinforcement than wash, whistle and tail buzz.
 The rear-facing exhaust already excludes both seats and keeps its own
 gain. Actual levels depend on distance, loop alignment and DCS mixing.
@@ -94,10 +102,10 @@ choices. The exact military installation remains unverified.
   with power off. Holding or releasing the button is silent. Other
   pushbuttons, knobs, covers and pull handles are excluded from these clicks.
 - **Auto Re-ignition** uses separate recordings for the TEST contact and
-  spring return to ARMED. With power, seven quieter recorded pulses loop
-  in about 0.68 seconds while held. The timing follows the recording;
-  the mix raises the ticks slightly for audibility. With power off, only
-  the two mechanical contacts sound. See [both tests](FuelAndEngine.md#before-start-two-cockpit-tests).
+  spring return to ARMED. With power, seven recorded pulses repeat every
+  0.68 seconds while held. Cranking uses the same recording and gain.
+  With power off, only
+  the two mechanical contacts sound. See [before-start checks](FuelAndEngine.md#before-start-cockpit-checks).
 - Turning the collective throttle left to open or right to close plays a
   low, rounded rush derived from both recorded turns, with a different
   emphasis in each direction. Slower turns are quieter and slightly lower
@@ -115,25 +123,26 @@ choices. The exact military installation remains unverified.
 - The starter relay clicks on engagement and release. The motor follows
   starter engagement and gas-producer speed, including dry cranking,
   cooling after an abort and a second attempt with N1 still turning.
-  With ignition powered, listen for a short, bright electrical tick
-  every 0.4 seconds behind the motor. The igniter plays at the sample's
+  With ignition powered, listen for rapid electrical ticks behind the
+  motor, about ten per second. The igniter plays at the sample's
   original level, independent of engine gain and the cockpit machinery
   and turbine trims. The ticks stop at light-off even
   while the starter is held. They resume if combustion fails and the
-  exciter still has power. The faster recorded Auto Re-ignition TEST
-  pulses are separate. See [ignition power and sound](FuelAndEngine.md#ignition-power-and-sound).
-- A low pulse marks the start of combustion. The rumble swells and blends
-  into the rising gas flow over 6.4 seconds. Metering fuel alone cannot
-  trigger it. Losing combustion cuts the swell short. Sustained combustion
-  continues through idle and run-up until flameout.
+  exciter still has power. See [ignition power and sound](FuelAndEngine.md#ignition-power-and-sound).
+- A low pulse marks the start of combustion. The 6.4-second light-off sample
+  plays once. Metering fuel alone cannot trigger it. Losing combustion cuts
+  the swell short. A separate combustion rumble continues until flameout.
+  A loop made from the middle of light-off sustains its low, rounded sound.
+  It rises mainly between 19% and 25% N1, reaches the sample's original
+  pitch at 25% and grows more gently through idle to full power. At 100% N1
+  it plays 9% above the original pitch. These are listening adjustments.
   The upper cranking sweep fades between 12% and 20% N1. The lower core
   whine follows N1 through acceleration and coast-down, with a gentler
   pitch rise above 44% N1. Between 20% and 58% N1 the mixer brings
-  the lower whine up by 6 dB and the rushing gas flow by about 0.4 dB, leaving
+  the lower whine up by 6 dB and the flame trim by about 0.4 dB, leaving
   the early sweep and starter unchanged. A hot spawn or a cockpit view change
   should resume the appropriate loops without replaying light-off.
-- After light-off, gas flow grows with N1 through starter release and
-  idle. The drivetrain whine and a higher turbine sound rise with Nr as
+- The drivetrain whine and a higher turbine sound rise with Nr as
   the rotor accelerates. The turbine loop includes moving harmonics near
   4.1 and 5.3 kHz at nominal speed. These follow the same pitch as its
   lower tones. The upper cranking sweep stays separate. Holding steady
@@ -180,14 +189,13 @@ cyclic cue releases quickly when the stick stops moving. VRS and tail
 buffet share a slower envelope. These are provisional auditory cues;
 hearing the slap alone cannot identify a particular flight condition.
 
-The strongest active cue reinforces the same hub beat and blade accent
-heard at full load. These layers follow the rotor from run-up, so a short
-cyclic input or a transition into sustained buffet changes their level
-without restarting the blade sequence. The mix accounts for the sound
-already present when the waves line up. At maximum intensity the open
-cockpit eases the underlying local main rotor back about 2 dB.
-The usual doors-off level returns as the cue subsides. Engine sounds and
-the separate tail rotor buzz keep their normal levels.
+With doors off, load brings out the thump and slap over the steady airframe
+pulse and upper disc. The strongest active buffet cue reinforces both
+disc and impact. The separate low rumble follows rotor speed and stays
+steady as the blades load up at a given RPM. With doors fitted, buffet
+adds a quieter disc and impact to the airframe pulse. The
+world rotor still carries the load-dependent slap with either door fit.
+Engine sounds, airspeed-dependent wash and tail rotor buzz are independent.
 
 ## Headset warnings
 
@@ -217,7 +225,7 @@ alerts use the same unrounded Nr percentage as the MFD. **98% and 105%
 are both in range.** The displayed number can round to an endpoint while
 the raw reading is just outside it. N2, the FM's debug operating-limit
 flags, VIDS colours, governor reference and damage thresholds are separate.
-See [N2 governor trim and the ground horn check](GovernorControl.md).
+See [N2 governor trim and the rotor RPM warning check](GovernorControl.md#rotor-rpm-warning-check).
 Selecting STARTER during shutdown does not require pressing the starter
 button to silence GEN OUT. The generator light and MFD still indicate
 that the generator is offline. Other active warnings keep the horn sounding.
@@ -233,8 +241,10 @@ reads DC voltage directly to pair the contactor with the animation. It
 follows argument 13 and `ENG_REIGN_TEST_ACTIVE` for the TEST loop.
 `ENG_STARTER_ENGAGED` silences TEST during cranking. While cranking with
 `ENG_IGNITER_POWERED` on and `ENG_COMBUSTION` off, the cockpit script plays
-a single tick on pickup and every eight 50 ms updates thereafter. Light-off,
-starter release or loss of ignition power stops playback and resets the timer.
+the same seven-pulse recording on the same 3D source. A direct handover
+from powered TEST to powered cranking keeps the loop running. Light-off
+or loss of ignition power silences it while cranking. Releasing the starter
+returns control to the TEST switch.
 
 In the new layout, the low bit of the value scaled by 2²⁴ is set.
 The two square-root encoded buffet levels use five bits each. Four bits
@@ -254,9 +264,12 @@ Remote aircraft still need a multiplayer listening check.
 
 The sounder keeps live source gains below 3. DCS reported invalid gains
 for cabin sounds on the ground and for blade slap and wash at speed.
-The slap loop runs quietly between accents to keep its timing aligned.
-The local blade loops share the hub start threshold on run-up. Cockpit
-re-entry can change their phase relative to the continuing world loops.
+The exterior slap loop runs quietly between accents. The [local blade
+tracks](../Assets/README.md#cockpit-rotor-loop) share the hub start
+threshold and pitch. Each carries part of the unloaded beat, so a load
+change needs no new playback command. If playback stops on one blade
+track, the sounder restarts the set together. DCS controls the actual
+playback positions, including after cockpit re-entry.
 The core sample carries twice its earlier
 amplitude with compensating gain applied throughout the speed range.
 The numerical and Lua tests cover simulated states, source selection and

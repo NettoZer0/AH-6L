@@ -13,13 +13,14 @@ complex projects like a DCS module are built.
 
 Official forums thread: https://forum.dcs.world/topic/394576-new-opensource-ah-6l-helicopter-mod/
 
-**v0.4.0 — The Night Update** brings a brighter landing light, selectable
-strobes and independent brightness controls for both displays. Fit or remove
-the displays and keypad together at **Avionics (station 8)** in Rearm & Refuel.
-The optional chin pod stays on station 7.
+**In development: [v0.5.0 release notes](Doc/ReleaseNotes-v0.5.0.md).**
+Try the expanded cold start, animated crew, moving maps, colored smoke
+rockets and multiplayer Ship Hopping. The documentation below describes
+the development branch.
 
-Module version: **0.4.0-ah6l**. See the [release notes](Doc/ReleaseNotes-v0.4.0.md)
-for night flying, cockpit setup and changes to older missions.
+**Latest release: [v0.4.0 — The Night Update](Doc/ReleaseNotes-v0.4.0.md)**
+(`0.4.0-ah6l`). See its notes for night flying, display brightness and
+cockpit equipment in older missions.
 
 ## Download and install
 
@@ -33,6 +34,36 @@ for night flying, cockpit setup and changes to older missions.
 4. Restart DCS, select AH-6L, and configure your bindings and Special Options.
 
 Never extract the module into the official DCS installation's aircraft folders.
+
+## Cold start
+
+Open the [kneeboard](Doc/Kneeboard.md). **Page 1** is the quick start and
+shutdown card. **Page 2** covers setup and panel tests. **Page 3** keeps
+starter timing and abort actions together. At stable idle, turn to
+**page 4** for run-up and the aural warning check.
+
+For a normal battery start, leave **START PUMP OFF**. With BATT on, confirm
+the rotor area is clear and set the strobes to **NORM / BOTH**. Hold **Home**
+at **CUTOFF**. Wait for **12% N1** before advancing to **IDLE**.
+Check TOT and oil pressure rising and the rotor turning by **25% N1**.
+Release **Home** at **58–60% N1**. If you use a hardware throttle, check
+the [idle stop and cutoff settings](Doc/ThrottleControls.md) first.
+
+## Ship Hopping MP — Marianas
+
+Race up to eight pilots from the Tarawa to six ships and back. The first pilot
+back wins. The multiplayer version is by [nicelifeBS](https://github.com/nicelifeBS).
+
+1. **Host:** In DCS, open **Mission → AH-6L → Marianas (Modern) - Ship Hopping MP**
+   and select **Launch Multiplayer Server**. The Instant Action missions are solo.
+2. **Pilots:** Join the blue coalition and choose an AH-6L dynamic slot on the
+   Tarawa (Naval-4-6). Land on Naval-4-0 through Naval-4-5 in order, then
+   return to the Tarawa. Hold still on each deck for four seconds.
+3. Open **F10 → Ship hopping** for bearings, smoke, standings or a restart.
+
+For a server mission list, select
+[`Missions/EN/Single/ah6l_marianas_modern_ship_hopping_MP.miz`](Missions/EN/Single/ah6l_marianas_modern_ship_hopping_MP.miz)
+inside the installed `AH-6L` folder. DCS uses `Single` for the module's Mission browser.
 
 ## Known issues
 
@@ -123,7 +154,7 @@ rotor blades, wake flow, tail aerodynamics and engine/drivetrain loads.
   anticipation** retained. Adjustment requires a running, fuelled engine, throttle
   above 95% and DC power. This changes governor demand, not shaft speed directly
   or available engine power. The combined target is capped at 107.5%. With GEN
-  online and collective down, trim through both rotor horn thresholds and
+  online and collective down, trim through both rotor RPM warning thresholds and
   return to the **98–105% Nr** band before takeoff.
   See [governor controls and model limits](Doc/GovernorControl.md).
 - **Operating-limit and exceedance tracking:** weight/altitude/temperature-based
@@ -162,8 +193,9 @@ blade-torsion/control-compliance research is not part of this model.
   Equipment demand changes battery endurance and generator shaft load; ratings
   and source curves remain partly estimated. The [consumption reference](Doc/ElectricalConsumption.md)
   lists every device/group, operating modes and approximate current at 28 V.
-- [Before-start checks](Doc/FuelAndEngine.md#before-start-two-cockpit-tests):
-  test the caution panel or hold the spring-loaded re-ignition switch for
+- [Before-start checks](Doc/FuelAndEngine.md#before-start-cockpit-checks):
+  test the caution panel, select GEN to hear the warning horn, then return
+  to STARTER to silence it. Hold the spring-loaded re-ignition switch for
   the RE-IGN lamp, recorded ignition ticks and a small DC load. Automatic
   in-flight relight is outside the modeled test.
 - **Manual electrical isolation:** keyboard/HOTAS breakers cover 35 integration
@@ -201,17 +233,24 @@ blade-torsion/control-compliance research is not part of this model.
 
 ### Cockpit, navigation and communications
 
+The animated crew follows the cyclic, collective and pedals.
 Press **Right Shift + P** to hide or restore both pilot bodies in the cockpit.
 To assign a joystick button, look under **AH-6L → General → Show/Hide Pilot
 Bodies in Cockpit**. Each flight starts with the crew visible. The exterior
 view still follows the Mission Editor's **Solo Flight** setting: both crew
-when unchecked, only the right-seat pilot when checked.
+when unchecked, only the right-seat pilot when checked. Solo Flight reduces
+weight by 80 kg. Hiding the crew in the cockpit has no effect on weight.
 
-- Conventional cockpit plus optional modern equipment selected in mission
-  aircraft properties.
+- Fit both displays and the shared keypad on **Avionics (station 8)**.
+  The optional chin pod stays on station 7. Mission properties control
+  which equipment you can install.
 - ARGUS 7000 navigation display and Trimble-style navigator, with mission-route
   support, direct-to navigation, user waypoints and flight-plan editing.
 - Airfield/navaid catalogues, route sequencing and navigation guidance.
+- [HSD moving map](Doc/ModernMFD.md#hsd-chart-and-mission-route): select
+  **HSD → NAV SETUP → R4 MAP ON → R5 HSD**. Matching ARGUS and HSD mission
+  routes share the active leg. TACAN supports G/A and A/A on X or Y.
+  The ARGUS radio overlay also shows ARC-186 localizer guidance.
 - Stock-DCS radio/intercom integration for ARC-182, ARC-186 and ARC-210, with
   radio selection, tuning, volume, squelch and optional SRS support.
   **RAlt + `\`** defaults to the [selected-ICS AI radio menu](Doc/Communications.md),
@@ -239,6 +278,10 @@ when unchecked, only the right-seat pilot when checked.
 - Coded laser designation, laser-code setup and target marking for navigation.
 - M134 and GAU-19 guns, unguided rockets, APKWS, Hellfire and Stinger loadout
   options, plus auxiliary fuel stores and payload presets.
+- On either outer station, select **Rockets → Hydra 70 M156 SM** for seven
+  LAU-68 marker rockets in **Blue, Green, Magenta, Orange, Red, White** or
+  **Yellow**. The stores display shows the selected color. White uses the
+  stock M156; the colored variants are fictional AH-6L options.
 - Additional fictional FN HMP400 and GIAT M621 stores, with ammunition options;
   native firing/trigger-release checks remain required for these configurations.
 - Common and side-specific weapon power/arming gates, selection controls and
@@ -366,11 +409,9 @@ does not claim to possess missing original authoring files.
 - Master arm starts **SAFE** on every start. Hot/airborne starts enable main
   weapons-panel power and both sides' **PWR / ARM / NORM** switches; cold starts
   leave them **OFF / OFF / CLEAR**. Deliberately select master ARM before firing.
-- The eight [default kneeboards](Doc/Kneeboard.md) provide a dark, high-contrast
-  checklist and implementation-specific ARGUS/Trimble control references.
-- For cold starts, crank with throttle at **CUTOFF**, wait for **12% N1** before
-  admitting fuel to idle, and hold the starter until **58–60% N1**. Early fuel
-  admission can cause a hot start; use the kneeboard checklist.
+- The eleven [default kneeboard pages](Doc/Kneeboard.md) cover startup and
+  shutdown (1–4), ARGUS (5–8) and Trimble (9–11). Early fuel admission can
+  cause a hot start. Follow the [cold start sequence](#cold-start).
 - The original **Throttle** axis remains idle-to-full. The optional **Throttle
   including cutoff** axis adds a cutoff range guarded by the existing **End** idle
   stop toggle. Optional **Throttle Idle Stop - Hold** (unassigned) keeps the stop
@@ -481,6 +522,10 @@ Retained original README credits:
 and low-rotor warning work, and original synthesized rotor loops and warning
 sound through [upstream PR #15](https://github.com/CrudeCoder1/Helicopter-EFM-Demo/pull/15).
 These contributions have since been adapted and further developed for AH-6L.
+
+**prestupnik** contributed to the moving map, display controls and navigation
+updates. **[nicelifeBS](https://github.com/nicelifeBS)** contributed the multiplayer
+version of Ship Hopping.
 
 The native TGP uses **DCS-Avionics** material by paweljarosz82, under GPL-3.0:
 https://github.com/paweljarosz82/DCS-Avionics

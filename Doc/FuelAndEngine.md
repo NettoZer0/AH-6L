@@ -42,15 +42,20 @@ deck, operating checklist or validated performance envelope.
   Repair stops leakage without restoring lost fuel. The MFD still requires
   observed auxiliary depletion before including it in endurance estimates.
 
-## Before start: two cockpit tests
+## Before start: cockpit checks
 
-With BATT on and the throttle at cutoff:
+With BATT on, throttle at CUTOFF and the starter button released:
 
-1. Hold **Caution Lights Test**. All 16 caution lamps, including RE-IGN,
-   illuminate. Release to see the current cautions again. This checks the
-   panel alone.
-2. Hold **Auto Re-ignition** at **TEST**. Listen for a switch click followed
-   by a quieter series of ticks. **RE-IGN** lights alongside any existing
+1. Hold **Caution Lights Test**. All 15 labels, including **RE-IGN PRST**
+   and **PRESS TO TEST**, illuminate. The position between **FUEL FILTER**
+   and **AIR FILTER CLOGGED** stays blank. Release to see the current
+   cautions again. This checks the panel alone.
+2. **GEN OUT aural warning.** Move the generator switch up to **GEN**.
+   Listen for the [warning horn](CabinAudio.md#headset-warnings). Move the
+   switch back down to **STARTER**. The horn stops; GEN OUT stays lit.
+   With the engine stopped, ENG OUT and GEN OUT share this horn.
+3. Hold **Auto Re-ignition** at **TEST**. Listen for a switch click followed
+   by a rapid series of ticks. **RE-IGN** lights alongside any existing
    cautions. The starter stays still, N1 stays at zero and no fuel is admitted.
    Release the switch: it springs back to **ARMED** with a second click,
    the ticking stops and the test indication clears.
@@ -58,7 +63,7 @@ With BATT on and the throttle at cutoff:
 The keyboard/HOTAS actions are **Lighting Panel → Caution Lights Test** and
 **Systems → Auto Re-ignition Test**. Both are press-and-hold controls.
 Opening **AUTO REIGN** cuts the exciter test; **WARN LTS** isolates the
-lamps. With battery power alone, watch **BATT** or **DC TOTAL** amps on the
+lamps and warning horn. With battery power alone, watch **BATT** or **DC TOTAL** amps on the
 [ELEC page](ElectricalSystem.md#elec-page-and-power-boundaries). The analog
 ammeter displays starter and generator current.
 
@@ -67,8 +72,13 @@ simulate [automatic re-ignition](#automatic-re-ignition).
 
 ## Starting in the simulator
 
+For a complete battery start, use [kneeboard pages 2–4](Kneeboard.md#cold-start-and-ground-checks).
+They cover the three cockpit checks, starter timing, abort cues and the aural
+warning check for low and high rotor RPM. Page 1 keeps the quick start and shutdown checklist.
+
 Use the [cutoff and idle-stop controls](ThrottleControls.md). Cold initialization
-sets cutoff. Hold the starter with the throttle closed, wait for at least
+sets cutoff. Confirm the rotor area is clear and set the [strobe lights](ExteriorLighting.md#controls)
+to **NORM / BOTH**. Hold the starter with the throttle closed, wait for at least
 **12% N1**, then advance to idle. Check for rising indicated TOT and engine oil
 pressure, and rotor motion by **25% N1**. Release at **58–60% N1**. The
 gas producer settles near **64%** at idle while the rotor may still be
@@ -106,7 +116,8 @@ caps the final withdrawal at the quantity left and honors unlimited fuel.
 **BATT alone does not fire the igniter.** With sufficient voltage, pressing
 START powers both the starter and the ignition exciter, even at fuel cutoff.
 The 12% N1 point concerns fuel admission. The separate RE-IGN TEST can
-energize the exciter with the starter stationary.
+energize the exciter with the starter stationary. Cranking and TEST use
+the same recorded ignition ticks.
 
 In the module, light-off silences the [cranking ticks](CabinAudio.md#what-to-listen-for).
 The start circuit can still power the exciter until START is released. If

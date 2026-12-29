@@ -6,7 +6,7 @@ for (const id of ids) if (!labels[id]) labels[id] = id;
 const colors = Object.fromEntries(Object.keys(labels).map((id,i) => [id,palette[i%palette.length]]));
 const transport = new Transport();
 const storageKey = 'ah6l-sound-v1-' + bank.fingerprint;
-const fresh = () => ({scene:'open_hover', speed:50, master:-6, db:{}, layouts:{}});
+const fresh = () => ({scene:'open_hover', speed:50, master:-6, db:{}, eq:{}, layouts:{}});
 const number = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
 const known = id => typeof id === 'string' && Object.hasOwn(bank.channels,id);
 const signed = v => (v > 0 ? '+' : '') + v.toFixed(1);
@@ -17,6 +17,14 @@ const clock = seconds => {
 };
 let state = fresh(), layout, original = false, storageOK = true;
 let focusGroup = null;
+let mixing = true, scope = 'all';
+const families = Object.fromEntries(library.flatMap(([name,,items]) =>
+  Object.keys(items).map(id => [id,name])));
+const mixerOrder = [...new Set(['Flame','LightOff','Burn','CoreWhine','CoreWhineScatter','Turbine',
+  'TurbineScatter','DriveWhine','GearMesh','Accessory','FarFlame','BurnScatter','Exhaust',
+  ...Object.keys(families), ...ids])].filter(known);
+const tone = (id,key) => original ? 0 : state.eq[id]?.[key] || 0;
+const changed = id => Boolean(state.db[id] || state.eq[id]);
 let undo = [], redo = [], heldPeak = 0, toastTimer;
 function notify(message) {
   $('toast').textContent = message;
@@ -32,8 +40,13 @@ function checked(data) {
   const s = data.session;
   require(typeof s?.scene === 'string' && Object.hasOwn(scenes,s.scene) && speeds.includes(s.speed)
     && number(s.master,-48,6));
-  for (const dict of [s.db,s.layouts]) require(dict && Object.getPrototypeOf(dict) === Object.prototype);
+  if (s.eq === undefined) s.eq = {};
+  for (const dict of [s.db,s.layouts,s.eq]) require(dict && Object.getPrototypeOf(dict) === Object.prototype);
   for (const [id,v] of Object.entries(s.db)) require(known(id) && number(v,-48,12));
+  for (const [id,values] of Object.entries(s.eq)) {
+    require(known(id) && values && Object.getPrototypeOf(values) === Object.prototype);
+    for (const [key,v] of Object.entries(values)) require(Object.hasOwn(bands,key) && number(v,-18,12));
+  }
   for (const [key, scene] of Object.entries(s.layouts)) {
     const sceneId = Object.keys(scenes).find(id => speeds.some(v => key === layoutKey(id,v)));
     require(sceneId);
@@ -71,7 +84,7 @@ function mixFile() {
     const base = bank.channels[id].gain, db = state.db[id] || 0;
     gains[`AH6L_${id}.sdef`] = {base, trim_dB:db, gain:db ? Number((base*linear(db)).toFixed(10)) : base};
   }
-  return {format:'AH-6L sound mix 1', fingerprint:bank.fingerprint, gains, session:state};
+  return {format:'AH-6L sound mix 1', fingerprint:bank.fingerprint, gains, bands, session:state};
 }
 function save() {
   try {
@@ -82,8 +95,8 @@ function save() {
   $('saved').classList.toggle('warn',!storageOK);
   $('undoBtn').disabled = !undo.length;
   $('redoBtn').disabled = !redo.length;
-  const n = Object.keys(state.db).length;
-  $('changes').textContent = n ? `${n} gain change${n===1?'':'s'} · Review` : 'No gain changes';
+  const n = ids.filter(changed).length;
+  $('changes').textContent = n ? `${n} edited sound${n===1?'':'s'} · Review` : 'No changes';
   $('changes').classList.toggle('dirty',n>0);
 }
 function remember() {
@@ -101,8 +114,10 @@ function restore(from,to) {
 const sceneKey = () => layoutKey(state.scene,state.speed);
 function channelGain(id, preview = false) {
   if (!preview && (layout.mute.includes(id) || (layout.solo.length && !layout.solo.includes(id)))) return 0;
-  // A common monitor pad keeps relative levels across all flight presets.
-  const monitor = bank.presets[state.scene] ? linear(-27) : 1;
+  // The two short blade checks reuse flight-level tracks. Give them the
+  // same headroom as the flight scenes, including the loud buffet peaks.
+  const flight = bank.presets[state.scene] || state.scene==='hover' || state.scene==='buffet';
+  const monitor = flight ? linear(-27) : 1;
   return monitor * bank.channels[id].gain * (original ? 1 : linear(state.db[id] || 0));
 }
 function setSlider(input,v) {
@@ -121,14 +136,23 @@ function updateChannel(id) {
   if (document.activeElement !== field) field.value = db.toFixed(1);
   setSlider(row.querySelector('input[type=range]'),db);
   for (const mode of ['mute','solo']) row.querySelector('.'+mode).setAttribute('aria-pressed',layout[mode].includes(id));
-  row.classList.toggle('inactive',!channelGain(id));
+  row.classList.toggle('inactive',!!layout.tracks[id] && !channelGain(id));
+  row.classList.toggle('changed',changed(id));
+  for (const key of Object.keys(bands)) {
+    const input = row.querySelector(`.${key} input`);
+    const value = tone(id,key);
+    setSlider(input,value);
+    input.nextElementSibling.textContent=signed(value);
+  }
 }
 function sync() {
   $('original').setAttribute('aria-pressed',original);
   $('edited').setAttribute('aria-pressed',!original);
   setSlider($('volume'),state.master);
   $('masterValue').textContent = signed(state.master)+' dB';
-  for (const id of transport.tracks.keys()) updateChannel(id);
+  for (const id of ids) updateChannel(id);
+  $('clearListen').disabled=!(layout.solo.length || layout.mute.length);
+  $('scope').children[2].textContent=`Edited ${ids.filter(changed).length}`;
   for (const el of $('linked').children) {
     const values = members(el.dataset.group).map(id=>original ? 0 : state.db[id] || 0);
     el.querySelector('output').textContent = new Set(values).size===1 ? signed(values[0]) : 'Mixed';
@@ -146,6 +170,42 @@ function adjust(id,value) {
   trim(id,value);
   sync();
 }
+function adjustTone(id,key,value) {
+  original=false;
+  const eq=state.eq[id] ??= {};
+  if (value) eq[key]=value;
+  else delete eq[key];
+  if (!Object.keys(eq).length) delete state.eq[id];
+  sync();
+}
+
+function filterMixer(resetScroll=true) {
+  const query=$('findChannel').value.toLowerCase().trim();
+  const category=$('family').value;
+  let count=0;
+  for (const id of mixerOrder) {
+    const group=families[id] || 'Other';
+    const visible=(!category || category===group) &&
+      (scope==='all' || (scope==='active' ? !!layout.tracks[id] : changed(id))) &&
+      `${group} ${labels[id]} AH6L_${id} ${bank.channels[id].sample}`.toLowerCase().includes(query);
+    $('row-'+id).hidden=!visible;
+    if (visible) count++;
+  }
+  $('noMatches').hidden=count>0;
+  for (const button of $('scope').children) button.setAttribute('aria-pressed',button.value===scope);
+  if (resetScroll) $('trackArea').scrollTop=0;
+}
+function setMode(isMixer) {
+  mixing=isMixer;
+  document.body.classList.toggle('mixing',mixing);
+  document.body.classList.remove('showLibrary');
+  $('mixerBtn').setAttribute('aria-pressed',mixing);
+  $('timelineBtn').setAttribute('aria-pressed',!mixing);
+  $('noMatches').hidden=true;
+  $('hint').textContent=mixing ? 'Preview ▶ · Add + · Double-click to reset a fader' : defaultHint;
+  if (mixing) filterMixer();
+  else filterRows(null);
+}
 function members(group) {
   return linked[group].filter(id=>transport.tracks.has(id));
 }
@@ -161,7 +221,7 @@ function nudge(group,step) {
 function filterRows(group) {
   focusGroup=group;
   const visible=group ? members(group) : [...transport.tracks.keys()];
-  for (const id of transport.tracks.keys()) $('row-'+id).hidden=!visible.includes(id);
+  for (const id of ids) $('row-'+id).hidden=!visible.includes(id);
   for (const el of $('linked').children) {
     el.querySelector('.groupName').setAttribute('aria-pressed',el.dataset.group===group);
   }
@@ -173,6 +233,8 @@ function filterRows(group) {
 }
 function presetControls() {
   const preset=bank.presets[state.scene];
+  $('powerBlock').hidden=!powerLevels[preset?.phase];
+  for (const button of $('powerLevels').children) button.setAttribute('aria-pressed',button.value===preset?.phase);
   $('views').hidden=$('linked').hidden=!preset;
   $('linked').replaceChildren();
   if (!preset) return;
@@ -198,8 +260,14 @@ function bindSlider(el,reset,callback) {
     editing = true;
     callback(el.valueAsNumber);
   };
-  el.onchange = el.onblur = () => { editing=false; };
-  el.ondblclick = () => { remember(); callback(reset); };
+  el.onchange = el.onblur = () => {
+    if (editing && mixing && scope==='changed') filterMixer(false);
+    editing=false;
+  };
+  el.ondblclick = () => {
+    remember();callback(reset);
+    if (mixing && scope==='changed') filterMixer(false);
+  };
 }
 function drawLibrary() {
   const query = $('search').value.trim().toLowerCase();
@@ -228,12 +296,7 @@ function drawLibrary() {
         <button class="${added?'added':''}" title="${added?'Show track':'Add to scene'}" aria-label="${added?'Show':'Add'} ${labels[id]}">${icon(added?'check':'plus')}</button>`;
       item.lastElementChild.onclick = () => {
         document.body.classList.remove('showLibrary');
-        if (!added) {
-          remember();
-          const time = transport.time();
-          layout.tracks[id] = [cue(shots.has(id) && time < layout.length-.15 ? time : 0)];
-          refreshScene(true);
-        }
+        if (!added) toggleTrack(id);
         const row = $('row-'+id);
         if (row.hidden) filterRows(null);
         row.scrollIntoView({block:'nearest'});
@@ -254,24 +317,39 @@ function removeTrack(id) {
   for (const mode of ['mute','solo']) layout[mode]=layout[mode].filter(v=>v!==id);
   refreshScene(true);
 }
+function toggleTrack(id) {
+  if (layout.tracks[id]) return removeTrack(id);
+  remember();
+  const time=transport.time();
+  const preset=arrangement(state.scene,state.speed).tracks[id];
+  layout.tracks[id]=preset || [cue(shots.has(id) && time < layout.length-.15 ? time : 0)];
+  refreshScene(true);
+}
 function makeRow(id) {
   const row=document.createElement('div');
-  row.className='track';
+  const present=Boolean(layout.tracks[id]);
+  row.className='track'+(present?'':' absent');
   row.id='row-'+id;
   row.style.setProperty('--color',colors[id]);
   const label = labels[id];
   row.innerHTML=`<div class="strip">
+    <div class="meta"><span>${families[id] || 'Other'}</span><span>${present?'In scene':'Library'}</span></div>
     <div class="channelTitle"><button data-preview="${id}" title="Audition this sample alone" aria-label="Preview ${label}">${icon('play')}</button>
     <strong title="AH6L_${id}.sdef">${label}</strong><span class="factor"></span>
-    <button class="remove" title="Remove from scene" aria-label="Remove ${label}">${icon('close')}</button></div>
+    <button class="remove" title="${present?'Remove from':'Add to'} scene" aria-label="${present?'Remove':'Add'} ${label}">${icon(present?'close':'plus')}</button></div>
     <div class="fader">
       <button class="mute" title="Mute" aria-label="Mute ${label}">M</button>
       <button class="solo" title="Solo" aria-label="Solo ${label}">S</button>
       <input type="range" min="-48" max="12" step=".1" aria-label="${label} trim dB">
       <input class="db" type="number" step=".1" min="-48" max="12" aria-label="${label} value dB" title="Gain change in dB">
-    </div><div class="trackMeter" title="Track peak · −72 to 0 dBFS before master"><i></i></div>
+    </div><div class="tone">${Object.entries(bands).map(([key,band]) =>
+      `<label class="${key}" title="${band.frequency} Hz shelf · dB">${band.label}<input type="range" min="-18" max="12" step=".5" aria-label="${label} ${key} dB"><output></output></label>`).join('')}</div>
+    <div class="trackMeter" title="Track peak · −72 to 0 dBFS before EQ and master"><i></i></div>
     </div><div class="lane"><canvas></canvas></div>`;
-  row.querySelector('.remove').onclick=()=>removeTrack(id);
+  row.querySelector('.remove').onclick=()=>toggleTrack(id);
+  for (const button of row.querySelectorAll('.mute,.solo')) button.disabled=!present;
+  for (const key of Object.keys(bands))
+    bindSlider(row.querySelector(`.${key} input`),0,v=>adjustTone(id,key,v));
   for (const mode of ['mute','solo']) row.querySelector('.'+mode).onclick=()=>{
     remember();
     const selected = layout[mode];
@@ -283,6 +361,7 @@ function makeRow(id) {
   db.onchange=()=>{
     if (Number.isFinite(db.valueAsNumber)) { remember(); adjust(id,db.valueAsNumber); }
     db.value=(original ? 0 : state.db[id] || 0).toFixed(1);
+    if (mixing && scope==='changed') filterMixer(false);
   };
   db.onkeydown=e=>{ if(e.key==='Enter') db.blur(); };
   const lane=row.querySelector('.lane');
@@ -328,24 +407,29 @@ function refreshScene(preserve=false) {
   $('ruler').setAttribute('aria-valuemax',layout.length);
   const rows=$('rows');
   rows.replaceChildren();
-  for (const [id,events] of Object.entries(layout.tracks)) {
+  for (const id of new Set([...Object.keys(layout.tracks),...mixerOrder])) {
     const row=makeRow(id);
+    row.style.order=mixerOrder.indexOf(id);
+    rows.append(row);
+    const events=layout.tracks[id];
+    if (!events) continue;
     const track=renderTrack(id,events,layout.length,preset?.curves[id]);
     track.meter=row.querySelector('.trackMeter i');
     transport.tracks.set(id,track);
-    rows.append(row);
   }
   const n=transport.tracks.size;
   focusGroup=null;
   $('trackCount').disabled=true;
   $('trackCount').textContent=`${n} track${n===1?'':'s'}`;
   $('playBtn').disabled=!n;
-  if (!n) rows.innerHTML='<p class="empty">Use + in the sound library to add a track.</p>';
+  if (!n) rows.insertAdjacentHTML('beforeend','<p class="empty">Use + in the sound library to add a track.</p>');
+  $('scope').children[0].textContent=`All ${ids.length}`;
+  $('scope').children[1].textContent=`In scene ${n}`;
   heldPeak=0;
   presetControls();
   sync();
   drawLibrary();
-  drawTimeline();
+  setMode(mixing);
   $('trackArea').scrollTop=scroll;
   if (resume && n) transport.play();
   updateTransport();
@@ -353,6 +437,7 @@ function refreshScene(preserve=false) {
 
 // Paint sample peaks once per layout change; the moving playhead is separate.
 function drawTimeline() {
+  if (mixing) return;
   // Leave room for the vertical scrollbar on long mixes.
   $('ruler').style.marginRight=($('trackArea').offsetWidth-$('trackArea').clientWidth)+'px';
   const ruler=$('ruler'), width=ruler.clientWidth;
@@ -498,10 +583,10 @@ function modal(title,html) {
   $('dialogBody').innerHTML=html;
   $('dialog').showModal();
 }
-function download(blob,extension) {
+function download(blob,extension,key=sceneKey()) {
   const link=document.createElement('a');
   link.href=URL.createObjectURL(blob);
-  link.download=`AH-6L-${sceneKey()}-mix.${extension}`;
+  link.download=`AH-6L-${key}-mix.${extension}`;
   document.body.append(link);
   link.click();
   link.remove();
@@ -509,32 +594,38 @@ function download(blob,extension) {
 }
 function exportMix() {
   modal('Export mix',`<p>Keep the settings for further tuning, or render the current scene for listening.</p>
-    <button class="choice" id="jsonBtn">${icon('mix')}<span>Mix settings · JSON<small>All gains, scene edits, and mute and solo selections</small></span></button>
+    <button class="choice" id="jsonBtn">${icon('mix')}<span>Mix settings · JSON<small>All gains, EQ, scene edits, mute and solo selections</small></span></button>
     <button class="choice" id="wavBtn">${icon('wave')}<span>Audio preview · WAV<small>${original?'Original':'My mix'} · ${layout.length} s · 48 kHz stereo · ${signed(state.master)} dB master</small></span></button>
-    <p>Only the per-sound trims change the suggested SDEF gains. The master, scene levels, mute and solo affect listening only.</p>`);
+    <p>Only the per-sound trims change the suggested SDEF gains. EQ settings are saved separately for tuning. The master, scene levels, mute and solo affect listening only.</p>`);
   $('jsonBtn').onclick=()=>{
     download(new Blob([JSON.stringify(mixFile(),null,2)],{type:'application/json'}),'json');
     $('dialog').close();
   };
-  $('wavBtn').onclick=()=>{
+  $('wavBtn').onclick=async()=>{
+    const key=sceneKey();
     $('dialog').close();
-    try { download(transport.bounce(),'wav'); } catch(err) { notify(err.message); }
+    $('exportBtn').disabled=true;
+    try { download(await transport.bounce(),'wav',key); } catch(err) { notify(err.message); }
+    finally { $('exportBtn').disabled=false; }
   };
 }
 function review() {
-  const changes=Object.entries(state.db);
-  modal('Gain changes',`<p>${changes.length?'Original → suggested linear SDEF gain across all scenes.':'Adjust a track fader to change its gain in every scene.'}</p>` +
-    changes.map(([id,v])=>`<div class="change"><span title="AH6L_${id}.sdef">${labels[id]}<br>${signed(v)} dB</span>
-    <code>${bank.channels[id].gain} → ${factor(bank.channels[id].gain*linear(v))}</code>
+  const changes=ids.filter(changed);
+  modal('Mix changes',`<p>${changes.length?'Gain, bass and treble in dB. The numbers on the right show original and suggested SDEF gains.':'Adjust a fader to change that sound across scenes.'}</p>` +
+    changes.map(id=>`<div class="change"><span title="AH6L_${id}.sdef">${labels[id]}<br>${[state.db[id],state.eq[id]?.bass,state.eq[id]?.treble].map(v=>signed(v||0)).join(' / ')}</span>
+    <code>${bank.channels[id].gain} → ${factor(bank.channels[id].gain*linear(state.db[id]||0))}</code>
     <button data-reset="${id}" aria-label="Reset ${labels[id]}">${icon('reset')}</button></div>`).join(''));
   for (const b of $('dialogBody').querySelectorAll('[data-reset]')) b.onclick=()=>{
-    remember();adjust(b.dataset.reset,0);review();
+    remember();delete state.eq[b.dataset.reset];adjust(b.dataset.reset,0);
+    if (mixing && scope==='changed') filterMixer(false);
+    review();
   };
 }
 function guide() {
   modal('Guide & shortcuts',`<p><b>Listen.</b> Pick a scene using its title. Space plays or pauses, Esc stops, L toggles looping. Click the ruler to seek. The small play buttons audition a sample alone at its current trim, bypassing scene levels, mute and solo.</p>
-    <p><b>Flight presets.</b> Compare doors off and on, or listen from 25 m in front, beside or behind the aircraft. Solo Aft exhaust to check its direction. Use −/+ to move all present tracks in a group by 1 dB. Click the group name to show only those faders while hearing the full mix. Click again to show all.</p>
-    <p><b>Tune.</b> Drag a gain fader or type a dB change. Double-click to reset. The × value is the suggested linear gain. The thin bars under faders show track peaks on the same scale before the master. Use M for mute, S for solo, A for original gains and B for your mix.</p>
+    <p><b>Mixer.</b> Every sound has its own gain, bass (140 Hz) and treble (5 kHz) in dB. Use + to add a library sound. Filtering the list keeps the full scene playing. Solo Light-off and Sustained flame together in Startup to hear the transition.</p>
+    <p><b>Flight presets.</b> Compare doors off and on, or listen from 25 m in front, beside or behind the aircraft. Solo Aft exhaust to check its direction. Timeline also has linked group controls.</p>
+    <p><b>Tune.</b> Drag a fader or type a gain. Double-click to reset. The × value is the suggested linear gain. Thin bars show peaks before EQ and master. Use M for mute, S for solo, A for original levels and B for your mix. Mute and solo apply to both comparisons.</p>
     <p><b>Compose.</b> Use + to add a layer. Loops start at zero; clicks start at the playhead. Drag clips to move, double-click a lane to add another hit and right-click a clip to remove it. Ctrl+Z undoes, Ctrl+Y redoes.</p>
     <p><b>Keep your work.</b> Trims follow a sound across scenes. Each grip speed has a separate arrangement. Export JSON to back up or share settings. This local preview never writes DCS files.</p>
     <p><b>Preview conditions.</b> The aircraft sound scripts drive representative flight states. The 42 s startup uses battery power and the normal pump-off sequence. Door filtering and listener position are estimates. No DCS spatial processing or live telemetry. Waveforms are scaled separately per track.</p>`);
@@ -542,10 +633,17 @@ function guide() {
 const defaultHint=$('hint').textContent;
 function chooseScene(id) {
   if (id===state.scene) return;
-  const samePhase=bank.presets[id] && bank.presets[id].phase===bank.presets[state.scene]?.phase;
+  const next=bank.presets[id], current=bank.presets[state.scene];
+  const powerChange=powerLevels[next?.phase] && powerLevels[current?.phase] && next.view===current.view;
+  const samePhase=next && next.phase===current?.phase;
   remember();
+  if (powerChange) {
+    // Preserve the monitoring selection while comparing just the gas producer.
+    const target=state.layouts[id] ??= arrangement(id,state.speed);
+    for (const key of ['mute','solo']) target[key]=layout[key].filter(k=>target.tracks[k]);
+  }
   state.scene=id;
-  refreshScene(Boolean(samePhase));
+  refreshScene(Boolean(samePhase || powerChange));
 }
 function options(title,ids) {
   return `<optgroup label="${title}">${ids.map(id=>`<option value="${id}">${scenes[id]}</option>`).join('')}</optgroup>`;
@@ -561,6 +659,27 @@ for (const [view,name] of Object.entries(views)) {
 $('scene').insertAdjacentHTML('beforeend',options('Individual checks & custom mix',Object.keys(checks)));
 $('scene').onchange=e=>chooseScene(e.target.value);
 $('trackCount').onclick=()=>filterRows(null);
+for (const [phase,level] of Object.entries(powerLevels)) {
+  const button=document.createElement('button');
+  button.value=phase;
+  button.textContent=level;
+  button.title='N1 at 100% rotor speed and fixed hover load';
+  button.onclick=()=>chooseScene(bank.presets[state.scene].view+'_'+phase);
+  $('powerLevels').append(button);
+}
+for (const [name] of library) $('family').add(new Option(name,name));
+$('mixerBtn').onclick=()=>setMode(true);
+$('timelineBtn').onclick=()=>setMode(false);
+$('findChannel').oninput=$('family').onchange=filterMixer;
+for (const button of $('scope').children) button.onclick=()=>{scope=button.value;filterMixer();};
+$('clearFilter').onclick=()=>{
+  $('findChannel').value=$('family').value='';
+  scope='all';filterMixer();
+};
+$('clearListen').onclick=()=>{
+  remember();layout.solo=[];layout.mute=[];sync();
+};
+$('mixHelp').onclick=guide;
 for(const speed of speeds) {
   const button=document.createElement('button');
   button.textContent=speed+'%';button.value=speed;
@@ -609,9 +728,13 @@ $('file').onchange=async e=>{
 };
 $('resetBtn').onclick=()=>{
   modal('Reset mix',`<button id="resetScene" class="choice">${icon('layers')}<span>Reset scene<small>Restore the current tracks, timing and monitoring. Keep all gains.</small></span></button>
-    <button id="resetGains" class="choice">${icon('mix')}<span>Reset all gains<small>Restore the original gains across all scenes. Keep arrangements.</small></span></button>`);
+    <button id="resetGains" class="choice">${icon('mix')}<span>Reset all gains and EQ<small>Restore original levels across all scenes. Keep arrangements.</small></span></button>`);
   $('resetScene').onclick=()=>{remember();delete state.layouts[sceneKey()];refreshScene();$('dialog').close();};
-  $('resetGains').onclick=()=>{remember();state.db={};original=false;sync();$('dialog').close();};
+  $('resetGains').onclick=()=>{
+    remember();state.db={};state.eq={};original=false;sync();
+    if (mixing) filterMixer();
+    $('dialog').close();
+  };
 };
 document.addEventListener('click',e=>{
   const button=e.target.closest('[data-preview]');

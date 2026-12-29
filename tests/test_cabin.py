@@ -1,4 +1,5 @@
 """Cabin state and audio callbacks. Actual playback requires a DCS listening test."""
+import hashlib
 import importlib.util
 import json
 import math
@@ -34,11 +35,11 @@ class CabinTests(unittest.TestCase):
         click_gains = {'Contactor': .904, 'Toggle': .8193, 'ToggleDown': .8193, 'CautionTest': 1.4125,
                        'CutoffOpen': 1.1381, 'CutoffLock': 1.1914,
                        'GripOpen': .65, 'GripClose': .65, 'GripStop': .85,
-                       'ReignTest': .82, 'ReignReturn': .69, 'ReignTicks': .105, 'Igniter': 1.0}
+                       'ReignTest': .82, 'ReignReturn': .69, 'ReignTicks': 1.0}
         for name, gain in click_gains.items():
             definition = (ROOT/'Sounds/sdef'/f'AH6L_{name}.sdef').read_text()
             self.assertIn(f'gain = {gain}', definition.splitlines(), name)
-        for suffix in ('Accessory','Burn','Contactor','CoreSweep','CoreWhine','DriveWhine','GasFlow','GearMesh','Igniter','Inverter','LightOff',
+        for suffix in ('Accessory','Burn','Contactor','CoreSweep','CoreWhine','DriveWhine','Flame','GearMesh','Inverter','LightOff',
                          'Toggle','ToggleDown','CautionTest','CutoffOpen','CutoffLock','TailRotor','BladeWashInt','Exhaust',
                         'GripOpen','GripClose','GripStop',
                        'ReignTest','ReignReturn','ReignTicks',
@@ -58,20 +59,11 @@ class CabinTests(unittest.TestCase):
                     self.assertLess(abs(int.from_bytes(data[:2],'little',signed=True) -
                                         int.from_bytes(data[-2:],'little',signed=True)), 32)
 
-    def test_cranking_igniter_ticks(self):
-        with wave.open(str(ROOT/'Sounds/Effects/AH6L_Igniter.wav')) as sound:
-            self.assertEqual(sound.getparams()[:4], (1, 2, 48000, 19200))
-            tick = struct.unpack('<19200h', sound.readframes(19200))
-        peak = max(map(abs, tick))
-        self.assertGreater(peak, 12000)
-        self.assertLess(peak, 25000)
-        self.assertFalse(any(tick[:480]) or any(tick[2400:]))
-        # Preserve the approved average level and the bright piezo edge.
-        energy = sum(x*x for x in tick)
-        level = 10 * math.log10(energy / (len(tick) * 32768**2))
-        self.assertAlmostEqual(level, -38.96, delta=.1)
-        treble = sum((b-a)**2 for a, b in zip(tick, tick[1:]))
-        self.assertGreater(treble, .5*energy)
+    def test_shared_igniter_recording(self):
+        with wave.open(str(ROOT/'Sounds/Effects/AH6L_ReignTicks.wav')) as sound:
+            self.assertEqual(sound.getparams()[:4], (1, 2, 48000, 32479))
+            self.assertEqual(hashlib.sha256(sound.readframes(32479)).hexdigest(),
+                             'f06fcc38d486bbc2a01027af96d9eb8ef0c5fc709a71236a49bd0ecd2ea9c019')
 
     def test_sound_inventory(self):
         runtime = set(json.loads((ROOT/'Build/runtime.json').read_text())['files'])
@@ -104,6 +96,29 @@ class CabinTests(unittest.TestCase):
             power = sum(x*x for x in pcm[i:i+4800])*100/energy
             self.assertTrue(.6 < power < 1.5)
 
+    def test_sustained_flame(self):
+        with wave.open(str(ROOT/'Sounds/Effects/AH6L_Flame.wav')) as w:
+            self.assertEqual(w.getparams()[:4], (1, 2, 48000, 384000))
+            data = w.readframes(384000)
+        pcm = struct.unpack('<384000h', data)
+        self.assertLess(max(map(abs, pcm)), 31000)
+        rms = math.sqrt(sum(x*x for x in pcm)/len(pcm))
+        self.assertAlmostEqual(20*math.log10(rms/32768), -15, delta=.01)
+        for i in range(0, len(pcm), 4800):
+            self.assertTrue(.6 < sum(x*x for x in pcm[i:i+4800])/(4800*rms*rms) < 1.5)
+        if importlib.util.find_spec('numpy'):
+            import numpy as np
+            from Assets.Tools.render_flame import render
+            self.assertEqual(data, render())
+            # Keep the middle swell, without sustaining the bright ending.
+            spectrum = abs(np.fft.rfft(pcm))**2
+            hz = np.fft.rfftfreq(len(pcm), 1/48000)
+            self.assertGreater(spectrum[(hz >= 140) & (hz < 220)].sum(), .5*spectrum.sum())
+            self.assertGreater(spectrum[(hz >= 300) & (hz < 400)].sum(), .15*spectrum.sum())
+            # Reject recurring bright bursts even if the loop RMS is stable.
+            upper = np.fft.irfft(np.fft.rfft(pcm)*(hz >= 640))
+            self.assertLess(np.max(np.std(upper.reshape(-1, 2400), axis=1)), rms*.0001)
+
     def test_paired_loops(self):
         def samples(name):
             with wave.open(str(ROOT/'Sounds/Effects'/f'AH6L_{name}.wav'), 'rb') as wav:
@@ -112,7 +127,7 @@ class CabinTests(unittest.TestCase):
                 pcm = struct.unpack(f'<{fmt[0]*fmt[3]}h', wav.readframes(fmt[3]))
                 return fmt, [pcm[i::fmt[0]] for i in range(fmt[0])]
 
-        for name in ('Rotor', 'CoreWhine', 'Turbine', 'GasFlow', 'Burn'):
+        for name in ('Rotor', 'CoreWhine', 'Turbine', 'Burn'):
             companion = 'ForwardDisc' if name == 'Rotor' else name+'Scatter'
             fmt, direct = samples(name)
             other, reflected = samples(companion)
@@ -155,15 +170,15 @@ class CabinTests(unittest.TestCase):
         attack = order(envelope(slap),159)
         self.assertGreater(abs(attack),.65)
         self.assertGreater((attack*beat.conjugate()).real,.07)
-        # Local main bands, impact and cabin vibration share a loop boundary.
-        for name in ('RotorFrame','OpenRumble','OpenDisc','OpenThump','OpenSlap'):
+        # Each continuous layer reinforces the same world blade pass.
+        for name in ('RotorFrame', 'ClosedImpact', 'OpenRotor', 'OpenImpact', 'OpenUpper'):
             local_rate, local = samples(name)
             self.assertEqual((local_rate,len(local)), (rate,len(hub)), name)
             self.assertLess(abs(local[0]-local[-1]),32)
             self.assertLess(max(map(abs,local)),31000)
-            if name in ('RotorFrame','OpenThump','OpenSlap'):
-                pulse = order(envelope(local),159)
-                self.assertGreater((attack*pulse.conjugate()).real,.35,name)
+            pulse = order(envelope(local),159)
+            self.assertGreater((attack*pulse.conjugate()).real,
+                               .15 if name == 'OpenUpper' else .26, name)
         tail_rate, local_tail = samples('OpenTail')
         self.assertEqual((tail_rate,len(local_tail)), (48000,len(tail)))
         self.assertGreater(abs(order(envelope(local_tail),473)),.30)
@@ -173,22 +188,97 @@ class CabinTests(unittest.TestCase):
         self.assertEqual((local_rate,len(local_wash)), (rate,len(wash)))
         self.assertLess(abs(order(envelope(local_wash),len(wash)*475*5/(60*rate))),.12)
 
-    def test_buffet_reuses_full_load_rotor(self):
-        # The two hub sources and four cabin bands must share the exact
-        # ordinary rotor loops. Their relative levels are set by the sounder.
+    def test_cabin_rotor_mix(self):
+        # Check the selected mix even on a machine without the authoring tools.
+        for name, digest in [
+            ('OpenRotor', 'b884924e984b00d0809b46db536b113c64f86aad2e6b3be4651169973713bb33'),
+            ('OpenImpact', '338bbef531fa9f22c7468a9a84cd60cc3ed03bae9086f58b474097f208dc0ef1'),
+            ('OpenUpper', 'b29848803a3b3308c010e56a3142897cf5608d05d049a926749b28404d3b58a3'),
+            ('RotorFrame', 'a7ab14a8f9e97f71c6936e3b3a3eacbd0240757f24e84439c2633d6f708ba22f'),
+            ('ClosedImpact', '561a8bf62b8581ba846804ca5fe4e397260e23743fbaf92a792624e15312874d'),
+            ('OpenBass', 'b3e69869d9548500c380dc3b0dd47a01cc1373a71c2cdabe22cb49ede11201e7'),
+        ]:
+            with wave.open(str(ROOT/'Sounds/Effects'/f'AH6L_{name}.wav')) as w:
+                self.assertEqual(w.getparams()[:4], (1, 2, 44100, 175424))
+                self.assertEqual(hashlib.sha256(w.readframes(w.getnframes())).hexdigest(), digest)
+            source = (ROOT/'Sounds/sdef'/f'AH6L_{name}.sdef').read_text()
+            self.assertIn(f'wave = "Effects/AH6L_{name}"', source)
+            self.assertIn('gain = 2.0', source.splitlines())
+            self.assertIn('position = {0, 0, 0}', source)
+
+    @unittest.skipUnless(importlib.util.find_spec('numpy'), 'Rotor authoring requires NumPy')
+    def test_cabin_beat_matches_render(self):
+        from Assets.Tools import render_cabin_rotor as rotor
+        loops = rotor.render()
+        self.assertEqual(set(loops), {f'AH6L_{n}.wav' for n in (
+            'OpenRotor', 'OpenUpper', 'OpenImpact', 'OpenBass', 'RotorFrame', 'ClosedImpact')})
+        for name, data in loops.items():
+            with wave.open(str(ROOT/'Sounds/Effects'/name)) as w:
+                self.assertTrue(w.readframes(w.getnframes()) == data, name)
+
+    @unittest.skipUnless(importlib.util.find_spec('numpy'), 'Rotor analysis requires NumPy')
+    def test_exterior_rotor_bass(self):
+        from Assets.Tools import render_cabin_rotor as rotor
+        import numpy as np
+
+        loops = rotor.exterior()
+        seat = 10**(-5/20)
+        far = 1.8*1.2*1.85 + (1-seat)
+        for source, name in [('Rotor','FarRotor'), ('RotorSlapInt','FarRotorSlap')]:
+            path = ROOT/'Sounds/Effects'/f'AH6L_{name}.wav'
+            with wave.open(str(path)) as w:
+                self.assertTrue(w.readframes(w.getnframes()) == loops[path.name])
+            direct = rotor.samples(path.with_name(f'AH6L_{source}.wav'))
+            distant = rotor.samples(path)
+            self.assertLess(abs(distant[0]-distant[-1])*32768, 32)
+            self.assertLess(max(abs(distant))*32768, 31000)
+            # Compare the summed player beat at full reinforcement with the
+            # old same-sample pair. A timing shift would fail the upper null.
+            ref = np.fft.rfft(direct)
+            mix = np.fft.rfft((seat*direct + far*distant)/(seat+far))
+            low = (rotor.HZ >= 35) & (rotor.HZ <= 122)
+            high = rotor.HZ >= 180
+            norm = np.linalg.norm
+            self.assertAlmostEqual(20*np.log10(norm(mix[low])/norm(ref[low])), -9, delta=.15)
+            self.assertLess(norm((mix-ref)[high])/norm(ref[high]), .003)
+
+    @unittest.skipUnless(importlib.util.find_spec('numpy'), 'Rotor analysis requires NumPy')
+    def test_blade_alignment_through_load_and_buffet(self):
+        from Assets.Tools import render_cabin_rotor as rotor
+        import numpy as np
+
+        def layer(name):
+            return rotor.samples(ROOT/'Sounds/Effects'/f'AH6L_{name}.wav')
+
+        reference = np.fft.rfft(layer('RotorSlapInt')).conj()
+
+        def lag(x):
+            index = int(np.argmax(np.fft.irfft(np.fft.rfft(x)*reference)))
+            return min(index, len(x)-index)
+
+        frame, disc, hit, closed, accent = map(layer, (
+            'OpenRotor', 'OpenUpper', 'OpenImpact', 'RotorFrame', 'ClosedImpact'))
+        for track in (frame, disc, hit, closed, accent):
+            self.assertLessEqual(lag(track), 1)
+        for load in (1, 1.4, 2, 3.86):
+            self.assertEqual(lag(frame+disc+load*hit), 0)
+        self.assertEqual(lag(frame+1.55*disc+4.2*hit), 0)
+        self.assertEqual(lag(closed+accent), 0)
+        self.assertEqual(lag(closed+2.7*accent), 0)
+        # At rest the split fitted tracks recover the original frame pulse.
+        original = rotor.samples(ROOT/'Assets/Source/CabinRotor/AH6L_RotorFrame.wav')
+        self.assertLessEqual(np.max(abs(4*(closed+accent)-2.72*original)), 4/32768)
+
+    def test_world_buffet_reuses_full_load_rotor(self):
         def definition(name):
             return (ROOT/'Sounds/sdef'/f'AH6L_{name}.sdef').read_text()
 
         layers = {'BuffetHub':'RotorThumpInt', 'BuffetSlap':'RotorSlapInt'}
-        for part in ('Rumble','Disc','Thump','Slap'):
-            layers['CabinBuffet'+part] = 'Open'+part
         for name, normal in layers.items():
             source = definition(name)
             wave = re.search(r'(?m)^wave = "([^"]+)"', definition(normal))[1]
             self.assertIn(f'wave = "{wave}"', source)
             self.assertIn('gain = 1.0\n', source)
-            if name.startswith('Cabin'):
-                self.assertIn('position = {0, 0, 0}', source)
 
     def test_airborne_source_placement_and_range(self):
         aircraft = (ROOT/'AH-6L.lua').read_text(encoding='utf-8')
@@ -220,13 +310,25 @@ class CabinTests(unittest.TestCase):
         self.assertIn('gain = 1.65\n', thump)
         self.assertIn('gain = 1.2\n', source('RotorSlapInt'))
         self.assertIn('gain = 1.0\n', source('BladeWashInt'))
-        for name in ('ForwardDisc','CoreWhineScatter','TurbineScatter','GasFlowScatter','BurnScatter'):
+        for name in ('ForwardDisc','CoreWhineScatter','TurbineScatter','BurnScatter'):
             text = source(name)
             self.assertEqual(vector(text, 'position'), (1.85,.853,0) if name=='ForwardDisc' else (1.6,.15,0))
             self.assertIn('outer_radius = 5\n', text)
             self.assertIn('inner_radius = '+('2.5' if name=='ForwardDisc' else '2')+'\n', text)
+            if name == 'BurnScatter':
+                # Both seats, including a metre of head travel, stay silent.
+                # Keep the original 2–5 m exterior falloff.
+                radii = dict(re.findall(r'(?m)^(\w+)_radius = ([\d.]+)$', text))
+                silent = float(radii['silent'])
+                self.assertLess(silent, float(radii['peak']))
+                self.assertEqual(radii['peak'], radii['inner'])
+                for seat in ((.83,.13,.38), (.83,.13,-.38)):
+                    self.assertLess(math.dist(vector(text, 'position'), seat) + 1, silent, name)
+            elif name.endswith('Scatter'):
+                self.assertNotIn('silent_radius', text)
+                self.assertNotIn('peak_radius', text)
         nozzle = aircraft.split('engines_nozzles', 1)[1]
-        self.assertEqual(vector(source('GasFlow'), 'position'), vector(nozzle, 'pos'))
+        self.assertEqual(vector(source('Flame'), 'position'), vector(nozzle, 'pos'))
         exhaust = source('Exhaust')
         self.assertEqual(vector(exhaust, 'position'), vector(nozzle, 'pos'))
         self.assertEqual(vector(exhaust, 'direction'), (-1,0,0))
@@ -239,7 +341,7 @@ class CabinTests(unittest.TestCase):
         for seat in ((.83,.13,.38), (.83,.13,-.38)):
             # Include room for head motion in either seat.
             self.assertLess(math.dist(vector(exhaust, 'position'), seat) + 1, 4)
-        for name in ('StarterMotor', 'CoreSweep', 'CoreWhine', 'LightOff', 'Burn', 'GasFlow', 'Turbine'):
+        for name in ('StarterMotor', 'CoreSweep', 'CoreWhine', 'LightOff', 'Burn', 'Flame', 'Turbine'):
             radii = dict(re.findall(r'(?m)^\s*(inner|outer)_radius\s*=\s*([\d.]+)', source(name)))
             # Both seated listeners are inside the engine's reference distance.
             # The direct engine carries farther than the crew positions.
@@ -250,14 +352,16 @@ class CabinTests(unittest.TestCase):
             self.assertGreater(float(radii['outer']), float(radii['inner']), name)
             self.assertGreaterEqual(float(radii['outer']), 100, name)
 
-    def test_distant_sources_match_direct_sources_and_exclude_both_seats(self):
+    def test_distant_source_pairing_and_seat_exclusion(self):
         def fields(name):
             text = (ROOT/'Sounds/sdef'/f'AH6L_{name}.sdef').read_text()
             return dict(re.findall(r'(?m)^(\w+) = (.+)$', text))
 
         rotors = ('RotorThumpInt','RotorSlapInt','BladeWashInt','RotorWhistleInt',
                   'BuffetHub','BuffetSlap','TailRotor')
-        for name in (*rotors,'CoreWhine','Burn','GasFlow','Turbine','StarterMotor','CoreSweep','LightOff'):
+        exterior = {'RotorThumpInt':'FarRotor', 'BuffetHub':'FarRotor',
+                    'RotorSlapInt':'FarRotorSlap', 'BuffetSlap':'FarRotorSlap'}
+        for name in (*rotors,'CoreWhine','Burn','Flame','Turbine','StarterMotor','CoreSweep','LightOff'):
             near, far = fields(name), fields('Far'+name)
             position = tuple(map(float, far['position'].strip('{}').split(',')))
             silent, peak = float(far['silent_radius']), float(far['peak_radius'])
@@ -268,6 +372,10 @@ class CabinTests(unittest.TestCase):
             for prop in ('gain','silent_radius','peak_radius'):
                 near.pop(prop, None)
                 far.pop(prop)
+            if name in exterior:
+                self.assertEqual(near.pop('wave'), '"Effects/AH6L_'+(
+                    'RotorSlapInt' if 'Slap' in name else 'Rotor')+'"')
+                self.assertEqual(far.pop('wave'), f'"Effects/AH6L_{exterior[name]}"')
             self.assertEqual(near, far, name)
 
     def test_core_sweep_separated_from_running_loop(self):
@@ -373,7 +481,7 @@ class CabinTests(unittest.TestCase):
         self.assertTrue(.15 < contact_ratio(locked) < .4)
 
         # The pressure pulse and rumble give way to a quieter, brighter
-        # rush while the separate N1-driven gas flow builds.
+        # rush while the separate N1-driven flame loop builds.
         catch = samples('LightOff')
         self.assertEqual(len(catch), round(6.4 * 48000))
         pulse = power(catch[:9600])

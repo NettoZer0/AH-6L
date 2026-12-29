@@ -33,11 +33,14 @@ db.WOLALIGHT_STROBES=1;db.WOLALIGHT_LANDING_LIGHTS=2;db.WOLALIGHT_NAVLIGHTS=3
 db.WOLALIGHT_FORMATION_LIGHTS=4;db.WOLALIGHT_IR_FORMATION=5
 local load=db.dofile
 db.dofile=function(file)
+    if file:match('/Weapons/SmokeRockets.lua$')then return load(file)end
     if file:find('/Weapons/')or file:find('/UnitPayloads/')or file:match('/Views.lua$')or file:match('/FM_Config.lua$')then return end
     return load(file)
 end
+local checkMarkers=load(root..'tests/smoke_rocket_tests.lua')(db)
 load(root..'entry.lua')
 local stations=db.aircraft.Pylons
+checkMarkers(stations,declared,load(scripts..'Systems/StoresDisplay.lua'))
 assert(#stations==8 and stations[7].label=='TGP'and stations[8].label=='Avionics')
 for i,p in ipairs(stations)do assert(p.number==i)end
 local controls={}

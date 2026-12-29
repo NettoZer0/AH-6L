@@ -46,7 +46,10 @@ def listening_presets(channels):
     phases = {
         'startup': (0, 0, 0, 0, 0),
         'idle': (.64, .63, 0, 0, 0),
+        # Hold Nr, airspeed, load and buffet fixed to compare N1 alone.
+        'lowpower': (.78, 1, 0, 2, 0),
         'hover': (.905, 1, 0, 2, 0),
+        'highpower': (.96, 1, 0, 2, 0),
         'cruise': (.89, 1, 50, 4, 0),
         'loaded': (.96, .99, 35, 11, 20),
     }
@@ -65,7 +68,8 @@ def listening_presets(channels):
                 if name not in channels:
                     raise ValueError('Missing preset source: '+name)
                 # Both seats are inside these emitters' silent radii.
-                if view != 'outside' and (name == 'Exhaust' or name.startswith('Far')):
+                if view != 'outside' and host == 'world' and (
+                        name in ('Exhaust', 'BurnScatter') or name.startswith('Far')):
                     return
                 # With doors on the same sample can also play on a cabin host.
                 # Keep a single trim, filtering only the world contribution.

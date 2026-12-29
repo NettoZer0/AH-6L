@@ -2,4 +2,4 @@ wave = "Effects/AH6L_ReignTicks"
 inner_radius = 4
 outer_radius = 12
 position = {-0.8, 0.3, 0}
-gain = 0.105
+gain = 1.0

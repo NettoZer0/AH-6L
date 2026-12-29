@@ -4,6 +4,28 @@ const RATE = 48000;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const linear = db => 10 ** (db / 20);
 const sampleCache = new Map();
+const bands = {
+  bass: {type:'lowshelf', frequency:140, label:'Bass'},
+  treble: {type:'highshelf', frequency:5000, label:'Treble'},
+};
+
+// Use the same shelves for audition, live playback and the offline stereo mix.
+function connectChannel(ctx, source, output, id, level) {
+  const gain = ctx.createGain(), filters = {};
+  gain.gain.value = level;
+  let tail = source;
+  for (const [key, band] of Object.entries(bands)) {
+    const filter = ctx.createBiquadFilter();
+    filter.type = band.type;
+    filter.frequency.value = band.frequency;
+    filter.gain.value = tone(id,key);
+    filters[key] = filter;
+    tail.connect(filter);
+    tail = filter;
+  }
+  tail.connect(gain).connect(output);
+  return {source,gain,filters};
+}
 
 function sampleFor(id) {
   const key = bank.channels[id].sample;
@@ -116,22 +138,23 @@ class Transport {
     return this.repeat ? t % this.length : Math.min(t, this.length);
   }
   voice(id, buffer, when, offset, level, repeat, rate = 1) {
-    const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = repeat;
     source.playbackRate.value = rate;
-    gain.gain.value = level;
-    source.connect(gain).connect(this.master);
+    this.voices.set(id, connectChannel(this.ctx,source,this.master,id,level));
     source.start(when, offset);
-    this.voices.set(id, {gain, source});
     return source;
   }
   refresh() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(linear(state.master), now, .008);
-    for (const [id, {gain}] of this.voices) {
+    for (const [id, {gain,filters}] of this.voices) {
       gain.gain.setTargetAtTime(channelGain(id, Boolean(this.preview)), now, .006);
+      for (const [key,filter] of Object.entries(filters)) {
+        filter.gain.setTargetAtTime(tone(id,key), now, .008);
+      }
     }
   }
   stop() {
@@ -184,17 +207,25 @@ class Transport {
     this.position = clamp(seconds, 0, this.length);
     if (resume) this.play();
   }
-  bounce() {
+  async bounce() {
     const frames = Math.round(this.length * RATE);
-    const mix = new Float32Array(frames * 2);
+    const ctx = new OfflineAudioContext(2, frames, RATE);
+    const master = ctx.createGain();
+    master.gain.value = linear(state.master);
+    master.connect(ctx.destination);
     for (const [id, {buffer}] of this.tracks) {
-      const gain = channelGain(id) * linear(state.master);
+      const gain = channelGain(id);
       if (!gain) continue;
-      const l = buffer.getChannelData(0), r = buffer.getChannelData(buffer.numberOfChannels-1);
-      for (let i = 0; i < frames; ++i) {
-        mix[2*i] += l[i]*gain;
-        mix[2*i+1] += r[i]*gain;
-      }
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      connectChannel(ctx,source,master,id,gain);
+      source.start();
+    }
+    const rendered = await ctx.startRendering();
+    const mix = new Float32Array(frames * 2);
+    for (let ch = 0; ch < 2; ch++) {
+      const samples = rendered.getChannelData(ch);
+      for (let i = 0; i < frames; ++i) mix[2*i+ch] = samples[i];
     }
     let peak = 0;
     for (const v of mix) peak = Math.max(peak, Math.abs(v));

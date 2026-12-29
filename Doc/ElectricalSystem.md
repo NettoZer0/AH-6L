@@ -109,7 +109,7 @@ ARC210, INTERCOM, RADALT, RWR, VIDS, FQI, CLOCK, CAUTION, LANDING, POSITION,
 RADIO LIGHTS, PANEL LIGHTS, AMS LIGHTS, WEAPONS, LEFT GUN, RIGHT GUN,
 MFD PILOT, MFD COPILOT, KEYPAD, SENSOR, PITOT, STARTER, GENERATOR, INVERTER,
 STROBE and AUTO REIGN. The last two groups retain all earlier breaker input IDs.
-AUTO REIGN supplies the [manual re-ignition test](FuelAndEngine.md#before-start-two-cockpit-tests).
+AUTO REIGN supplies the [manual re-ignition test](FuelAndEngine.md#before-start-cockpit-checks).
 The STROBE average normal-flash budget follows TOP/BOTH and mode requests,
 not the delivered flash pulse; lighting kill removes this request too.
 

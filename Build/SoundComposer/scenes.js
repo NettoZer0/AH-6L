@@ -7,25 +7,25 @@ const library = [
   ['Switches', 'switch', {
     Contactor: 'Battery contactor', Toggle: 'Toggle up', ToggleDown: 'Toggle down',
     CautionTest: 'Caution test', ReignTest: 'Re-ignition test',
-    ReignTicks: 'Ignition ticks', ReignReturn: 'Spring return',
+    ReignReturn: 'Spring return',
   }],
   ['Electrical', 'bolt', {Inverter: 'Inverter', Pump: 'Fuel pump', EngineWarning: 'Warning horn'}],
   ['Radios', 'layers', {ADFStatic: 'ADF static'}],
   ['Startup', 'power', {
-    StarterRelay: 'Starter relay', StarterMotor: 'Starter motor', Igniter: 'Igniter',
+    StarterRelay: 'Starter relay', StarterMotor: 'Starter motor', ReignTicks: 'Igniter · TEST & start',
     CoreSweep: 'Core sweep', LightOff: 'Light-off',
   }],
   ['Engine', 'engine', {
-    CoreWhine: 'Core whine', CoreWhineScatter: 'Core reflection',
+    CoreWhine: 'Compressor whine', CoreWhineScatter: 'Compressor reflection',
     Burn: 'Combustion', BurnScatter: 'Burn reflection',
-    GasFlow: 'Gas flow', GasFlowScatter: 'Flow reflection',
+    Flame: 'Sustained flame',
     Exhaust: 'Aft exhaust',
     Turbine: 'Turbine', TurbineScatter: 'Turbine reflection',
     GearMesh: 'Gear mesh', DriveWhine: 'Drive whine', Accessory: 'Accessory train',
   }],
   ['Distant engine', 'engine', {
     FarStarterMotor: 'Distant starter', FarCoreSweep: 'Distant sweep', FarLightOff: 'Distant light-off',
-    FarCoreWhine: 'Distant core', FarBurn: 'Distant combustion', FarGasFlow: 'Distant flow',
+    FarCoreWhine: 'Distant core', FarBurn: 'Distant combustion', FarFlame: 'Distant flame',
     FarTurbine: 'Distant turbine',
   }],
   ['Exterior rotor', 'rotor', {
@@ -38,20 +38,21 @@ const library = [
     FarTailRotor: 'Distant tail', FarBuffetHub: 'Distant hub buffet', FarBuffetSlap: 'Distant slap buffet',
   }],
   ['Cabin rotor', 'cabin', {
-    RotorFrame: 'Frame vibration', OpenRumble: 'Cabin rumble', OpenDisc: 'Cabin disc',
-    OpenThump: 'Cabin thump', OpenSlap: 'Cabin slap', OpenWash: 'Cabin wash', OpenTail: 'Cabin tail',
+    RotorFrame: 'Frame · doors on', ClosedImpact: 'Buffet · doors on',
+    OpenRotor: 'Frame · doors off', OpenUpper: 'Upper disc', OpenImpact: 'Thump & slap',
+    OpenBass: 'Rumble · doors off', OpenWash: 'Cabin wash', OpenTail: 'Cabin tail',
   }],
   ['Buffet', 'pulse', {
-    BuffetHub: 'Hub buffet', BuffetSlap: 'Slap buffet', CabinBuffetDisc: 'Disc buffet',
-    CabinBuffetRumble: 'Rumble buffet', CabinBuffetSlap: 'Cabin slap buffet',
-    CabinBuffetThump: 'Cabin thump buffet',
+    BuffetHub: 'Hub buffet', BuffetSlap: 'Slap buffet',
   }],
 ];
 const labels = Object.assign({}, ...library.map(group => group[2]));
 const shots = new Set(['GripStop','CutoffOpen','CutoffLock','Contactor','Toggle','ToggleDown',
-  'CautionTest','ReignTest','ReignReturn','StarterRelay','Igniter','LightOff','FarLightOff']);
+  'CautionTest','ReignTest','ReignReturn','StarterRelay','LightOff','FarLightOff']);
 const speeds = [25, 50, 75, 100];
-const phases = {startup:'Startup', idle:'Idle', hover:'Hover', cruise:'Cruise', loaded:'Loaded turn'};
+const powerLevels = {lowpower:'78%', hover:'90.5%', highpower:'96%'};
+const phases = {startup:'Startup', idle:'Idle', lowpower:'Low power', hover:'Hover',
+  highpower:'High power', cruise:'Cruise', loaded:'Loaded turn'};
 const views = {open:'Doors off', closed:'Doors on', front:'Front', outside:'Side', rear:'Rear'};
 const checks = {
   throttle: 'Throttle cycle', running: 'Throttle · idle background',
@@ -68,20 +69,26 @@ for (const [key, {view, phase}] of Object.entries(bank.presets)) {
 // Each definition belongs to one group. There is no hidden second gain.
 const linked = {
   'Main rotor': ['RotorThumpInt','ForwardDisc','RotorSlapInt','BladeWashInt','RotorWhistleInt',
-    'RotorFrame','OpenRumble','OpenDisc','OpenThump','OpenSlap','OpenWash','BuffetHub',
-    'BuffetSlap','CabinBuffetDisc','CabinBuffetRumble','CabinBuffetSlap','CabinBuffetThump',
+    'RotorFrame','ClosedImpact','OpenRotor','OpenUpper','OpenImpact','OpenBass','OpenWash','BuffetHub','BuffetSlap',
     'FarRotorThumpInt','FarRotorSlapInt','FarBladeWashInt','FarRotorWhistleInt','FarBuffetHub','FarBuffetSlap'],
   'Tail rotor': ['TailRotor','OpenTail','FarTailRotor'],
   'Turbine': ['Turbine','TurbineScatter','FarTurbine'],
-  'Core & flow': ['CoreWhine','CoreWhineScatter','Burn','BurnScatter','GasFlow','GasFlowScatter','Exhaust',
-    'FarCoreWhine','FarBurn','FarGasFlow'],
+  'Core & flow': ['CoreWhine','CoreWhineScatter','Burn','BurnScatter','Flame','Exhaust',
+    'FarCoreWhine','FarBurn','FarFlame'],
 };
-const priority = ['Turbine','RotorThumpInt','TailRotor','CoreWhine','RotorFrame','RotorSlapInt'];
+const priority = ['Turbine','RotorThumpInt','TailRotor','CoreWhine','RotorFrame','ClosedImpact',
+  'OpenRotor','OpenUpper','OpenImpact','OpenBass','RotorSlapInt'];
 const hasGripSpeed = id => id === 'throttle' || id === 'running';
 const cue = (start, duration = 0, level = 1, pitch = 1, endPitch = pitch) =>
   ({start, duration, level, pitch, endPitch});
 const hits = (...times) => times.map(t => cue(t));
 const loop = (level, pitch = 1) => [cue(0, 0, level, pitch)];
+
+function cabinBlades(scene) {
+  const tracks = bank.presets[scene].tracks;
+  return Object.fromEntries(['OpenRotor','OpenUpper','OpenImpact','OpenBass'].map(name =>
+    [name, structuredClone(tracks[name])]));
+}
 
 function arrangement(id, speed) {
   const preset = bank.presets[id];
@@ -141,30 +148,28 @@ function arrangement(id, speed) {
         Contactor: hits(.2), Inverter: [cue(.25, 11.75, .19)],
         StarterRelay: [cue(1, 0, 1.97), cue(8, 0, 1.18, .78)],
         StarterMotor: [cue(1, 7, .95, .28, 1.93)],
-        Igniter: bank.presets.open_startup.tracks.Igniter
-          .map(hit => cue(hit.start - 1, 0, hit.level)).filter(hit => hit.start < lightOff),
+        ReignTicks: [cue(1, lightOff - 1)],
         CoreSweep: [cue(1.25, 2.4, .8, .08, .62)],
         CoreWhine: [cue(1.3, 7.5, .76, .08, 1.52), cue(8.8, 3.2, .9, 1.52)],
         GripOpen: [cue(3, .6, .68, .96)], CutoffLock: hits(3.6),
         LightOff: [cue(lightOff, 0, .82)], Burn: [cue(3.7, 8.3, .66, .88, 1.18)],
-        GasFlow: [cue(4.1, 7.9, .45, .65, 1)], Turbine: [cue(5, 7, .25, .37, .77)],
+        Flame: [cue(8, 4, .45, 1, 1.047)], Turbine: [cue(5, 7, .25, .37, .77)],
       };
       break;
     }
     case 'idle':
       tracks = {
         CoreWhine: loop(.64, 1.52), CoreWhineScatter: loop(.26, 1.52),
-        Burn: loop(.61, 1.18), BurnScatter: loop(.25, 1.18),
-        GasFlow: loop(.38, 1), GasFlowScatter: loop(.15, 1),
+        Burn: loop(.61, 1.18), Flame: loop(.38, 1.047),
         Turbine: loop(.24, .77), TurbineScatter: loop(.10, .77),
         Accessory: loop(.22), GearMesh: loop(.2, .65), DriveWhine: loop(.29, .65),
       };
       break;
     case 'hover':
       tracks = {
-        RotorFrame: loop(.32), OpenRumble: loop(.31), OpenDisc: loop(.31),
-        OpenThump: loop(.12), OpenSlap: loop(.12), OpenWash: loop(.09), OpenTail: loop(.42),
-        Turbine: loop(.19), CoreWhine: loop(.51, 1.72), GasFlow: loop(.29, 1.2),
+        ...cabinBlades('open_hover'),
+        OpenWash: loop(.09), OpenTail: loop(.42),
+        Turbine: loop(.19), CoreWhine: loop(.51, 1.72), Flame: loop(.29, 1.079),
       };
       break;
     case 'rotor':
@@ -175,8 +180,7 @@ function arrangement(id, speed) {
       break;
     case 'buffet':
       tracks = {
-        BuffetHub: loop(.34), BuffetSlap: loop(.34), CabinBuffetDisc: loop(.21),
-        CabinBuffetRumble: loop(.21), CabinBuffetSlap: loop(.21), CabinBuffetThump: loop(.21),
+        BuffetHub: loop(.34, .99), BuffetSlap: loop(.34, .99), ...cabinBlades('open_loaded'),
       };
       break;
     case 'custom':

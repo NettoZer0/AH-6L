@@ -1,4 +1,4 @@
-wave = "Effects/AH6L_GasFlow"
+wave = "Effects/AH6L_Flame"
 position = {-1.8, -0.565, 0}
 silent_radius = 4
 peak_radius = 5

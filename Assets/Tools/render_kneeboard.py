@@ -1,6 +1,6 @@
-"""Render all eight dark kneeboards; optional Pillow, never installs.
+"""Render the default dark kneeboards; optional Pillow, never installs.
 
-The checklist SVG supports rect/line/text with explicit attributes; navigation
+The checklist SVG supports rect/line/text with explicit attributes; other page
 copy/layout comes from pages.json. Ordinary builds consume selected DDS/PNGs and
 do not need Pillow or system fonts. Output must be a fresh external build folder.
 """
@@ -31,10 +31,13 @@ def contrast_ratio(foreground, background):
 
 def catalogue():
     spec = json.loads((ROOT/'Assets/Source/Kneeboard/pages.json').read_text(encoding='utf-8'))
-    if spec['schema'] != 1 or [p['number'] for p in spec['pages']] != list(range(1, 9)):
-        raise ValueError('Expected eight ordered default kneeboards')
+    if spec['schema'] != 1 or [p['number'] for p in spec['pages']] != list(range(1, 12)):
+        raise ValueError('Expected eleven ordered default kneeboards')
+    loaders = [p['loader'] for p in spec['pages']]
+    if loaders != sorted(set(loaders)) or loaders[0] != '1.lua':
+        raise ValueError('Keep the default 1.lua first and page loaders in filename order')
     names = [p['output'] for p in spec['pages']]
-    if len(set(n.casefold() for n in names)) != 8 or any(Path(n).name != n for n in names):
+    if len(set(n.casefold() for n in names)) != len(names) or any(Path(n).name != n for n in names):
         raise ValueError('Invalid/duplicate kneeboard output names')
     for ink in ('text', 'muted', 'accent', 'warning'):
         for background in ('background', 'surface', 'header'):
@@ -76,7 +79,34 @@ def render(source, regular, bold):
     return image
 
 
-def render_navigation(page, theme, regular, bold):
+def draw_checks(page, theme, draw, text, font):
+    """One challenge and response per line. Never wrap or shrink a long item."""
+    sections = page['sections']
+    y = 200
+    step = (1450-y-60*len(sections)) // sum(len(s['rows']) for s in sections)
+    # The 23-row before-start card leaves 14 px beyond the 32 px label size.
+    if step < 46:
+        raise ValueError('Too many checks on '+page['output'])
+    for section in sections:
+        ink = 'warning' if section.get('style') == 'warning' else 'accent'
+        draw.rectangle((48, y, 976, y+47), fill=theme['surface'])
+        draw.rectangle((48, y, 54, y+47), fill=theme[ink])
+        text(70, y+13, section['title'], 28, True, ink)
+        y += 60
+        for label, value in section['rows']:
+            left = 48 + draw.textlength(label, font=font(32))
+            right = 976 - draw.textlength(value, font=font(30, True))
+            if right-left < 48:
+                raise ValueError(f'Checklist row too wide: {label} / {value}')
+            text(48, y, label, 32)
+            text(976, y+1, value, 30, True, ink, 'rt')
+            for x in range(round(left)+16, round(right)-14, 12):
+                draw.rectangle((x, y+17, x+2, y+19), fill=theme['rule'])
+            y += step
+    text(976, 1490, page['next'], 21, True, 'accent', 'rt')
+
+
+def render_page(page, theme, regular, bold):
     from PIL import Image, ImageDraw, ImageFont
     image = Image.new('RGBA', (1024, 1536), theme['background'])
     draw = ImageDraw.Draw(image)
@@ -116,6 +146,11 @@ def render_navigation(page, theme, regular, bold):
     text(48, 88, page['title'], 44, True)
     text(48, 145, page['subtitle'], 26, False, 'muted')
     draw.line((48, 183, 976, 183), fill=theme['accent'], width=3)
+    draw.line((48, 1470, 976, 1470), fill=theme['rule'], width=2)
+    text(48, 1490, 'DCS-adapted controls | Simulator use only', 21, False, 'muted')
+    if page.get('layout') == 'checklist':
+        draw_checks(page, theme, draw, text, font)
+        return image
     y = 207
     for section in page['sections']:
         style = section.get('style')
@@ -155,8 +190,6 @@ def render_navigation(page, theme, regular, bold):
         if boxed:
             y += 15
         y += 16
-    draw.line((48, 1470, 976, 1470), fill=theme['rule'], width=2)
-    text(48, 1490, 'DCS-adapted controls | Simulator use only', 21, False, 'muted')
     return image
 
 
@@ -193,7 +226,7 @@ def main():
     spec = catalogue()
     # Render and check layout before creating the output directory.
     images = [(page, render(ROOT/'Assets/Source/Kneeboard'/page['source'], args.font, args.bold_font)
-               if 'source' in page else render_navigation(page, spec['theme'], args.font, args.bold_font))
+               if 'source' in page else render_page(page, spec['theme'], args.font, args.bold_font))
               for page in spec['pages']]
     output.mkdir(parents=True)
     hashes = {}
@@ -212,7 +245,7 @@ def main():
                'font_sha256': {name: hashlib.sha256(p.read_bytes()).hexdigest()
                                for name, p in (('regular', args.font), ('bold', args.bold_font))}}
     (output/'render.json').write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf-8')
-    print('Rendered eight dark kneeboards (first DDS has mipmaps): '+str(output))
+    print(f'Rendered {len(images)} dark kneeboards (first DDS has mipmaps): {output}')
 
 
 if __name__ == '__main__':

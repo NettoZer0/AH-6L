@@ -31,7 +31,11 @@ class PublicChecks(unittest.TestCase):
 
     def test_runtime_manifest_is_complete_and_contains_no_build_artifacts(self):
         names = json.loads((ROOT/'Build/runtime.json').read_text())['files']
-        self.assertEqual(len(names), 507)
+        self.assertEqual(len(names), 511)
+        self.assertFalse(any('GasFlow' in name for name in names))
+        self.assertIn('Sounds/Effects/AH6L_FarRotor.wav', names)
+        self.assertIn('Sounds/Effects/AH6L_FarRotorSlap.wav', names)
+        self.assertIn('Weapons/SmokeRockets.lua', names)
         self.assertEqual(len(set(n.casefold() for n in names)), len(names))
         self.assertIn('LICENSE', names)
         self.assertIn('README.md', names)

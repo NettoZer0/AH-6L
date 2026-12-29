@@ -11,7 +11,7 @@ cancels a held command but retains the selected reference. A new cold, hot or
 airborne-hot aircraft initialization restores the default. Same-direction crew
 commands do not double the rate; opposing commands cancel until one is released.
 
-## Ground horn check
+## Rotor RPM warning check
 
 With collective down, **GEN online** and the engine running, advance to full
 throttle. Let the dual tach settle. At the default setting expect roughly

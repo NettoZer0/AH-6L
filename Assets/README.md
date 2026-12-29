@@ -9,17 +9,68 @@ The original aircraft's inherited meshes/textures are retained as runtime assets
 where editable upstream source is unavailable. No missing source is fabricated
 or inferred from renders.
 
+## Sustained flame
+
+`Tools/render_flame.py` uses only 1.85–3.35 s of `Sounds/Effects/AH6L_LightOff.wav`.
+Overlapping short sections of that low swell produces an eight-second loop
+without repeating the ignition pulse. A circular low-pass tapers from 400
+to 640 Hz to keep the brighter rush from pulsing as the sections overlap.
+Recreate it with Python and NumPy:
+
+```powershell
+py -3 -B Assets/Tools/render_flame.py --output ../workdir/AH-6L/build/assets/flame-01
+```
+
+The direct and distant flame definitions share the selected `AH6L_Flame.wav`.
+The original one-shot remains intact.
+
+## Cockpit rotor loop
+
+`Source/CabinRotor/` holds the original frame, rumble, disc, thump and
+slap recordings. The renderer aligns their upper bands to the world
+`AH6L_RotorSlapInt.wav` waveform. Recreate both door fits and the exterior
+rotor tracks with Python and
+NumPy (only needed for rendering):
+
+```powershell
+py -3 -B Assets/Tools/render_cabin_rotor.py --output ../workdir/AH-6L/build/assets/cabin-rotor-01
+```
+
+Review all eight outputs together before selecting them for `Sounds/Effects/`.
+They share a 175,424-frame period at 44.1 kHz. A 122–164 Hz crossover
+separates `OpenBass` from the doors-off blade tracks. `OpenUpper` carries
+the upper disc. `OpenRotor` and `OpenImpact` together reproduce the
+unloaded frame and minimum slap. With doors fitted, `RotorFrame` and
+`ClosedImpact` sum to the original frame pulse. Keep the source and
+rendered copies of `AH6L_RotorFrame.wav` distinct.
+
+The [sounder](../Sounds/Sounders/Aircraft/Engines/AH6L_Engine.lua) raises
+the impact tracks above that starting balance as load or buffet rises.
+The blade tracks use 2× live gain and 2× SDEF gain to restore PCM headroom.
+The separate rumble uses 2× SDEF gain and a −9 dB trim in the sounder.
+
+`FarRotor` and `FarRotorSlap` use the runtime `Rotor` and `RotorSlapInt`
+as inputs. Only the distant hub, slap and corresponding buffet sources
+use these renders. Their low band uses the same 32–62 Hz roll-off, 55 ms
+level smoothing and 122–164 Hz crossover as the cabin rumble. The trim
+accounts for the unmodified direct sources so the combined player rotor
+targets −9 dB in the bass at full reinforcement. The renderer rounds
+isolated peaks above 0.92 to keep the existing SDEF gains and PCM headroom.
+
 ## Default kneeboards
 
 `Source/Kneeboard/Checklist.svg` is editable replacement artwork based on the
 inherited checklist, with explicit start order and hot-start warnings. It is not
 a recovered original authoring file. `Source/Kneeboard/pages.json` defines the
-shared dark/high-contrast palette and all eight page mappings, including editable
-ARGUS/Trimble instructions checked against their Lua implementation. See
+shared dark/high-contrast palette and all eleven page mappings, including the
+expanded battery start and editable ARGUS/Trimble instructions. See
 [page contents and navigation limits](../Doc/Kneeboard.md).
 
-The first page still loads `Cockpit/Textures/Avionics/AH6L_kneeboardPage1.dds`;
-the seven existing navigation PNG names and all eight page loaders are retained.
+Keep `1.lua` as the DCS default for `AH6L_kneeboardPage1.dds`. Loaders
+`1a.lua` through `1c.lua` place the battery start cards immediately after it
+in filename order. Each checklist row takes one label and one response.
+The renderer rejects rows that would overlap or squeeze out the dotted line.
+The seven navigation PNGs and loaders keep their filenames on pages 5–11.
 White body copy, cyan headings and amber cautions meet at least 7:1 design-color
 contrast against the page, callout and header backgrounds. Color supplements
 explicit headings/warnings; it is not the only indication.
@@ -32,9 +83,9 @@ py -3 -B Assets/Tools/render_kneeboard.py --output ../workdir/AH-6L/build/assets
 ```
 
 Use `--font` / `--bold-font` if necessary. The renderer checks page bounds/text
-wrapping and contrast, then emits all eight runtime textures, a checklist PNG
+wrapping and contrast, then emits all eleven runtime textures, a checklist PNG
 preview and a source/font/output hash receipt. Review and intentionally select
-the DDS and seven PNGs as runtime assets; no automatic source overwrite occurs.
+the DDS and ten PNGs as runtime assets; no automatic source overwrite occurs.
 The first DDS retains a lossless RGBA mip chain. Outputs stay in a fresh external
 build directory; no deployment occurs. Simulator/VR readability remains a native
 visual check, not something offline rendering proves.

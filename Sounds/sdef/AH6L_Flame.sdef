@@ -1,4 +1,4 @@
-wave = "Effects/AH6L_GasFlow"
+wave = "Effects/AH6L_Flame"
 inner_radius = 11
 outer_radius = 1000
 position = {-1.8, -0.565, 0}

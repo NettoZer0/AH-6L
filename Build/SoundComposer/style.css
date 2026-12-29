@@ -252,3 +252,80 @@ dialog b { color:var(--ink) }
   #linked output::after { display:none }
   .tracksHead>div:first-child:has(#trackCount:enabled) span:last-child { display:none }
 }
+#mode { margin-left:14px }
+#mode [aria-pressed=true],#powerLevels [aria-pressed=true],#scope [aria-pressed=true] { background:#74e6bf1a; color:var(--mint) }
+#powerBlock { display:flex; gap:8px; align-items:center; color:var(--sub); font:12px var(--mono) }
+#powerLevels button { padding:0 9px }
+#filterBar,.tone,.meta,.mixing aside,.mixing #linked,.mixing .tracksHead,.mixing #cursor,.mixing .lane,
+.mixing #rows .empty { display:none }
+.mixing #openLibrary { display:none!important }
+.mixing .workspace { display:block }
+.mixing main { max-width:1900px }
+.mixing .sceneBar { padding:16px 0; gap:10px }
+.mixing .console { flex:1 }
+.mixing .transport { padding:9px 15px }
+.mixing #filterBar { display:flex; align-items:center; flex-wrap:wrap; padding:9px 16px; gap:10px; border-bottom:1px solid var(--edge) }
+#filterBar .search { margin:0; width:clamp(152px,22vw,330px) }
+#family { font-size:13px; height:35px; border-radius:7px; padding:0 7px; background:#20242b; border:1px solid #393e48 }
+#clearListen { font-size:12px }
+.mixing #trackArea { background:#111418; flex:1 }
+.mixing #rows { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,292px),1fr)); gap:10px; padding:12px }
+.mixing .track { display:block; height:auto; border:1px solid #323842; border-radius:9px; overflow:hidden; min-width:0 }
+.mixing .track.changed { border-color:#579683 }
+.mixing .strip { padding:10px 13px 14px; gap:7px; height:100%; background:#1c2027 }
+.mixing .absent .strip { border-color:#38404a; background:#15191e }
+.mixing .track:hover .strip { background:#232830 }
+.mixing .meta { display:flex; justify-content:space-between; color:#99a5b5; font-size:10px; text-transform:uppercase; letter-spacing:1px; font-weight:600 }
+.mixing .meta span+span { color:var(--mint) }
+.mixing .absent .meta span+span { color:#8a95a4 }
+.mixing .channelTitle strong { font-size:14px }
+.mixing .channelTitle button { width:24px; height:24px; min-width:24px }
+.mixing .channelTitle .remove { border:1px solid #393f4b }
+.mixing .absent .remove { background:#74e6bf15; color:var(--mint) }
+.mixing .tone { display:grid; grid-template-columns:1fr 1fr; gap:12px; border-top:1px solid #ffffff0d; padding-top:4px }
+.tone label { display:flex; align-items:center; min-width:0; font-size:11px; color:#b3bdcb }
+.tone output { font:11px var(--mono); min-width:32px; text-align:right; color:#d1d9e7 }
+.tone input { --color:#717c8c; margin:0 0 0 6px }
+.tone input::-webkit-slider-thumb { height:12px; width:7px }
+.mixing .trackMeter { height:2px; bottom:4px }
+.mixing .master { min-height:60px }
+.mixing footer { min-height:36px }
+@media(max-width:1000px) {
+  header h1,header #saved { display:none }
+  .sceneBar:has(#powerBlock:not([hidden])) { flex-wrap:wrap; gap:8px }
+  .sceneBar:has(#powerBlock:not([hidden])) #views { width:100% }
+  .sceneBar:has(#powerBlock:not([hidden])) #views button { flex:1 }
+  #filterBar .spacer { display:none }
+  .mixing #filterBar { padding:7px 10px; gap:6px }
+}
+@media(max-width:720px) {
+  #mode { margin-left:4px }
+  #mode button,#powerLevels button { padding:0 5px; font-size:11px }
+  .mixing .sceneBar,.mixing .transport { padding:7px 0 }
+  .mixing .transport { padding-inline:6px }
+  #filterBar .search { width:auto; min-width:120px; flex:1 }
+  #filterBar #scope { margin-right:auto }
+  #mixHelp { padding:0; min-width:20px }
+  #clearListen { padding:0 4px; font-size:11px }
+  .mixing #rows { gap:7px; padding:7px }
+  .mixing .strip { padding:8px 10px 12px; gap:5px }
+  .mixing .master { min-height:72px }
+  .mixing .channelTitle .remove { margin-left:auto }
+}
+@media(max-width:540px) {
+  header .brand { font-size:0; gap:0 }
+  header button { padding:0; min-width:25px }
+  #exportBtn { font-size:0; min-width:30px }
+  #exportBtn svg { margin:0 }
+  #scope button { padding:0 4px; font-size:10px }
+  #filterBar #family { font-size:12px }
+  .mixing .sceneSelect { font-size:17px }
+}
+@media(max-width:400px) {
+  #powerBlock { gap:4px; font-size:10px }
+  #powerLevels button { min-width:23px; padding:0 3px; font-size:10px }
+  #mode button { padding:0 3px }
+  .mixing .sceneBar { gap:4px }
+  .mixing .sceneSelect { font-size:15px }
+  .mixing #filterBar { padding:5px 6px }
+}

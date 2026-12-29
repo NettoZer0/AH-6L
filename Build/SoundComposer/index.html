@@ -7,7 +7,7 @@
   <title>AH-6L · Sound Composer</title>
   <style>/* style.css */</style>
 </head>
-<body>
+<body class="mixing">
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
   <defs>
     <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m4-9v14M10 2v20m4-15v10m4-12v14m4-9v4"/></symbol>
@@ -43,6 +43,10 @@
   <button id="openLibrary" aria-label="Show library"><svg><use href="#library"/></svg></button>
   <div class="brand"><svg><use href="#wave"/></svg>AH-6L</div>
   <h1>Sound Composer</h1>
+  <div id="mode" class="segments" aria-label="Workspace">
+    <button id="mixerBtn" aria-pressed="true">Mixer</button>
+    <button id="timelineBtn" aria-pressed="false">Timeline</button>
+  </div>
   <span class="spacer"></span>
   <span id="saved"></span>
   <button id="undoBtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg><use href="#undo"/></svg></button>
@@ -66,6 +70,7 @@
         <label class="sceneSelect"><span id="sceneName"></span><svg><use href="#chevron"/></svg><select id="scene" aria-label="Listening scene"></select></label>
       </div>
       <div id="speedBlock"><span>Grip speed</span><div id="speed" class="segments"></div></div>
+      <div id="powerBlock" hidden><span>N1</span><div id="powerLevels" class="segments" aria-label="Gas generator speed"></div></div>
       <div id="views" class="segments" aria-label="Listening position" hidden></div>
       <span id="sceneNote"></span>
     </div>
@@ -83,12 +88,25 @@
         <button id="resetBtn" title="Reset this scene" aria-label="Reset this scene"><svg><use href="#reset"/></svg></button>
       </div>
       <div id="linked" hidden></div>
+      <div id="filterBar">
+        <label class="search"><svg><use href="#magnifier"/></svg><input type="search" id="findChannel" placeholder="Find a sound" aria-label="Find a mixer channel"></label>
+        <select id="family" aria-label="Sound category"><option value="">All categories</option></select>
+        <div id="scope" class="segments" aria-label="Show channels">
+          <button value="all" aria-pressed="true">All</button>
+          <button value="active" aria-pressed="false">In scene</button>
+          <button value="changed" aria-pressed="false">Edited</button>
+        </div>
+        <span class="spacer"></span>
+        <button id="clearListen" title="Clear mute and solo in this scene">Clear M/S</button>
+        <button id="mixHelp" aria-label="Mixer guide"><svg><use href="#info"/></svg></button>
+      </div>
       <div class="tracksHead">
         <div><svg><use href="#mix"/></svg><button id="trackCount" disabled></button><span class="spacer"></span><span>Gain · dB</span></div>
         <div id="ruler" aria-label="Seek in scene" role="slider" tabindex="0" aria-valuemin="0" aria-valuenow="0"></div>
       </div>
       <div id="trackArea">
         <div id="rows"></div>
+        <div id="noMatches" class="empty" hidden>No matching sounds. <button id="clearFilter">Show all</button></div>
         <div id="cursor"></div>
       </div>
       <div class="master">

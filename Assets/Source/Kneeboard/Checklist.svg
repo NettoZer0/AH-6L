@@ -6,11 +6,12 @@
   <text x="450" y="40" text-anchor="middle" font-size="31" font-weight="bold">AH-6L Condensed Checklist</text>
   <rect x="10" y="58" width="440" height="35" fill="#233C50" />
   <text x="30" y="83" font-size="21" font-weight="bold" fill="white">BEFORE STARTING ENGINE</text>
-  <text x="18" y="121" font-size="21">Lights</text><text x="440" y="121" text-anchor="end" font-size="21">As required</text>
-  <text x="18" y="149" font-size="21">Start pump</text><text x="440" y="149" text-anchor="end" font-size="21">OFF (normal fuel)</text>
-  <text x="18" y="177" font-size="21">Battery switch</text><text x="440" y="177" text-anchor="end" font-size="21">BATT</text>
-  <text x="18" y="205" font-size="21" font-weight="bold">Throttle</text><text x="440" y="205" text-anchor="end" font-size="21" font-weight="bold" fill="#FFD166">CUTOFF</text>
-  <text x="18" y="233" font-size="21">Collective / rotor brake</text><text x="440" y="233" text-anchor="end" font-size="21">DOWN / OFF</text>
+  <text x="18" y="115" font-size="21">Fuel shutoff / GEN</text><text x="440" y="115" text-anchor="end" font-size="21">OPEN / OFF</text>
+  <text x="18" y="139" font-size="21">Start pump</text><text x="440" y="139" text-anchor="end" font-size="21">OFF (normal fuel)</text>
+  <text x="18" y="163" font-size="21">Battery switch</text><text x="440" y="163" text-anchor="end" font-size="21">BATT</text>
+  <text x="18" y="187" font-size="21" font-weight="bold">Throttle</text><text x="440" y="187" text-anchor="end" font-size="21" font-weight="bold" fill="#FFD166">CUTOFF</text>
+  <text x="18" y="211" font-size="21">Collective / rotor brake</text><text x="440" y="211" text-anchor="end" font-size="21">DOWN / OFF</text>
+  <text x="18" y="235" font-size="21">Strobe lights</text><text x="440" y="235" text-anchor="end" font-size="21">NORM / BOTH</text>
   <rect x="10" y="250" width="440" height="35" fill="#233C50" />
   <text x="30" y="275" font-size="21" font-weight="bold" fill="white">STARTING ENGINE - IN THIS ORDER</text>
   <text x="18" y="313" font-size="21">1. Starter</text><text x="440" y="313" text-anchor="end" font-size="21" font-weight="bold">PRESS AND HOLD</text>
@@ -28,7 +29,7 @@
   <rect x="10" y="638" width="440" height="35" fill="#233C50" />
   <text x="30" y="663" font-size="21" font-weight="bold" fill="white">ENGINE RUN-UP</text>
   <text x="18" y="701" font-size="21">Throttle</text><text x="440" y="701" text-anchor="end" font-size="21">Full open</text>
-  <text x="18" y="729" font-size="21">Scav air</text><text x="440" y="729" text-anchor="end" font-size="21">ON</text>
+  <text x="18" y="729" font-size="21">Rotor / horn</text><text x="440" y="729" text-anchor="end" font-size="21">~100% NR / quiet</text>
   <text x="18" y="757" font-size="21">Altimeter</text><text x="440" y="757" text-anchor="end" font-size="21">Set</text>
   <text x="18" y="785" font-size="21">Avionics</text><text x="440" y="785" text-anchor="end" font-size="21">Set as required</text>
   <line x1="451" y1="93" x2="451" y2="803" stroke="#71869D" stroke-width="2" />
@@ -60,6 +61,7 @@
   <text x="478" y="777" font-size="18">If damaged: repair or use a fresh slot.</text>
   <rect x="10" y="841" width="880" height="35" fill="#233C50" />
   <text x="30" y="866" font-size="21" font-weight="bold" fill="white">REMEMBER: AIRFLOW FIRST, THEN FUEL</text>
+  <text x="870" y="866" text-anchor="end" font-size="19" font-weight="bold" fill="#6EE7FF">PAGES 2-4: START &amp; TESTS</text>
   <text x="450" y="919" text-anchor="middle" font-size="26" font-weight="bold" fill="#FFD166">CUTOFF  &gt;  CRANK  &gt;  12% N1  &gt;  IDLE</text>
   <text x="450" y="955" text-anchor="middle" font-size="20">A throttle axis can admit fuel: verify cutoff before pressing starter.</text>
   <text x="450" y="989" text-anchor="middle" font-size="19">N1 = gas producer speed. NR = main rotor speed.</text>

@@ -17,11 +17,138 @@
   "pages": [
     {
       "number": 1,
+      "loader": "1.lua",
       "source": "Checklist.svg",
       "output": "AH6L_kneeboardPage1.dds"
     },
     {
       "number": 2,
+      "loader": "1a.lua",
+      "layout": "checklist",
+      "group": "BATTERY START",
+      "index": "1 / 3",
+      "title": "BEFORE START",
+      "subtitle": "Keep the throttle at CUTOFF throughout all three checks.",
+      "next": "NEXT  /  ENGINE START",
+      "output": "AH6L_Before_Start.png",
+      "sources": ["Doc/FuelAndEngine.md", "Doc/BreakerPanel.md", "Doc/ThrottleControls.md", "Doc/CabinAudio.md"],
+      "sections": [
+        {"id": "secure", "title": "BEFORE POWER", "rows": [
+          ["Master arm", "SAFE"],
+          ["Cyclic", "CENTERED"],
+          ["Collective", "FULL DOWN"],
+          ["Rotor brake", "OFF"],
+          ["Throttle", "CUTOFF"],
+          ["Fuel shutoff handle", "IN (OPEN)"],
+          ["Auxiliary fuel valve", "OFF"],
+          ["Start pump", "OFF"],
+          ["Generator switch", "STARTER (GEN OFF)"],
+          ["Inverter", "OFF"],
+          ["Radio master", "OFF"],
+          ["Circuit breakers", "CLOSED"]
+        ]},
+        {"id": "battery", "title": "BATTERY POWER", "rows": [
+          ["Power selector", "BATT"],
+          ["Fuel quantity", "CHECK MAIN"],
+          ["ENG OUT lamp", "LIT"],
+          ["GEN OUT lamp", "LIT"],
+          ["XMSN OIL PRESS lamp", "LIT"]
+        ]},
+        {"id": "checks", "title": "PANEL CHECKS   /   DO NOT PRESS THE STARTER BUTTON", "rows": [
+          ["Hold Caution Lights Test", "15 LIT, 1 BLANK"],
+          ["Release lamp test", "ACTIVE CAUTIONS ONLY"],
+          ["Generator switch to GEN (up)", "GEN OUT HORN ON"],
+          ["Return to STARTER (down)", "HORN QUIET, GEN OUT LIT"],
+          ["Hold Auto Re-ignition TEST", "RE-IGN LIT, TICKS, N1 ZERO"],
+          ["Release to ARMED", "LAMP OUT, TICKS STOP"]
+        ]}
+      ]
+    },
+    {
+      "number": 3,
+      "loader": "1b.lua",
+      "layout": "checklist",
+      "group": "BATTERY START",
+      "index": "2 / 3",
+      "title": "ENGINE START",
+      "subtitle": "Hold the starter until N1 (gas producer) reaches 58–60%.",
+      "next": "AT STABLE IDLE  /  RUN-UP",
+      "output": "AH6L_Cold_Start.png",
+      "sources": ["Doc/FuelAndEngine.md", "Doc/CabinAudio.md", "Doc/ThrottleControls.md", "Doc/ExteriorLighting.md"],
+      "sections": [
+        {"id": "crank", "title": "CRANK   /   KEEP FUEL OFF", "rows": [
+          ["Rotor area", "CLEAR"],
+          ["Strobe lights", "NORM / BOTH"],
+          ["Throttle", "VERIFY CUTOFF"],
+          ["Starter (HOME)", "PRESS AND HOLD"],
+          ["Igniter", "LISTEN FOR STEADY TICKS"],
+          ["N1", "WAIT FOR AT LEAST 12%"]
+        ]},
+        {"id": "start", "title": "LIGHT-OFF   /   KEEP HOLDING THE STARTER", "rows": [
+          ["At 12% N1 or above", "THROTTLE TO IDLE ONLY"],
+          ["Igniter ticks", "STOP AT LIGHT-OFF"],
+          ["Turbine outlet temperature (TOT)", "RISING"],
+          ["Engine oil pressure", "RISING"],
+          ["By 25% N1", "MAIN ROTOR TURNING"],
+          ["At 58–60% N1", "RELEASE STARTER"],
+          ["Ground idle", "STABLE NEAR 64% N1"]
+        ]},
+        {"id": "abort", "title": "ABORT   /   IF ANY OF THESE OCCUR", "style": "warning", "rows": [
+          ["TOT", "NO RISE OR EXCESSIVE RISE"],
+          ["N1 after light-off", "STOPS CLIMBING BELOW IDLE"],
+          ["Engine oil pressure", "NO RISE"],
+          ["Main rotor at 25% N1", "STILL STOPPED"]
+        ]},
+        {"id": "cool", "title": "ABORT ACTIONS", "style": "warning", "rows": [
+          ["Idle stop (END)", "RELEASE IF LOCKED"],
+          ["Throttle", "FULLY BACK TO CUTOFF"],
+          ["Starter", "KEEP CRANKING TO COOL"]
+        ]}
+      ]
+    },
+    {
+      "number": 4,
+      "loader": "1c.lua",
+      "layout": "checklist",
+      "group": "BATTERY START",
+      "index": "3 / 3",
+      "title": "RUN-UP & AURAL WARNING CHECK",
+      "subtitle": "Keep the collective down. Watch Nr (main rotor) on the dual tach.",
+      "next": "NEXT  /  ARGUS",
+      "output": "AH6L_Run_Up.png",
+      "sources": ["Doc/GovernorControl.md", "Doc/CabinAudio.md", "Doc/ElectricalSystem.md"],
+      "sections": [
+        {"id": "idle", "title": "STABLE IDLE   /   ABOUT 64% N1", "rows": [
+          ["Generator", "ON"],
+          ["GEN OUT lamp", "EXTINGUISHED"],
+          ["Inverter", "ON"],
+          ["Attitude indicator", "ON"],
+          ["Radio master", "ON"],
+          ["Altimeter", "SET"],
+          ["Lights", "AS REQUIRED"],
+          ["Radios", "SET"],
+          ["Navigation equipment", "SET"]
+        ]},
+        {"id": "runup", "title": "RUN-UP   /   GENERATOR ONLINE", "rows": [
+          ["Collective", "FULL DOWN"],
+          ["Throttle", "SMOOTHLY TO FULL"],
+          ["N2 and Nr needles", "TOGETHER NEAR 100%"],
+          ["Engine instruments", "CHECK"],
+          ["XMSN OIL PRESS lamp", "EXTINGUISHED"]
+        ]},
+        {"id": "horn", "title": "LOW AND HIGH RPM WARNINGS   /   N2 GOVERNOR SWITCH", "rows": [
+          ["DECREASE below 98% Nr", "HORN ON"],
+          ["INCREASE through 98–105% Nr", "HORN QUIET"],
+          ["Continue above 105% Nr", "HORN ON"],
+          ["DECREASE toward 100% Nr", "RELEASE AND LET Nr SETTLE"],
+          ["Rotor horn", "QUIET"],
+          ["Cautions before lift", "CLEAR"]
+        ]}
+      ]
+    },
+    {
+      "number": 5,
+      "loader": "2.lua",
       "group": "ARGUS QUICK REFERENCE",
       "index": "1 / 4",
       "title": "FLY THE ROUTE",
@@ -42,7 +169,8 @@
       ]
     },
     {
-      "number": 3,
+      "number": 6,
+      "loader": "3.lua",
       "group": "ARGUS QUICK REFERENCE",
       "index": "2 / 4",
       "title": "BUTTON CHEAT SHEET",
@@ -53,6 +181,7 @@
         {"id": "menu", "title": "OPEN MENU / USE A CHORD", "style": "callout", "body": ["Hold AUX for 3s, or tap AUX three times with less than 1s between taps. For a chord: hold AUX, briefly press/release the other button, then release AUX."]},
         {"id": "menu_controls", "title": "INSIDE DCS NAV MENU", "rows": [
           ["DEP / ENR", "Previous / next GPS waypoint."],
+          ["SEL / INFO", "Reset GPS leg from here / switch TACAN X/Y."],
           ["ARR tap", "Toggle GPS / TACAN main guidance."],
           ["ARR hold 1s", "ARR alone: toggle AUTO / MAN sequencing."],
           ["AUX + DEP", "Toggle ETA / ETE."],
@@ -65,7 +194,8 @@
       ]
     },
     {
-      "number": 4,
+      "number": 7,
+      "loader": "4.lua",
       "group": "ARGUS QUICK REFERENCE",
       "index": "3 / 4",
       "title": "TIME & AUTO WAYPOINTS",
@@ -73,7 +203,7 @@
       "output": "AH6L_ARGUS_03_Time_and_Auto_Waypoints.png",
       "sources": ["Cockpit/Scripts/ARGUS7000/core/NavigationPresentation.lua", "Cockpit/Scripts/ARGUS7000/core/ArgusNavigation.lua", "Cockpit/Scripts/ARGUS7000/device/ARGUS7000_Device.lua"],
       "sections": [
-        {"id": "time_options", "title": "TIME OPTIONS - MENU CHORDS ON CARD 2", "rows": [
+        {"id": "time_options", "title": "TIME OPTIONS - MENU CHORDS ON ARGUS CARD 2", "rows": [
           ["ETA", "Arrival on the mission clock; ETA+1 means next day."],
           ["ETE", "Estimated time remaining, not a clock time."],
           ["NEXT", "To the active GPS point, or received TACAN when selected."],
@@ -86,7 +216,8 @@
       ]
     },
     {
-      "number": 5,
+      "number": 8,
+      "loader": "5.lua",
       "group": "ARGUS QUICK REFERENCE",
       "index": "4 / 4",
       "title": "FACILITIES & RADIOS",
@@ -99,14 +230,15 @@
           ["AUX + ENR", "Open / cycle three INFO pages. Keep the chord brief; holding it 1s closes INFO."],
           ["INFO page 3", "Runway PLAN VIEW: tap ARR to center that field. AUX exits INFO; DEP/ENR leave field-centered ARR."]
         ]},
-        {"id": "tacan", "title": "TACAN MAIN GUIDANCE", "body": ["Tune channel and power/volume on the TACAN panel. In ARGUS menu, ARR tap selects GPS / TACAN; AUX returns. Facility selection never tunes a radio."]},
+        {"id": "tacan", "title": "TACAN MAIN GUIDANCE", "body": ["Set TACAN power/volume, channel, G/A or A/A, and X or Y. In the ARGUS menu, INFO changes band, ARR selects GPS / TACAN and AUX returns."]},
         {"id": "adf", "title": "ADF: ARC-182 DF OR ARC-210 ADF", "style": "callout", "body": ["Tune frequency/modulation on the radio; select ARC-182 DF or ARC-210 ADF. If both are selected: ICS on ARC-210 chooses it; any other ICS selection chooses ARC-182. No signal-based source switching."]},
-        {"id": "pointer", "title": "THE RADIO POINTER IS INDEPENDENT", "body": ["Leave both DF/ADF modes for a TACAN pointer. Menu AUX+ENR toggles either overlay. DF without reception has no pointer and no TACAN fallback. With Trimble OFF, received bearing can use the radio-only card."]},
-        {"id": "limits", "title": "LIMITS", "style": "warning", "body": ["ADF is received V/UHF bearing only, not LF/MF NDB navigation. Native backend/reception required; no ADF range/time. EMER is not implemented. Field inspection does not retask GPS."]}
+        {"id": "pointer", "title": "RADIO OVERLAY   /   MENU AUX + ENR", "body": ["Leave both DF/ADF modes for a TACAN pointer. ADF gives V/UHF bearing only. A searching pointer is unreliable. No ADF range, time or TACAN fallback."]},
+        {"id": "loc", "title": "ARC-186 LOCALIZER   /   LATERAL ONLY", "style": "warning", "body": ["Tune a localizer channel (108.10-111.95 MHz, odd tenths). LOC takes priority over the radio pointer. Retune or power off to restore it. No glideslope."]}
       ]
     },
     {
-      "number": 6,
+      "number": 9,
+      "loader": "6.lua",
       "group": "TRIMBLE QUICK REFERENCE",
       "index": "1 / 3",
       "title": "CONTROLS & DIRECT-TO",
@@ -128,7 +260,8 @@
       ]
     },
     {
-      "number": 7,
+      "number": 10,
+      "loader": "7.lua",
       "group": "TRIMBLE QUICK REFERENCE",
       "index": "2 / 3",
       "title": "USER WAYPOINTS",
@@ -145,7 +278,8 @@
       ]
     },
     {
-      "number": 8,
+      "number": 11,
+      "loader": "8.lua",
       "group": "TRIMBLE QUICK REFERENCE",
       "index": "3 / 3",
       "title": "FLIGHT PLANS",

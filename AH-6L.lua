@@ -3,6 +3,23 @@ local ftToM = 0.3048
 local knotToMpS = 0.514444
 local knotToKMpH = 1.852
 
+local markers = dofile(current_mod_path..'/Weapons/SmokeRockets.lua')
+local function withMarkers(stores)
+    for _,id in ipairs(markers) do
+        stores[#stores+1] = {CLSID=id, arg_value=0}
+    end
+    return stores
+end
+
+local function forbidMarkersWithoutPlank(rules)
+    for _,station in ipairs({1,6}) do
+        for _,id in ipairs(markers) do
+            rules[#rules+1] = {station=station, loadout={id}}
+        end
+    end
+    return rules
+end
+
 AH6L = {
 	Name				=	'AH-6L', -- fictional variant; separate DCS aircraft identity
 	Picture				=	'AH-6L.png',	-- Rearming loadout window picture
@@ -150,9 +167,9 @@ AH6L = {
 	Pylons = {
         pylon(1, 0, 0.241, -0.926, -1.55,	-- (Pylon #, ext wing=0(no ejection)/ext fuselage=1/internal bay=2, forward/back, up/down, left/right)
             {use_full_connector_position = true, connector = "Pylon1",},
-            {
+            withMarkers({
 				{CLSID = "{A021F29D-18AB-4d3e-985C-FC9C60E35E9E}", arg_value = 0.0},	-- LAU-68-M151 High Explosive *7
-				{CLSID = "{4F977A2A-CD25-44df-90EF-164BFA2AE72F}", arg_value = 0.0},	-- LAU-68-MK156 White Phosphorus *7
+				{CLSID = "{4F977A2A-CD25-44df-90EF-164BFA2AE72F}", arg_value = 0.0, obsolete = true}, -- legacy white M156 missions
 				{CLSID = "{FD90A1DC-9147-49FA-BF56-CB83EF0BD32B}", arg_value = 0.0},	-- LAU-61 2.75" rockets MK151 HE *19
 				{CLSID = "OH58D_AGM_114_L", arg_value = 0.0, attach_point_position = {0.0, -0.06, 0.0}}, -- twin rack, 2 laser Hellfires
 				{CLSID = "OH58D_AGM_114_L1", arg_value = 0.0, attach_point_position = {0.0, -0.06, 0.0}}, -- same rack, 1 missile
@@ -163,7 +180,7 @@ AH6L = {
 				{CLSID = "{AH6L_FN_HMP400_100}", arg_value = 0.0, forbidden = {{station = 2, loadout = {"{AH6L_M134}"}}}}, -- fictional outer HMP400
 				{CLSID = "{AH6LGAU-19}", arg_value = 0.0,								-- .50 cal gun
 					forbidden = {{station = 2, loadout = {"{AH6L_M134}"}},}}, -- prohibits m134 from being mounted when gau-19 is mounted
-            }
+            })
         ),
         pylon(2, 0, 0.241, -0.926, -0.945,
             {use_full_connector_position = true, connector = "Pylon2",},
@@ -189,7 +206,7 @@ AH6L = {
 			DisplayName = "Plank",
 			},
             {
-				{CLSID = "<CLEAN>", arg_value = 1, forbidden = {
+				{CLSID = "<CLEAN>", arg_value = 1, forbidden = forbidMarkersWithoutPlank({
 				{station = 1, loadout = {"{AH6LGAU-19}"}},
 				{station = 1, loadout = {"{A021F29D-18AB-4d3e-985C-FC9C60E35E9E}"}},
 				{station = 1, loadout = {"{4F977A2A-CD25-44df-90EF-164BFA2AE72F}"}},
@@ -219,7 +236,7 @@ AH6L = {
 				{station = 6, loadout = {"{AH6L_FN_HMP400}"}}, -- fictional outer HMP400 trial
 				{station = 6, loadout = {"{AH6L_FN_HMP400_200}"}}, -- fictional outer HMP400 trial
 				{station = 6, loadout = {"{AH6L_FN_HMP400_100}"}}, -- fictional outer HMP400 trial
-				}},
+				})},
             }
         ),
         pylon(5, 0, 0.241, -0.926, 0.945,
@@ -235,9 +252,9 @@ AH6L = {
         ),
         pylon(6, 0, 0.241, -0.926, 1.55,
             {use_full_connector_position = true, connector = "Pylon4",DisplayName = "4",},
-            {
+            withMarkers({
                 {CLSID = "{A021F29D-18AB-4d3e-985C-FC9C60E35E9E}", arg_value = 0.0},	-- LAU-68-M151 High Explosive *7
-				{CLSID = "{4F977A2A-CD25-44df-90EF-164BFA2AE72F}", arg_value = 0.0},	-- LAU-68-MK156 White Phosphorus *7
+				{CLSID = "{4F977A2A-CD25-44df-90EF-164BFA2AE72F}", arg_value = 0.0, obsolete = true}, -- legacy white M156 missions
 				{CLSID = "{FD90A1DC-9147-49FA-BF56-CB83EF0BD32B}", arg_value = 0.0},	-- LAU-61 2.75" rockets MK151 HE *19
 				{CLSID = "OH58D_AGM_114_R", arg_value = 0.0, attach_point_position = {0.0, -0.06, 0.0}}, -- twin rack, 2 laser Hellfires
 				{CLSID = "OH58D_AGM_114_R1", arg_value = 0.0, attach_point_position = {0.0, -0.06, 0.0}}, -- same rack, 1 missile
@@ -248,7 +265,7 @@ AH6L = {
 				{CLSID = "{AH6L_FN_HMP400_100}", arg_value = 0.0, forbidden = {{station = 5, loadout = {"{AH6L_M134}"}}}}, -- fictional outer HMP400
 				{CLSID = "{AH6LGAU-19}", arg_value = 0.0,								-- .50 cal gun
 					forbidden = {{station = 5, loadout = {"{AH6L_M134}"}},}}, 
-            }
+            })
         ),
     },
 		

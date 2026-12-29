@@ -21,12 +21,17 @@ def renderer():
 
 
 class KneeboardChecks(unittest.TestCase):
-    def test_all_eight_default_pages_have_matching_editable_sources_and_runtime(self):
+    def test_default_pages_have_matching_editable_sources_and_runtime(self):
         spec = renderer().catalogue()
         runtime = set(json.loads((ROOT/'Build/runtime.json').read_text())['files'])
-        self.assertEqual(len(spec['pages']), 8)
+        self.assertEqual(len(spec['pages']), 11)
+        directory = ROOT/'Cockpit/Scripts/KNEEBOARD/pages'
+        expected = [p['loader'] for p in spec['pages']]
+        self.assertEqual(sorted(f.name for f in directory.glob('*.lua')), expected)
+        self.assertEqual(sorted(Path(n).name for n in runtime if n.startswith('Cockpit/Scripts/KNEEBOARD/pages/')),
+                         expected)
         for page in spec['pages']:
-            loader = (ROOT/f"Cockpit/Scripts/KNEEBOARD/pages/{page['number']}.lua").read_text()
+            loader = (directory/page['loader']).read_text()
             self.assertIn(page['output'], loader)
             self.assertIn('Cockpit/Textures/Avionics/'+page['output'], runtime)
             for source in page.get('sources', []):
@@ -34,6 +39,48 @@ class KneeboardChecks(unittest.TestCase):
             if 'source' in page:
                 self.assertTrue((SPEC.parent/page['source']).is_file())
         self.assertNotIn('AH-6J', SPEC.read_text())
+
+    def test_detailed_start_follows_quick_card_and_keeps_checks_in_order(self):
+        pages = renderer().catalogue()['pages']
+        self.assertEqual(pages[0]['source'], 'Checklist.svg')
+        cards = pages[1:4]
+        self.assertEqual([[s['id'] for s in p['sections']] for p in cards], [
+            ['secure', 'battery', 'checks'], ['crank', 'start', 'abort', 'cool'], ['idle', 'runup', 'horn']])
+        for page in cards:
+            self.assertEqual(page['layout'], 'checklist')
+            for section in page['sections']:
+                self.assertNotIn('body', section)
+                self.assertTrue(section['rows'])
+        secure, battery, checks = cards[0]['sections']
+        self.assertEqual(len(secure['rows']), 12)
+        self.assertIn(['Start pump', 'OFF'], secure['rows'])
+        self.assertIn(['Generator switch', 'STARTER (GEN OFF)'], secure['rows'])
+        self.assertIn(['GEN OUT lamp', 'LIT'], battery['rows'])
+        self.assertEqual(checks['rows'][0], ['Hold Caution Lights Test', '15 LIT, 1 BLANK'])
+        self.assertEqual(checks['rows'][2:4], [
+            ['Generator switch to GEN (up)', 'GEN OUT HORN ON'],
+            ['Return to STARTER (down)', 'HORN QUIET, GEN OUT LIT']])
+        self.assertIn('RE-IGN', checks['rows'][4][1])
+        crank, start, abort, cool = cards[1]['sections']
+        self.assertEqual(crank['rows'][:4], [
+            ['Rotor area', 'CLEAR'], ['Strobe lights', 'NORM / BOTH'],
+            ['Throttle', 'VERIFY CUTOFF'], ['Starter (HOME)', 'PRESS AND HOLD']])
+        quick = list(ET.parse(SPEC.parent/'Checklist.svg').getroot().itertext())
+        quick = [text.strip() for text in quick if text.strip()]
+        strobe = quick.index('Strobe lights')
+        self.assertEqual(quick[strobe+1], 'NORM / BOTH')
+        self.assertLess(quick.index('BATT'), strobe)
+        self.assertLess(strobe, quick.index('1. Starter'))
+        self.assertIn('12%', crank['rows'][-1][1])
+        self.assertIn('IDLE', start['rows'][0][1])
+        self.assertIn(['By 25% N1', 'MAIN ROTOR TURNING'], start['rows'])
+        self.assertIn(['At 58–60% N1', 'RELEASE STARTER'], start['rows'])
+        self.assertEqual(abort['style'], cool['style'])
+        self.assertEqual(cool['style'], 'warning')
+        self.assertIn('CUTOFF', cool['rows'][1][1])
+        horn = cards[2]['sections'][-1]['rows']
+        self.assertEqual([row[1] for row in horn[:3]], ['HORN ON', 'HORN QUIET', 'HORN ON'])
+        self.assertIn('100%', horn[3][0])
 
     def test_theme_has_high_contrast_on_all_backgrounds(self):
         module = renderer()
@@ -57,7 +104,7 @@ class KneeboardChecks(unittest.TestCase):
             self.assertIn(phrase, text)
         self.assertNotIn('Browsing never changes guidance', text)
 
-    def test_selected_runtime_pixels_match_all_eight_rendered_sources(self):
+    def test_selected_runtime_pixels_match_all_rendered_sources(self):
         if not importlib.util.find_spec('PIL'):
             self.skipTest('Optional Pillow needed for pixel-level kneeboard rendering checks')
         from PIL import Image
@@ -72,7 +119,7 @@ class KneeboardChecks(unittest.TestCase):
         if supplied != spec['reference_font_sha256']:
             self.skipTest('Reference Arial font identities differ; pixel equivalence requires matching authoring inputs')
         for page in spec['pages']:
-            expected = module.render(SPEC.parent/page['source'], regular, bold) if 'source' in page else module.render_navigation(page, spec['theme'], regular, bold)
+            expected = module.render(SPEC.parent/page['source'], regular, bold) if 'source' in page else module.render_page(page, spec['theme'], regular, bold)
             with Image.open(ROOT/'Cockpit/Textures/Avionics'/page['output']) as actual:
                 self.assertEqual(actual.size, expected.size, page['output'])
                 self.assertEqual(actual.convert('RGBA').tobytes(), expected.tobytes(), page['output'])

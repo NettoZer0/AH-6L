@@ -13,7 +13,6 @@
 Sounds/sdef/AH6L_BurnScatter.sdef text eol=crlf
 Sounds/sdef/AH6L_CoreWhineScatter.sdef text eol=crlf
 Sounds/sdef/AH6L_ForwardDisc.sdef text eol=crlf
-Sounds/sdef/AH6L_GasFlowScatter.sdef text eol=crlf
 Sounds/sdef/AH6L_TurbineScatter.sdef text eol=crlf
 *.blend binary
 *.edm binary
