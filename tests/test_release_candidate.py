@@ -9,17 +9,21 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class ReleaseCandidateChecks(unittest.TestCase):
     def test_version_and_release_notes_agree(self):
-        version = '0.4.0-ah6l'
+        version = '0.5.0-ah6l'
         self.assertIn(f'version         = "{version}"', (ROOT/'entry.lua').read_text())
-        path = 'Doc/ReleaseNotes-v0.4.0.md'
+        path = 'Doc/ReleaseNotes-v0.5.0.md'
         readme = (ROOT/'README.md').read_text(encoding='utf-8')
         self.assertIn(version, readme)
         self.assertIn(f']({path})', readme)
         notes = (ROOT/path).read_text(encoding='utf-8')
-        self.assertIn('v0.4.0 — The Night Update', notes)
+        self.assertIn('# AH-6L v0.5.0 release notes', notes)
         self.assertIn(version, notes)
 
     def test_previous_release_notes_retain_their_historical_scope(self):
+        notes = (ROOT/'Doc/ReleaseNotes-v0.4.0.md').read_text(encoding='utf-8')
+        self.assertIn('v0.4.0 — The Night Update', notes)
+        self.assertIn('0.4.0-ah6l', notes)
+
         notes = (ROOT/'Doc/ReleaseNotes-v0.3.0.md').read_text()
         self.assertIn('v0.3.0 beta', notes)
         self.assertIn('0.3.0-rc.1-ah6l', notes)

@@ -13,10 +13,9 @@ complex projects like a DCS module are built.
 
 Official forums thread: https://forum.dcs.world/topic/394576-new-opensource-ah-6l-helicopter-mod/
 
-**In development: [v0.5.0 release notes](Doc/ReleaseNotes-v0.5.0.md).**
-Try the expanded cold start, animated crew, moving maps, colored smoke
-rockets and multiplayer Ship Hopping. The documentation below describes
-the development branch.
+**Test build: [v0.5.0](Doc/ReleaseNotes-v0.5.0.md)** (`0.5.0-ah6l`).
+The documentation below covers this build, including the expanded startup
+procedures, animated crew, moving maps, smoke rockets and Ship Hopping MP.
 
 **Latest release: [v0.4.0 — The Night Update](Doc/ReleaseNotes-v0.4.0.md)**
 (`0.4.0-ah6l`). See its notes for night flying, display brightness and

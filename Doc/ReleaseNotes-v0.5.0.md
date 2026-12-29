@@ -1,5 +1,7 @@
 # AH-6L v0.5.0 release notes
 
+**DCS module version:** `0.5.0-ah6l`
+
 Changes since [v0.4.0](ReleaseNotes-v0.4.0.md). Flight testing of
 the complete v0.5.0 build is pending.
 
