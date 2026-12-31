@@ -506,8 +506,7 @@ function updateDebugReadout()
 	if not debugReadoutOn then return end
 	local now = get_model_time()
 	local function v(n) return dbg[n]:get() or 0 end
-	-- These are the same DCS base-data sources that drive the cockpit IAS and VSI gauge controllers.
-	local cockpitIasKt = sensor_data.getIndicatedAirSpeed() * 1.94384
+	local cockpitIasKt = v("DBG_FORWARD_IAS_KT")
 	local cockpitVsFpm = sensor_data.getVerticalVelocity() * feet_per_meter_per_minute
 	local iasNeedleArgument = get_cockpit_draw_argument_value(300)
 	-- Keep the CSV independent of the lower-rate overlay/dcs.log output.
@@ -551,7 +550,7 @@ function updateDebugReadout()
 			now, v("DBG_DENSITY_ON") > 0.5 and 1 or 0, v("DBG_PA_FT"), v("DBG_FAT_C"), v("DBG_SIGMA"), v("DBG_WEIGHT_LB"), v("DBG_AGL_FT"), vs,
 			v("DBG_PITCH"), v("DBG_ROLL"), v("DBG_CYC_PITCH"), v("DBG_CYC_ROLL"), v("DBG_STICK_PITCH"), v("DBG_STICK_ROLL"), v("DBG_TRIM_PITCH"), v("DBG_TRIM_ROLL"), v("DBG_COLLECTIVE"), v("DBG_PEDAL"),
 			v("ENGINE_TRQ"), v("ENGINE_TRQ_CONT_LIMIT"), v("DBG_N1"), v("EFM_N2_RPM"), nr_pct, v("DBG_TOT"), v("DBG_FUEL_FLOW"),
-			v("DBG_DERATE"), v("LIM_IAS_KT"), v("LIM_VNE_KT"), v("DBG_M_HT"), v("DBG_A_HT"), v("DBG_A_F"), v("DBG_M_F"), v("DBG_MR_THRUST_LB"), v("DBG_MR_CTA"), v("DBG_MR_LAMBDA"), v("DBG_MR_DW"), v("DBG_MR_MU"), v("DBG_MR_TORQUE"), v("DBG_MR_CLUTCH"), v("DBG_MR_RET_ALPHA"), v("DBG_MR_RET_PITCH"), v("ROTOR_BRAKE_WARN"), get_cockpit_draw_argument_value(151), v("ENG_OUT_WARN"), get_cockpit_draw_argument_value(18)))
+			v("DBG_DERATE"), cockpitIasKt, v("LIM_VNE_KT"), v("DBG_M_HT"), v("DBG_A_HT"), v("DBG_A_F"), v("DBG_M_F"), v("DBG_MR_THRUST_LB"), v("DBG_MR_CTA"), v("DBG_MR_LAMBDA"), v("DBG_MR_DW"), v("DBG_MR_MU"), v("DBG_MR_TORQUE"), v("DBG_MR_CLUTCH"), v("DBG_MR_RET_ALPHA"), v("DBG_MR_RET_PITCH"), v("ROTOR_BRAKE_WARN"), get_cockpit_draw_argument_value(151), v("ENG_OUT_WARN"), get_cockpit_draw_argument_value(18)))
 	end
 end
 

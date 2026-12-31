@@ -71,6 +71,7 @@ class KneeboardChecks(unittest.TestCase):
         self.assertEqual(quick[strobe+1], 'NORM / BOTH')
         self.assertLess(quick.index('BATT'), strobe)
         self.assertLess(strobe, quick.index('1. Starter'))
+        self.assertEqual(quick[quick.index('Rotor / low RPM horn')+1], '~100% NR / quiet')
         self.assertIn('12%', crank['rows'][-1][1])
         self.assertIn('IDLE', start['rows'][0][1])
         self.assertIn(['By 25% N1', 'MAIN ROTOR TURNING'], start['rows'])
@@ -79,8 +80,11 @@ class KneeboardChecks(unittest.TestCase):
         self.assertEqual(cool['style'], 'warning')
         self.assertIn('CUTOFF', cool['rows'][1][1])
         horn = cards[2]['sections'][-1]['rows']
-        self.assertEqual([row[1] for row in horn[:3]], ['HORN ON', 'HORN QUIET', 'HORN ON'])
-        self.assertIn('100%', horn[3][0])
+        self.assertEqual(horn[:4], [
+            ['DECREASE below 98% Nr', 'HORN ON'],
+            ['INCREASE to 98% Nr', 'HORN QUIET'],
+            ['Trim toward 100% Nr', 'RELEASE AND LET Nr SETTLE'],
+            ['High Nr (above 105%)', 'VISUAL ONLY / NO HORN']])
 
     def test_theme_has_high_contrast_on_all_backgrounds(self):
         module = renderer()

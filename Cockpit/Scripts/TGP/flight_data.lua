@@ -21,7 +21,7 @@ function M.frame(v)
         f.ATT_VALID=1;f.ROLL=(v.roll+math.pi)%(2*math.pi)-math.pi
         f.HORIZON_Y=-math.deg(v.pitch)*.00085
     end
-    if bounded(v.ias,0,250)then
+    if efm and bounded(v.ias,0,250)then
         local knots=v.ias*1.94384449
         f.IAS_VALID=1;f.IAS_NUM=knots;f.IAS=text(knots,'%.0f KT');f.IAS_ANGLE=-math.rad(-150+clamp(knots/160,0,1)*300)
     end

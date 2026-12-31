@@ -25,10 +25,13 @@ function M.register(SR,options)
             r.rxOnly=false
         end
         data.radios[1].name='Intercom';data.radios[2].name='AN/ARC-186';data.radios[3].name='AN/ARC-182';data.radios[4].name='AN/ARC-210'
+        -- SRS 2.5 runs in GameGUI. Older Export.lua hosts expose these
+        -- functions as globals. Use the same environment for every read.
+        local api=type(Export)=='table' and Export or _G
         local ok,state=pcall(function()
             if data.unit~='AH-6L'or not finite(data.unitId)or data.unitId<0 then return nil end
-            local panel=GetDevice(0);local function arg(n)return panel:get_argument_value(n)end
-            local now=LoGetModelTime();local beat=arg(901);local version=arg(900)
+            local panel=api.GetDevice(0);local function arg(n)return panel:get_argument_value(n)end
+            local now=api.LoGetModelTime();local beat=arg(901);local version=arg(900)
             if not finite(now)or now<0 or not unit(beat)or not(close(version,1)or close(version,2))or not close(arg(907),1)then return nil end
             local age=(now%60-beat*60)%60
             if age>1.5 and age<59.8 then return nil end
@@ -44,6 +47,9 @@ function M.register(SR,options)
             if not close(arg(900),version)or not close(arg(901),beat)then return nil end
             return s
         end)
+        if not ok and type(SR.errorOnce)=='function' then
+            SR.errorOnce('AH-6L: unable to read the radio panel or model time')
+        end
         if not ok or not state then lastBeat=nil;advanced=false;lastAdvanceWall=nil;return data end
         if lastUnit~=data.unitId or not lastTime or state.time<lastTime or
             (finite(state.wall)and finite(lastWall)and state.wall<lastWall)then
@@ -60,12 +66,20 @@ function M.register(SR,options)
                 -- Use SRS's supported fresh native getter helpers (5 kHz rounding).
                 -- Its modulation helper catches errors and returns AM; separately
                 -- require a genuine getter so a fault cannot masquerade as AM.
-                local device=GetDevice(id)
+                local device=api.GetDevice(id)
                 if not device or type(device)=='number'or not device:is_on()then return 1,3 end
                 local rawMod=device:get_modulation();local reported=SR.getRadioModulation(id)
                 if rawMod~=reported then return 1,3 end
+                -- Some stock radio interfaces only expose commanded tuning.
+                -- Use that channel only when the SRS getter's method is absent.
+                if device.get_frequency==nil and type(device.get_commanded_frequency)=='function' then
+                    return device:get_commanded_frequency(),reported
+                end
                 return SR.getRadioFrequency(id),reported
             end)
+            if not good and type(SR.errorOnce)=='function' then
+                SR.errorOnce('AH-6L: unable to read '..r.name)
+            end
             if good and finite(hz)and hz>=r.freqMin and hz<=r.freqMax and(mod==0 or mod==1)then
                 r.freq=hz;r.modulation=mod
                 r.volume=state.master*state['monitor'..index]*state['knob'..index]

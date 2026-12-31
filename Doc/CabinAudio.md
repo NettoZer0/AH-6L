@@ -199,19 +199,22 @@ Engine sounds, airspeed-dependent wash and tail rotor buzz are independent.
 
 ## Headset warnings
 
-One headset horn repeats its original rising sweep while any warning is
-active. DCS loops the sound without added pauses. Overlapping warnings
-do not restart the sweep. The horn
-stops when the last warning clears or the CAUTION branch drops to 12 V
+One headset horn repeats its rising sweep while any of the three conditions
+below is active. DCS loops the sound without added pauses. Overlapping
+warnings do not restart the sweep. The horn stops when the last of these
+conditions clears or the CAUTION branch drops to 12 V
 or below. Check the panel or MFD to identify the cause. Lamp test,
 display brightness and the master radio switch do not command the sounds.
 
 | Warning | Trigger |
 |---|---|
 | Low rotor RPM | Below **98% Nr** when flight RPM is required. |
-| High rotor RPM | Above **105% Nr**, including during freewheeling. |
 | Engine out | N1 below 55% with GEN selected or flight RPM required. |
 | GEN OUT | Selector in **GEN** and generator offline. Moving to **STARTER** clears this cause immediately. |
+
+**High rotor RPM is visual only.** Above **105% Nr** the MFD shows
+**ROTOR RPM HIGH**. High Nr alone never sounds the horn, including during
+freewheeling. Engine out and GEN OUT can still sound at high Nr.
 
 Flight RPM is required above 6 ft AGL, or above 95% throttle once the
 rotor has run up. At minimum collective with default trim and GEN online,
@@ -228,7 +231,7 @@ flags, VIDS colours, governor reference and damage thresholds are separate.
 See [N2 governor trim and the rotor RPM warning check](GovernorControl.md#rotor-rpm-warning-check).
 Selecting STARTER during shutdown does not require pressing the starter
 button to silence GEN OUT. The generator light and MFD still indicate
-that the generator is offline. Other active warnings keep the horn sounding.
+that the generator is offline. Low Nr or engine out can keep the horn sounding.
 
 ## Integration and tests
 
@@ -275,5 +278,5 @@ amplitude with compensating gain applied throughout the speed range.
 The numerical and Lua tests cover simulated states, source selection and
 cleanup. They cannot establish audibility in DCS. Check both seats and door
 fits, helmet settings, radio intelligibility, cockpit re-entry, start and
-abort, generator breaker loss and restoration, and low/high RPM with the
-matched runtime before accepting the mix.
+abort, generator breaker loss and restoration, the low-RPM horn and the
+silent high-RPM indication with the matched runtime before accepting the mix.

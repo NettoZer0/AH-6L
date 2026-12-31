@@ -10,6 +10,27 @@ so buffered rows are saved. Preserve `Logs/AH6L_EFM_Debug.csv` before another
 capture can replace it; keep the matching unique `Logs/AH6L_Yaw_*.csv` files too.
 Use the normal/default DCS profile unless another profile is explicitly requested.
 
+## Flight model revision 25 checks
+
+- **Airspeed:** `cockpit_ias_kt` and `forward_ias_kt` use the positive
+  wind-relative body X velocity scaled by the square root of the density
+  ratio. The analog gauge and flight page share that idealized pitot source.
+  In still air, pure lateral, vertical and backward motion should give zero.
+  `efm_airspeed_kt` retains the full equivalent airspeed for envelope analysis.
+- **Quick stop and autorotation:** mark entry, peak Nr and power recovery.
+  Compare `n2_pct`, `nr_pct`, `mr_clutch` and `mr_engine_torque_ftlb` with
+  throttle and collective. Check for a genuine zero-torque interval when
+  Nr exceeds N2 and positive drive on pickup. If Nr exceeds 105%, check
+  for a visual alert only. If the horn sounds, note Nr and whether ENG OUT
+  or GEN OUT is active. See [governor checks](GovernorControl.md).
+- **Decelerating climb:** record weight, wind and starting airspeed. Establish
+  a 30° nose-up climb, mark the point where cyclic is held, then mark 40 kt,
+  the onset of pitch change and recovery. Compare stick, trim, actual cyclic,
+  pitch rate, thrust and the rotor and tail pitching moments. Repeat normal
+  turns and pitch reversals to check for excessive damping. The trial adds a
+  pitch-rate moment in oblique forward flow, strongest during transition.
+  It supplies no attitude hold. Its strength needs pilot evaluation.
+
 ## Appended engine-status block
 
 Both CSVs preserve their existing columns and append the same 491-column block,

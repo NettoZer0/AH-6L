@@ -27,17 +27,16 @@ function alerts.update()
         return
     end
     local required = flight:get() == 1
-    -- Use the MFD's unrounded Nr percentage. LIM_NR_* diagnostics use
-    -- different operating limits. Inhibit low Nr at normal ground idle.
+    -- High Nr is visual only. Use the MFD's unrounded low threshold
+    -- and inhibit the low-rotor horn at normal ground idle.
     local nr = rotor:get()
-    local valid = type(nr) == "number" and nr >= 0 and nr <= 200
-    local rotorWarning = valid and (nr > 105 or (required and nr < 98))
+    local lowRotor = required and type(nr) == "number" and nr >= 0 and nr < 98
     local genSelected = selected:get() == 1
     local engineWarning = engineOut:get() == 1 and (required or genSelected)
 
     -- STARTER deselects GEN even when the starter button is released.
     local genOut = genSelected and online:get() == 0
-    updateHorn(rotorWarning or engineWarning or genOut)
+    updateHorn(lowRotor or engineWarning or genOut)
 end
 
 return alerts

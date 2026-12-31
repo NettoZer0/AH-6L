@@ -17,6 +17,9 @@ class RadioMenuChecks(unittest.TestCase):
     def test_radio_controls_and_df_audio(self):
         self.run_lua('radio_controls_tests.lua')
 
+    def test_srs_radio_export(self):
+        self.run_lua('srs_export_tests.lua')
+
     def run_lua(self, name):
         lua = os.environ.get('AH6L_TEST_LUA') or next(
             (p for binary in ('lua5.1', 'luajit', 'lua') if (p := shutil.which(binary))), None)
@@ -32,6 +35,7 @@ class RadioMenuChecks(unittest.TestCase):
 
     def test_runtime_and_documented_ai_voice_boundary(self):
         runtime = json.loads((ROOT/'Build/runtime.json').read_text(encoding='utf-8'))['files']
+        self.assertIn('SRS/autoload.lua', runtime)
         self.assertIn('Cockpit/Scripts/Radios/Stock/bindings.lua', runtime)
         self.assertIn('Input/keyboard/default.lua', runtime)
         docs = (ROOT/'Doc/Communications.md').read_text(encoding='utf-8')

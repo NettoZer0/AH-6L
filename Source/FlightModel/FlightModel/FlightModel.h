@@ -3,7 +3,7 @@
 // Sole active AH-6L flight model: the accepted former Experimental r12 route.
 // Keep its engine -> substepped aero/drivetrain evaluation order unchanged.
 namespace FlightModel {
-constexpr int PhysicsRevision=24; // H2 low-speed wake-curvature flight trial
+constexpr int PhysicsRevision=25; // Forward pitot, N2 governor and transition pitch damping trial
 constexpr int LegacyProfileId=1; // Fixed identifier for existing CSV consumers.
 template<class EngineModel,class AeroModel>
 inline void advance(EngineModel& engine,AeroModel& aero,double dt,bool fuelFlow)

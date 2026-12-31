@@ -39,7 +39,7 @@ Never extract the module into the official DCS installation's aircraft folders.
 Open the [kneeboard](Doc/Kneeboard.md). **Page 1** is the quick start and
 shutdown card. **Page 2** covers setup and panel tests. **Page 3** keeps
 starter timing and abort actions together. At stable idle, turn to
-**page 4** for run-up and the aural warning check.
+**page 4** for run-up and the low-RPM horn check.
 
 For a normal battery start, leave **START PUMP OFF**. With BATT on, confirm
 the rotor area is clear and set the strobes to **NORM / BOTH**. Hold **Home**
@@ -149,12 +149,11 @@ rotor blades, wake flow, tail aerodynamics and engine/drivetrain loads.
 - **Working collective N2 governor trim:** hold either pilot/copilot switch or a
   keyboard/HOTAS binding (unassigned by default) to increase/decrease the governed-RPM
   reference; release to stop adjusting. Base reference **100%**, adjustment **96–107.5%** at
-  **2.5 percentage points per second**, with the existing **0–2-point collective
-  anticipation** retained. Adjustment requires a running, fuelled engine, throttle
-  above 95% and DC power. This changes governor demand, not shaft speed directly
-  or available engine power. The combined target is capped at 107.5%. With GEN
-  online and collective down, trim through both rotor RPM warning thresholds and
-  return to the **98–105% Nr** band before takeoff.
+  **2.5 percentage points per second**. Collective anticipates load through N1
+  demand while the N2 target follows the trim reference. Adjustment requires a
+  running, fuelled engine, throttle above 95% and DC power. With GEN online and
+  collective down, check the low-RPM horn below **98% Nr**, then trim back
+  toward **100% Nr** before takeoff.
   See [governor controls and model limits](Doc/GovernorControl.md).
 - **Operating-limit and exceedance tracking:** weight/altitude/temperature-based
   VNE, torque exposure, N1, turbine temperature and power-on/off rotor-speed checks.
@@ -224,7 +223,8 @@ blade-torsion/control-compliance research is not part of this model.
   settings, not safe RPM limits; see [damage policy](Doc/DamageModel.md).
 - **Sounds (very early WIP):** rotor/engine and rotor-loading cues, cockpit
   electrical, starter and light-off sounds, and [headset alerts](Doc/CabinAudio.md)
-  for engine out, low/high rotor RPM and generator loss.
+  for engine out, low rotor RPM and generator loss. High rotor RPM above
+  **105% Nr** has a visual indication only.
 - Configurable buffet camera shake and optional force-feedback rotor vibration.
 - Rotor presentation with stopped-blade droop, corrected running-blade coning and
   control-linked disc tilt. Visual animation is separate from aerodynamic blade

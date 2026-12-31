@@ -71,6 +71,24 @@ the menu in ICS does not create a radio transmitter or start microphone PTT.
   for this integration. This change adds a conventional default, not a new DCS
   compatibility claim or a replacement radio implementation.
 
+## SRS radio display
+
+SRS loads `SRS/autoload.lua` from the aircraft folder at mission start.
+SRS 2.5 reads the panel and radios through GameGUI's `Export` table.
+Older hosts can use the global export functions. No extra line in the
+user's `Export.lua` is needed for the aircraft.
+
+With the radio bus powered, check the ARC-186, ARC-182 and ARC-210 in the
+SRS overlay. Retune one radio and verify its frequency changes. Select it
+on the ICS panel and check master, monitor and radio volume. Use the SRS
+PTT binding for a voice check. The exporter leaves cockpit PTT forwarding
+and intercom hot mic off by default.
+
+If no radios appear, look for `AH-6L cockpit radio exporter registered` in
+`dcs.log`. Registration only confirms loading. An `AH-6L: unable to read`
+message identifies a panel/time or individual radio read failure. Loss of
+radio bus power or stale cockpit data also silences the export.
+
 ## Validation
 
 Offline tests exercise both actual input profiles, unchanged common-menu entries,

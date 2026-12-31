@@ -23,18 +23,24 @@ class GovernorChecks(unittest.TestCase):
         dispatch = fm.split('void ed_fm_set_command', 1)[1]
         self.assertLess(dispatch.index('governorCommand(command, value)'), dispatch.index('modf(value'))
 
-    def test_actual_lua_clickables_bindings_and_helper(self):
+    def run_lua(self, script):
         lua = os.environ.get('AH6L_TEST_LUA') or next(
             (p for name in ('lua5.1', 'luajit', 'lua') if (p := shutil.which(name))), None)
         if lua:
-            subprocess.run([lua, 'tests/governor_tests.lua'], cwd=ROOT, check=True)
+            subprocess.run([lua, script], cwd=ROOT, check=True)
         elif importlib.util.find_spec('lupa'):
             from lupa.lua51 import LuaRuntime
             runtime = LuaRuntime()
             runtime.globals().AH6L_TEST_ROOT = ROOT.as_posix()+'/'
-            runtime.execute((ROOT/'tests/governor_tests.lua').read_text())
+            runtime.execute((ROOT/script).read_text())
         else:
             self.skipTest('Install Lua 5.1/LuaJIT or optional lupa for governor wiring tests')
+
+    def test_actual_lua_clickables_bindings_and_helper(self):
+        self.run_lua('tests/governor_tests.lua')
+
+    def test_pitot_instruments(self):
+        self.run_lua('tests/pitot_tests.lua')
 
 
 if __name__ == '__main__':

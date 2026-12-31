@@ -10,7 +10,7 @@ stay unchanged.
 | 1 | Condensed checklist; cutoff-first cold start; hot-start avoidance; shutdown |
 | 2 | [Before start](../Cockpit/Textures/Avionics/AH6L_Before_Start.png): controls, battery, caution lights, GEN OUT horn and re-ignition test |
 | 3 | [Engine start](../Cockpit/Textures/Avionics/AH6L_Cold_Start.png): cranking, light-off, starter release and abort actions |
-| 4 | [Run-up & Aural Warning Check](../Cockpit/Textures/Avionics/AH6L_Run_Up.png): power, instruments, flight RPM and low/high rotor RPM warnings |
+| 4 | [Run-up & Rotor RPM Check](../Cockpit/Textures/Avionics/AH6L_Run_Up.png): power, instruments, flight RPM, low-RPM horn and visual high-RPM indication |
 | 5 | ARGUS 1: route, electrical/GPS power, initial target and map views |
 | 6 | ARGUS 2: menu chords, leg reset, TACAN band, zoom, PLAN and AUTO range |
 | 7 | ARGUS 3: ETA/ETE, NEXT/ROUTE time and automatic waypoint sequencing |
@@ -72,7 +72,7 @@ bring TOT down. Do not try to clear a hung start by opening farther.
 Cutoff preserves accumulated heat and damage. See the
 [engine start model](FuelAndEngine.md#starting-in-the-simulator).
 
-### Run-up & Aural Warning Check
+### Run-up & Rotor RPM Check
 
 1. At stable idle, select **GEN**. Verify GEN OUT clears. Switch on the
    inverter, attitude indicator and radio master. Set the altimeter,
@@ -82,14 +82,15 @@ Cutoff preserves accumulated heat and damage. See the
    for N2 and Nr to settle together near 100%. Check engine indications
    and confirm that transmission oil pressure has built up.
 3. With GEN online, hold **N2 DECREASE** until **Nr falls below 98%**.
-   Listen for the horn. Hold **INCREASE**: the horn should stop in the
-   **98–105%** band and sound again **above 105%**.
+   Listen for the horn. Hold **INCREASE** until the horn stops at **98% Nr**.
 4. Trim back toward **100% Nr**, release and let the needles settle.
    Use short taps. Releasing the switch holds the selected reference.
    Confirm the horn is quiet and investigate any remaining cautions
    before lifting collective. Engine out and GEN OUT use the
    [same horn](CabinAudio.md#headset-warnings).
 
+High rotor RPM is **visual only**. The MFD shows **ROTOR RPM HIGH** above
+**105% Nr**. There is no need to cross that threshold during run-up.
 The [governor guide](GovernorControl.md) covers bindings and response time.
 The SCAV AIR switch has no simulated effect. Page 1 includes shutdown.
 

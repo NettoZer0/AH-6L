@@ -73,8 +73,9 @@ simulate [automatic re-ignition](#automatic-re-ignition).
 ## Starting in the simulator
 
 For a complete battery start, use [kneeboard pages 2–4](Kneeboard.md#cold-start-and-ground-checks).
-They cover the three cockpit checks, starter timing, abort cues and the aural
-warning check for low and high rotor RPM. Page 1 keeps the quick start and shutdown checklist.
+They cover the three cockpit checks, starter timing, abort cues and the
+low-rotor RPM horn check. High rotor RPM has a visual indication only.
+Page 1 keeps the quick start and shutdown checklist.
 
 Use the [cutoff and idle-stop controls](ThrottleControls.md). Cold initialization
 sets cutoff. Confirm the rotor area is clear and set the [strobe lights](ExteriorLighting.md#controls)
@@ -156,9 +157,11 @@ Nominal torque conversion is **7.209 hp/psi**; maximum scheduled shaft power is
 approximately **577 hp**, before environmental and existing damage reductions.
 The schedule is not a guarantee of power in a particular flight condition.
 
-At low speed an estimated free-turbine torque correction increases available
-torque by up to 110% at stall, fading linearly to zero correction at 65% N2
-and blending out between 64% and 75% N1. The starting heat calculation uses
+At low gas flow an estimated free-turbine torque correction increases available
+torque by up to 110% at stall. The correction crosses zero at 65% N2 and
+reduces torque above that speed so idle gas flow can unload the turbine during
+overrun. The correction blends out between 64% and 75% N1. See
+[governor and freewheel behaviour](GovernorControl.md). The starting heat calculation uses
 the corresponding torque times shaft speed, blending into the retained running
 calibration. The existing N2 accessory drag, freewheel, reflected inertias,
 rotor brake and aerodynamic loads determine movement. No N1 switch starts the

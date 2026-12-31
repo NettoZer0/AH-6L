@@ -112,7 +112,7 @@
       "layout": "checklist",
       "group": "BATTERY START",
       "index": "3 / 3",
-      "title": "RUN-UP & AURAL WARNING CHECK",
+      "title": "RUN-UP & ROTOR RPM CHECK",
       "subtitle": "Keep the collective down. Watch Nr (main rotor) on the dual tach.",
       "next": "NEXT  /  ARGUS",
       "output": "AH6L_Run_Up.png",
@@ -136,12 +136,11 @@
           ["Engine instruments", "CHECK"],
           ["XMSN OIL PRESS lamp", "EXTINGUISHED"]
         ]},
-        {"id": "horn", "title": "LOW AND HIGH RPM WARNINGS   /   N2 GOVERNOR SWITCH", "rows": [
+        {"id": "horn", "title": "LOW RPM HORN CHECK   /   N2 GOVERNOR SWITCH", "rows": [
           ["DECREASE below 98% Nr", "HORN ON"],
-          ["INCREASE through 98–105% Nr", "HORN QUIET"],
-          ["Continue above 105% Nr", "HORN ON"],
-          ["DECREASE toward 100% Nr", "RELEASE AND LET Nr SETTLE"],
-          ["Rotor horn", "QUIET"],
+          ["INCREASE to 98% Nr", "HORN QUIET"],
+          ["Trim toward 100% Nr", "RELEASE AND LET Nr SETTLE"],
+          ["High Nr (above 105%)", "VISUAL ONLY / NO HORN"],
           ["Cautions before lift", "CLEAR"]
         ]}
       ]

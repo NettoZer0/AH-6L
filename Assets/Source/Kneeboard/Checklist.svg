@@ -29,7 +29,7 @@
   <rect x="10" y="638" width="440" height="35" fill="#233C50" />
   <text x="30" y="663" font-size="21" font-weight="bold" fill="white">ENGINE RUN-UP</text>
   <text x="18" y="701" font-size="21">Throttle</text><text x="440" y="701" text-anchor="end" font-size="21">Full open</text>
-  <text x="18" y="729" font-size="21">Rotor / horn</text><text x="440" y="729" text-anchor="end" font-size="21">~100% NR / quiet</text>
+  <text x="18" y="729" font-size="21">Rotor / low RPM horn</text><text x="440" y="729" text-anchor="end" font-size="21">~100% NR / quiet</text>
   <text x="18" y="757" font-size="21">Altimeter</text><text x="440" y="757" text-anchor="end" font-size="21">Set</text>
   <text x="18" y="785" font-size="21">Avionics</text><text x="440" y="785" text-anchor="end" font-size="21">Set as required</text>
   <line x1="451" y1="93" x2="451" y2="803" stroke="#71869D" stroke-width="2" />

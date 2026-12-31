@@ -28,12 +28,12 @@ local function publish(frame)
     end
 end
 publish(Model.frame({})) -- initialize every %s source before page visibility
-local sources={dc='DC_Bus_Voltage',revision='FM_PHYSICS_REVISION',alt='ALT_10000',
+local sources={dc='DC_Bus_Voltage',revision='FM_PHYSICS_REVISION',alt='ALT_10000',ias='EFM_IAS_MPS',
     trq='ENGINE_TRQ',tot='ENGINE_TOT',n1='DBG_N1',n2='EFM_N2_RPM',nr='EFM_NR_RPM',
     main='MainFuelTank_lb',aft='AftFuelTank_lb',engOut='ENG_OUT_WARN',nrLow='LIM_NR_LOW',
     nrHigh='LIM_NR_HIGH',totMax='LIM_TOT_MAX',trqMax='LIM_TORQUE_MAX',n1High='LIM_N1_HIGH',
     vidsTrq='VIDS_TRQ',vidsTot='VIDS_TOT',vidsN2='VIDS_N2',vidsNr='VIDS_NR',vidsMode='VIDS_MODE'}
-local sensorNames={pitch='getPitch',roll='getRoll',ias='getIndicatedAirSpeed',heading='getMagneticHeading',
+local sensorNames={pitch='getPitch',roll='getRoll',heading='getMagneticHeading',
     vs='getVerticalVelocity',ralt='getRadarAltitude',baro='getBarometricAltitude'}
 local logTicks=0
 make_default_activity(1/30)

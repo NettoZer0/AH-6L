@@ -156,7 +156,6 @@ public:
     void* DBG_VT_X_FORCE = cockpitAPI.getParamHandle("DBG_VT_X_FORCE");
     void* DBG_TR_X_FORCE = cockpitAPI.getParamHandle("DBG_TR_X_FORCE");
     void* DBG_TOTAL_X_FORCE = cockpitAPI.getParamHandle("DBG_TOTAL_X_FORCE");
-    void* DBG_FORWARD_IAS_KT = cockpitAPI.getParamHandle("DBG_FORWARD_IAS_KT");
     void* DBG_PARASITE_X_FORCE = cockpitAPI.getParamHandle("DBG_PARASITE_X_FORCE");
     void* DBG_MR_FORCE_ROLL_MOMENT = cockpitAPI.getParamHandle("DBG_MR_FORCE_ROLL_MOMENT");
     void* DBG_MR_FORCE_YAW_MOMENT = cockpitAPI.getParamHandle("DBG_MR_FORCE_YAW_MOMENT");
@@ -271,6 +270,7 @@ public:
     {
         return OmegaE;
     }
+    bool isRotorDriven() const { return isClutchEngaged && mainRotorDriveTorque > 0; }
     const double getN2PCT()
     {
         return OmegaE / OmegaT * 100.0;

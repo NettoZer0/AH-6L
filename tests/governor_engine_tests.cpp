@@ -40,16 +40,20 @@ void governorEngineTests() {
     check(near(engine.getGovernorReference(), DefaultReference));
     check(near(engine.getGovernorTargetN2(), DefaultReference));
     controls.CollectiveInput=.4;
-    check(near(engine.getGovernorTargetN2(), DefaultReference+2));
+    for(int i=0;i<200;++i)tick();
+    const auto partPower=engine.getEngTorque();
+    check(near(engine.getGovernorTargetN2(), DefaultReference));
     controls.CollectiveInput=1;
-    check(near(engine.getGovernorTargetN2(), DefaultReference+2));
+    for(int i=0;i<200;++i)tick();
+    check(near(engine.getGovernorTargetN2(), DefaultReference) && engine.getEngTorque()>partPower);
     check(!engine.governorCommand(3000, 1));
     engine.governorCommand(PilotCommand, 1);
     for (int i=0; i<100; ++i) tick();
     const double trimmed=DefaultReference+1.5; // 0.6 s at 2.5 points/s
     check(near(engine.getGovernorReference(), trimmed));
     check(near(parameters["N2_GOV_REFERENCE_PCT"], trimmed));
-    check(near(parameters["N2_GOV_TARGET_PCT"], trimmed+2));
+    check(near(parameters["N2_GOV_TARGET_PCT"], engine.getGovernorTargetN2()));
+    check(engine.getGovernorTargetN2()>DefaultReference && engine.getGovernorTargetN2()<trimmed);
     engine.governorCommand(PilotCommand, 0); tick();
     check(near(engine.getGovernorReference(), trimmed));
     // Actual electrical power loss cancels a hold, not the retained reference.
@@ -89,7 +93,7 @@ void governorEngineTests() {
     hot(); engine.governorCommand(PilotCommand, 1);
     for (int i=0; i<1400; ++i) tick();
     check(near(engine.getGovernorReference(), MaximumReference));
-    check(near(engine.getGovernorTargetN2(), MaximumReference)); // anticipation cannot exceed the upper stop
+    check(engine.getGovernorTargetN2()<=MaximumReference && engine.getGovernorTargetN2()>MaximumReference-.001);
     engine.initHot(); tick(); check(near(engine.getGovernorReference(), DefaultReference));
     engine.governorCommand(PilotCommand, 1);
     damage.plannedComponentFailure("engine_core_failure"); tick();

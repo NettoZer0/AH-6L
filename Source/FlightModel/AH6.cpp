@@ -344,7 +344,7 @@ void ed_fm_simulate(double dt)
 		cockpitAPI.setParamNumber(P_ENG_OUT_WARN, (lowN1 || lowRotor) ? 1.0 : 0.0);
 	}
 	Lighting->updateFrame();
-	Limits->update(dt, *EFMdata, Aero->getMRomega(), Engine->getTorquePSI(), Engine->getTorqueLimitContinuousPSI(), Engine->getN1PCT(), Engine->getTOT(), Aero->getN2PCT());
+	Limits->update(dt, *EFMdata, Aero->getMRomega(), Engine->getTorquePSI(), Engine->getTorqueLimitContinuousPSI(), Engine->getN1PCT(), Engine->getTOT(), Aero->isRotorDriven());
 	Limits->updateDebug(*EFMdata, flightControls->CollectiveInput, flightControls->PedalInput, Engine->getFuelFlowLbHr(), Engine->getPowerDerateValue(), Engine->getTOT(), Engine->getN1PCT(),
 		Aero->getPitchDeg(), Aero->getRollDeg(), flightControls->pitchOutput, flightControls->rollOutput,
 		flightControls->PitchInput, flightControls->RollInput, flightControls->pitchTrim, flightControls->rollTrim);

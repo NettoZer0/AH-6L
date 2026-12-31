@@ -2,6 +2,7 @@
 // Focused numerical invariants; no simulator API or DLL loading.
 #include "FlightModel/FlightModel/Profiles/FullPackageMath.h"
 #include "FlightModel/FlightModel/SharedWakeCurvature.h"
+#include "FlightModel/FlightModel/RotorReaction.h"
 #include <iostream>
 #include <stdexcept>
 
@@ -23,6 +24,21 @@ void damageIntegrationTests();
 void oilPressureTests();
 void impactStateTests();
 void groundContactObserverTests();
+
+static void pitchDampingTests() {
+    auto moment=[](double speed,double inflow,double q,double thrust=3000.){
+        constexpr double tip=49.7419*13.675;
+        const double forward=speed*1852/(3600*.3048),mu=forward/tip;
+        return RotorReaction::pitchDamping(thrust,13.675,49.7419,q,mu,inflow,std::hypot(mu,inflow),
+                                            SharedWakeCurvature::lowSpeedGain(forward));
+    };
+    for(double rate:{-.5,.5}) {
+        require(moment(0,.05,rate)==0 && moment(5,.05,rate)==0 && moment(-30,.05,rate)==0);
+        require(moment(30,-.05,rate)==0 && moment(30,.05,rate,0)==0 && moment(30,.05,0)==0);
+        require(moment(25,.05,rate)*rate<0);
+        require(std::abs(moment(80,.02,rate))<.01*std::abs(moment(25,.05,rate)));
+    }
+}
 
 static void wakeCurvatureTests() {
     using namespace SharedWakeCurvature;
@@ -69,6 +85,7 @@ static void wakeCurvatureTests() {
 
 static void runTests() {
     wakeCurvatureTests();
+    pitchDampingTests();
     governorTests();
     governorEngineTests();
     electricSystemTests();

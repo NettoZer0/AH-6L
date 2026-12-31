@@ -13,7 +13,8 @@
 //
 // Results are exported as numeric parameters (0 = ok, 1 = exceeded) for Lua / gauges:
 //   LIM_VNE_KT         VNE for the current weight / altitude / temperature [kt IAS]
-//   LIM_IAS_KT         indicated airspeed used for the check [kt]
+//   LIM_IAS_KT         total equivalent airspeed used for the envelope check [kt]
+//   EFM_IAS_MPS        forward-facing pitot indication [m/s]
 //   LIM_VNE            IAS above VNE
 //   LIM_TORQUE_CONT    torque above the continuous limit
 //   LIM_TORQUE_5MIN    legacy channel: retired, always zero (not relabelled as 30 s)
@@ -31,6 +32,8 @@ private:
     EDPARAM cockpitAPI;
     void* P_VNE_KT = cockpitAPI.getParamHandle("LIM_VNE_KT");
     void* P_IAS_KT = cockpitAPI.getParamHandle("LIM_IAS_KT");
+    void* P_PITOT = cockpitAPI.getParamHandle("EFM_IAS_MPS");
+    void* P_FORWARD_KT = cockpitAPI.getParamHandle("DBG_FORWARD_IAS_KT");
     void* P_VNE = cockpitAPI.getParamHandle("LIM_VNE");
     void* P_TORQUE_CONT = cockpitAPI.getParamHandle("LIM_TORQUE_CONT");
     void* P_TORQUE_5MIN = cockpitAPI.getParamHandle("LIM_TORQUE_5MIN");
@@ -87,7 +90,7 @@ public:
     void init()
     {
         torqueExposure.reset();
-        for (void* p : {P_TORQUE_CONT, P_TORQUE_5MIN, P_TORQUE_MAX, P_TORQUE_30SEC, P_TORQUE_10SEC})
+        for (void* p : {P_PITOT, P_FORWARD_KT, P_TORQUE_CONT, P_TORQUE_5MIN, P_TORQUE_MAX, P_TORQUE_30SEC, P_TORQUE_10SEC})
             cockpitAPI.setParamNumber(p, 0.0);
     }
 
@@ -119,19 +122,23 @@ public:
         cockpitAPI.setParamNumber(P_DBG_TRIM_ROLL, trimRoll * 100.0);
     }
 
-    // rotorOmega [rad/s], torque [psi], torqueContLimit [psi], n1 [%], tot [C], n2 [%], rotor speed [%] for power on/off
-    void update(double dt, const EFMData& d, double rotorOmega, double torquePsi, double torqueContLimitPsi, double n1Pct, double totC, double n2Pct)
+    // Use actual forward torque transfer for the power-on envelope. Equal
+    // tach readings alone do not establish that the clutch carries load.
+    void update(double dt, const EFMData& d, double rotorOmega, double torquePsi, double torqueContLimitPsi, double n1Pct, double totC, bool rotorDriven)
     {
         double pressureAlt_ft = 145366.45 * (1.0 - pow(d.airPressure / 101325.0, 0.190284));
         double weight_lb = d.mass_kg * 2.20462;
-        double ias_kt = d.totalVelocity_MPS * sqrt(d.rho / EFMData::SEA_LEVEL_RHO_KGM3) * 1.94384;
+        // Ideal forward-facing pitot, low-Mach approximation. Body X already
+        // excludes wind. Keep the full velocity magnitude for envelope checks.
+        const double scale = std::isfinite(d.rho) && d.rho > 0 ? std::sqrt(d.rho / EFMData::SEA_LEVEL_RHO_KGM3) : 0;
+        const double pitot = std::isfinite(d.airspeed.x) && d.airspeed.x > 0 ? d.airspeed.x * scale : 0;
+        cockpitAPI.setParamNumber(P_PITOT, pitot);
+        cockpitAPI.setParamNumber(P_FORWARD_KT, pitot * 1.94384449);
+        const double ias_kt = d.totalVelocity_MPS * scale * 1.94384;
         double vne_kt = getVNE_kt(pressureAlt_ft, d.ambientTemp_C, weight_lb);
 
         // Placard note: for autorotation (rotor not driven by the engine) VNE is reduced by 22 kt, but not below 85 kt at 2000 lb
         // and up to 96 kt at 3100 lb (one knot more per 100 lb, taken from the placards).
-        // In this model N2 follows the rotor speed in autorotation, so N2 versus Nr can't tell. Use the engine instead: at idle gas producer speed
-        // with almost no torque the engine is not driving the rotor.
-        bool rotorDriven = !(n1Pct < 70.0 && torquePsi < 11.0);
         if (!rotorDriven && d.altitudeAGL_ft > 6.0)
         {
             double autoFloor = 85.0 + (weight_lb > 2000.0 ? std::ceil((weight_lb - 2000.0) / 100.0) : 0.0);
@@ -143,9 +150,8 @@ public:
         torqueExposure.update(dt,torquePsi);
 
         double rotorRpm = rotorOmega * 60.0 / (2.0 * M_PI);
-        double nrPct = rotorOmega / (475.0 * 2.0 * M_PI / 60.0) * 100.0;
         bool airborne = d.altitudeAGL_ft > 6.0;
-        bool powerOn = n1Pct >= 62.0 && n2Pct >= nrPct - 1.5;		// engine driving the rotor (clutch engaged)
+        bool powerOn = n1Pct >= 62.0 && rotorDriven;
         double nrMin = powerOn ? NR_ON_MIN_RPM : NR_OFF_MIN_RPM;
         double nrMax = powerOn ? NR_ON_MAX_RPM : NR_OFF_MAX_RPM;
         bool nrLow = airborne && n1Pct >= 62.0 && rotorRpm < nrMin;

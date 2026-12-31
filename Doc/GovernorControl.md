@@ -18,11 +18,10 @@ throttle. Let the dual tach settle. At the default setting expect roughly
 **99–100% Nr**. The separate throttle-idle setting remains about **64% N1**.
 
 1. Hold **DECREASE** until Nr falls below **98%** and the horn sounds.
-2. Hold **INCREASE**. The horn should stop in the **98–105%** band and
-   sound again above **105%**.
-3. Trim back down, allow the rotor to settle near **100% Nr** and confirm
-   the horn stops before lifting collective. Releasing the switch holds the
-   selected reference; it does not recenter the speed.
+2. Hold **INCREASE**. The low-RPM horn should stop as Nr reaches **98%**.
+3. Trim toward **100% Nr**, release the switch and let the needles settle.
+   Releasing the switch holds the selected reference. Check for any remaining
+   cautions before lifting collective.
 
 Use short taps for fine adjustments. A 0.2-second tap changes the reference
 by half a percentage point. Allow Nr to settle before correcting again.
@@ -38,11 +37,13 @@ the [same horn](CabinAudio.md).
   4.6 seconds to traverse the full range. Actual rotor response varies with
   load. These are provisional simulation settings; the aircraft's trim
   motor rate and real operating limits have not been established here.
-- The existing collective anticipation remains: **0–2 percentage points** are added
-  to the base reference as collective rises from zero to 40% travel. The
-  combined target is capped at **107.5%** to avoid stacking extra demand
-  on top of the high-RPM check. The trim-stop numbers
-  are not a guarantee of indicated N2, rotor RPM or safe flight conditions.
+- Raising collective increases the scheduled N1 demand. The N2 target follows
+  the pilot's trim reference with a provisional 0.65 s time constant. This
+  replaces the previous sustained increase of up to two points with collective.
+- The governor senses turbine speed (N2), its filtered rate of change and
+  accumulated speed error. The accumulated correction decays and is bounded
+  to limit overshoot after a large load change. Running N1 changes at up to
+  30 percentage points per second above idle. These are trial settings.
 - To limit run-up overshoot at or below 6 ft AGL, the N1 command ceiling
   rises from 90% at minimum collective to the usual 106% at 20% travel.
 - The switch changes the existing governor's N1 demand. It does **not** directly
@@ -51,14 +52,28 @@ the [same horn](CabinAudio.md).
 - Invalid inputs and invalid/nonpositive simulation steps or steps over 0.25 s
   cancel held commands without moving the reference.
 
-For diagnostics, the FM publishes `N2_GOV_REFERENCE_PCT` (base) and
-`N2_GOV_TARGET_PCT` (including collective anticipation). Neither is measured RPM.
+For diagnostics, the FM publishes `N2_GOV_REFERENCE_PCT` (selected trim) and
+`N2_GOV_TARGET_PCT` (filtered demand). Neither is measured RPM.
+
+## Quick stops and autorotation
+
+When airflow drives the rotor faster than the power turbine, the freewheel
+opens and transmitted torque falls to zero. At flight throttle, N2 can rise
+briefly before settling back toward trim while Nr remains higher. At idle,
+N2 can fall well below Nr. Positive drive resumes when the turbine catches up.
+If the engine still supplies positive drive torque, the two speeds can stay
+together throughout a mild deceleration.
+
+The governor cannot brake a freewheeling rotor. Watch the Nr needle even
+when N2 is on target. Above **105% Nr** the MFD shows **ROTOR RPM HIGH**
+without sounding the horn. The separate power-on and autorotation limits
+use clutch torque transfer to identify drive.
 
 ## Verification boundary
 
 `py -3 -B Build/build.py --tests-only` runs pure trim tests plus the actual
-engine/electrical headers and a coupled ground run-up, trim sweep and recovery
-with cockpit API calls mocked. Public Python/Lua tests
+engine/electrical headers, coupled ground run-up, trim sweep, prescribed
+unload, throttle rollback and pickup with cockpit API calls mocked. Public Python/Lua tests
 exercise the command registry, both clickables, input profiles, routing, releases,
 overlapping bindings and collective connector updates. These checks do not load
 DCS or establish native click delivery, switch animation/direction, flight

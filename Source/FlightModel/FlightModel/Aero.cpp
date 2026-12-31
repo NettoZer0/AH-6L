@@ -716,7 +716,11 @@ void AH6LAero::MainRotorModule()
 		mainRotorDriveTorque, iS, p_EFMdata->time > 0.25);
 	LMR = reaction.roll;
 	NMR = -reaction.yaw;
-	MMR = 0.0; // articulated rotor: no direct pitch spring moment in this model
+	// Preserve the hover response. Positive LambdaMR is upflow; only
+	// downward through-disk flow contributes to this pitch-rate term.
+	const double transition = SharedWakeCurvature::lowSpeedGain(MuXS * OmegaT * RMR);
+	MMR = guard.invalid || p_EFMdata->time <= .25 ? 0 :
+		RotorReaction::pitchDamping(TA * guard.scale, RMR, OmegaT, q, MuXS, -LambdaMR, MuTOT, transition);
 	mainRotorHubPitchMoment = MMR;
 	cockpitAPI.setParamNumber(DBG_SHAFT_REACTION_TARGET, reaction.target);
 	cockpitAPI.setParamNumber(DBG_SHAFT_REACTION_EMBEDDED, reaction.embedded);
@@ -780,7 +784,7 @@ void AH6LAero::MainRotorModule()
 		Vec3 mrMoment;
 		mrMoment.x = LMR * Convert::lbft_to_Nm;
 		mrMoment.y = -NMR * Convert::lbft_to_Nm;
-		mrMoment.z = limit(MMR, -5000.0, 5000.0) * Convert::lbft_to_Nm;
+		mrMoment.z = MMR * Convert::lbft_to_Nm;
 		aeroMoments.push_back(mrMoment);
 	}
 }
@@ -1021,7 +1025,6 @@ void AH6LAero::TailRotorModule()
 	const double totalRollMoment = bladeMomentAverageRoll + LMR + horizontalTailRollMoment + verticalTailRollMoment + tailRotorRollMoment;
 	const double totalYawMoment = bladeForceYawMomentAverage - NMR + horizontalTailYawMoment + verticalTailYawMoment + tailRotorYawMoment + fuselageYawMoment;
 	const double yawEquilibriumMoment = -NMR + verticalTailYawMoment + tailRotorYawMoment + fuselageYawStaticMoment;
-	const double forwardIasKt = abs(VXB) * sqrt(p_EFMdata->rho / EFMData::SEA_LEVEL_RHO_KGM3) * Convert::feetToMeter * 1.94384;
 	const double totalXForce = bladeForceAverageX + fuselageXForce + exposedParasiteXForce + horizontalTailXForce + verticalTailXForce + XTR;
 	cockpitAPI.setParamNumber(DBG_TR_PITCH_MOMENT, tailRotorPitchMoment);
 	cockpitAPI.setParamNumber(DBG_TOTAL_PITCH_MOMENT, totalPitchMoment);
@@ -1032,7 +1035,6 @@ void AH6LAero::TailRotorModule()
 	cockpitAPI.setParamNumber(DBG_YAW_EQUILIBRIUM_MOMENT, yawEquilibriumMoment);
 	cockpitAPI.setParamNumber(DBG_TR_X_FORCE, XTR);
 	cockpitAPI.setParamNumber(DBG_TOTAL_X_FORCE, totalXForce);
-	cockpitAPI.setParamNumber(DBG_FORWARD_IAS_KT, forwardIasKt);
 }
 
 // TR torque is included via QTRfiltered. todo: tune inertias/ratios

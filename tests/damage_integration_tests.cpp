@@ -210,7 +210,7 @@ void fuelFunctionalIntegrationTests() {
     }
     for(int reset=0;reset<3;++reset) {
         AircraftFixture fixture;ed_fm_set_internal_fuel(100);ed_fm_set_external_fuel(2,10,0,0,0);
-        Limits->update(31,*EFMdata,50,80,59,106,700,100);
+        Limits->update(31,*EFMdata,50,80,59,106,700,true);
         requireDamage(MockCockpit::parameters["LIM_TORQUE_30SEC"]==1&&MockCockpit::parameters["LIM_TORQUE_10SEC"]==1,"Higher band consumes both consecutive allowances");
         if(reset==0)ed_fm_cold_start();else if(reset==1)ed_fm_hot_start();else ed_fm_hot_start_in_air();
         requireDamage(MockCockpit::parameters["LIM_TORQUE_MAX"]==0&&MockCockpit::parameters["LIM_TORQUE_30SEC"]==0&&MockCockpit::parameters["LIM_TORQUE_10SEC"]==0,"Mission initialization clears exposure and published torque flags");
@@ -223,7 +223,7 @@ void fuelFunctionalIntegrationTests() {
             requireDamage(x==0&&y==0&&z==0&&ix==0&&iy==0&&iz==0,"Mass callback initializes aggregate position/inertia outputs");total+=mass;
         }
         requireDamage(close(total,110),"Initialization queues fuel once, not prior transaction history");
-        Limits->update(1,*EFMdata,50,81,59,106,700,100);
+        Limits->update(1,*EFMdata,50,81,59,106,700,true);
         requireDamage(MockCockpit::parameters["LIM_TORQUE_MAX"]==1&&MockCockpit::parameters["LIM_TORQUE_5MIN"]==0,"Maximum warning is immediate and retired channel remains zero");
     }
     {
@@ -269,6 +269,126 @@ void fuelFunctionalIntegrationTests() {
     }
     std::cout << "PASS: actual fuel feed controls, AFT routing/residual/venting, mass conservation, invalid inputs, lifecycle and packed pump ordering\n";
 }
+void forwardPitotTests() {
+    AircraftFixture fixture;
+    auto& p=MockCockpit::parameters;
+    auto sample=[&](double vx,double vy,double vz,double windX,double expected){
+        ed_fm_set_current_state_body_axis(0,0,0,vx,vy,vz,windX,0,0,0,0,0,0,0,0,0,0,0,0,0);
+        ed_fm_simulate(.006);
+        requireDamage(std::abs(p.at("EFM_IAS_MPS")-expected)<1e-8 &&
+                      std::abs(p.at("DBG_FORWARD_IAS_KT")-expected*3600/1852)<1e-5,
+                      "Both pitot channels measure forward air-relative speed");
+    };
+    sample(0,0,20,0,0);
+    requireDamage(p.at("LIM_IAS_KT")>38,"Crossflow remains in the envelope check");
+    sample(0,-12,0,0,0);
+    sample(-20,0,0,0,0);
+    sample(8,0,0,12,0);
+    sample(0,0,0,-12,12);
+    sample(25,10,-20,5,20);
+    EFMdata->setAtmosphere(1500,278,340,1.225*.81,85000);
+    sample(25,10,-20,5,18);
+    ed_fm_cold_start();
+    requireDamage(p.at("EFM_IAS_MPS")==0,"Reset the pitot on a new aircraft");
+    std::cout<<"PASS: forward pitot, reverse, crossflow, vertical motion, wind, density and reset\n";
+}
+
+void governorOverrunTests() {
+    // Prescribed body flow through the real engine, blades and both shafts.
+    // This isolates a rapid unload; the trajectory is not a DCS flight replay.
+    for(double dt:{.006,.01,.02}) for(bool idle:{false,true}) {
+        AircraftFixture fixture;
+        auto& p=MockCockpit::parameters;
+        ed_fm_set_internal_fuel(120);
+        ed_fm_hot_start_in_air();
+        EFMdata->altitudeMSL=200;
+        double freeTime=0, peakN2=0, peakNr=0, minNr=120;
+        for(int i=0;i*dt<13;++i) {
+            const double t=i*dt-6;
+            const double unload=std::clamp(t/.5,0.,1.)*std::clamp((3-t)/.5,0.,1.);
+            double forward=(65-45*std::clamp(t/4,0.,1.))*1852/3600;
+            double upflow=10*unload;
+            flightControls->CollectiveInput=.55-.32*unload;
+            if(idle){
+                const double entry=std::clamp(t,0.,1.);
+                forward=50.*1852/3600;
+                upflow=10*entry;
+                flightControls->CollectiveInput=.55-.43*entry;
+                if(t>=0)Engine->throttleInput=0;
+            }
+            ed_fm_set_current_state_body_axis(0,0,0,forward,-upflow,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);
+            Aero->aeroForces.clear();Aero->aeroMoments.clear();
+            ed_fm_simulate(dt);
+            if(t<0)continue;
+            const double n2=p.at("EFM_N2_RPM"), nr=p.at("EFM_NR_RPM");
+            peakN2=std::max(peakN2,n2);peakNr=std::max(peakNr,nr);minNr=std::min(minNr,nr);
+            requireDamage(std::abs(n2-Aero->getN2PCT())<1e-8 && std::abs(nr-Aero->getMRomega()*100/OmegaT)<1e-8,
+                          "Both tachs track the integrated shafts");
+            requireDamage(p.at("EXP_NUM_SPEED_GUARD")==0 && p.at("DBG_CLUTCH_TRANSFER_TORQUE")>=0 &&
+                          std::abs(p.at("EXP_NUM_ENGINE_RESIDUAL"))<1e-6 && std::abs(p.at("EXP_NUM_ROTOR_RESIDUAL"))<1e-6,
+                          "Shaft impulse balance without reverse torque or RPM guard");
+            if(nr>n2+.5) {
+                requireDamage(!Aero->isRotorDriven() && p.at("XMSN_DRIVE_STATE")==2 &&
+                              p.at("DBG_CLUTCH_TRANSFER_TORQUE")==0,"Overrunning rotor transmits zero torque");
+                freeTime+=dt;
+            }
+        }
+        const double n2=p.at("EFM_N2_RPM"), nr=p.at("EFM_NR_RPM");
+        if(idle) {
+            requireDamage(freeTime>4 && Engine->getN1PCT()==64 && nr>95 && n2<90 && !Aero->isRotorDriven(),
+                          "Throttle rollback lets N2 decay independently during sustained upflow");
+        } else {
+            requireDamage(freeTime>1 && peakN2<102 && peakNr>102 && peakNr<105 && minNr>98,
+                          "Moderate unload permits a rotor overspeed relative to governed N2 and smooth recovery");
+            requireDamage(Aero->isRotorDriven() && std::abs(nr-n2)<1e-8 && std::abs(n2-100)<.5,
+                          "Positive drive resumes after catch-up and settles near trim");
+        }
+    }
+    std::cout<<"PASS: coupled unload, freewheel, pickup, throttle rollback and shaft balances at three frame rates\n";
+}
+
+void climbTransitionTests() {
+    // Longitudinal approximation only. Use the frame-average DCS forces and
+    // moments with the fixture mass/inertia; constrain lateral motion and yaw.
+    // Trim at 60 kt, then hold cyclic as the aircraft slows in a 30 deg climb.
+    for(double dt:{.006,.01}) {
+        AircraftFixture fixture;
+        ed_fm_set_internal_fuel(120);
+        ed_fm_hot_start_in_air();
+        EFMdata->altitudeMSL=500;
+        const auto& p=MockCockpit::parameters;
+        constexpr double knot=1852./3600;
+        double theta=M_PI/6, q=0, qDot=0, u=60*knot, w=0, ax=0, az=0, cyclic=0;
+        bool crossed40=false;
+        for(int i=0;i*dt<14 && u>20*knot;++i){
+            const double t=i*dt-8;
+            flightControls->CollectiveInput=.52;
+            flightControls->PitchInput=cyclic;
+            ed_fm_set_current_state_body_axis(ax,-az,0,u,-w,0,0,0,0,0,0,qDot,0,0,q,0,theta,0,0,0);
+            Aero->aeroForces.clear();Aero->aeroMoments.clear();
+            ed_fm_simulate(dt);
+            const double moment=p.at("EXP_NUM_MZ");
+            const double damping=p.at("DBG_MR_HUB_PITCH_MOMENT");
+            requireDamage(damping*q<=0 && (q!=0 || damping==0),"Pitch damping is passive with no static trim bias");
+            ax=p.at("EXP_NUM_FX")/EFMdata->mass_kg-9.80665*std::sin(theta)-q*w;
+            az=-p.at("EXP_NUM_FY")/EFMdata->mass_kg+9.80665*std::cos(theta)+q*u;
+            if(t<0){
+                if(t>-7)cyclic+=dt*moment*.00008;
+                continue;
+            }
+            if(!crossed40 && u<=40*knot){
+                crossed40=true;
+                requireDamage(std::abs(theta-M_PI/6)<4*Convert::degToRad,"Hold climb attitude through 40 kt");
+            }
+            qDot=moment/EFMdata->inertia.z;
+            u+=ax*dt;w+=az*dt;q+=qDot*dt;theta+=q*dt;
+        }
+        requireDamage(crossed40 && u<=20*knot && theta>23*Convert::degToRad && q<0 && q>-8*Convert::degToRad,
+                      "Gradual pitch reduction approaching translational lift loss");
+    }
+    std::cout<<"PASS: fixed-cyclic 60 to 20 kt climb transition (longitudinal approximation only)\n";
+}
+
 void governorPreflightTests() {
     AircraftFixture fixture;
     auto& p=MockCockpit::parameters;
@@ -300,12 +420,12 @@ void governorPreflightTests() {
     requireDamage(p["EFM_NR_RPM"]==100 && p["EFM_N2_RPM"]==100,"Hot spawn seeds both tachs before the first solve");
     for(int i=0;i<1200;++i) {
         const double nr=step();
-        requireDamage(nr>98 && nr<105,"Default minimum-collective governor stays clear of both horn thresholds");
+        requireDamage(nr>98 && nr<105,"Default minimum-collective governor stays inside the MFD rotor RPM band");
     }
     requireDamage(trim(N2Governor::PilotCommand,-1,160,96)<98,"Pilot can reach low Nr on the ground");
     requireDamage(trim(N2Governor::CopilotCommand,1,460,107.5)>105,"Copilot can reach high Nr on the ground");
     const double restored=trim(N2Governor::PilotCommand,-1,300,100);
-    requireDamage(restored>98 && restored<105,"Returning to the default clears the rotor horn");
+    requireDamage(restored>98 && restored<105,"Returning to the default clears the high Nr indication");
     throttle(0);
     for(int i=0;i<5000;++i)step();
     requireDamage(Engine->getN1PCT()==64 && p["EFM_NR_RPM"]<70,"Preserve low-throttle engine idle");
@@ -885,6 +1005,9 @@ void damageIntegrationTests() {
     finCruiseIncidenceTests();
     fuelFunctionalIntegrationTests();
     governorPreflightTests();
+    forwardPitotTests();
+    governorOverrunTests();
+    climbTransitionTests();
     panelTestIntegrationTests();
     startupIntegrationTests();
     fuelLeakIntegrationTests();

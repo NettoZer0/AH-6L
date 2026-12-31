@@ -127,6 +127,7 @@ private:
 
     double r13RateDt=.006;
     N2Governor::Trim governorTrim;
+    N2Governor::Feedback governor;
     double N1Cmd = 100.0;// target N1 before delta limit
     double N1rate = 15.0;
     double N1_PCT = 100.0;// current N1 speed [%] (gas producer speed)
@@ -163,6 +164,7 @@ public:
         engineState = ENG_Off;
         publishStart(false,false);
         governorTrim.reset();
+        governor.reset();
         throttleInput = -1;
         N1_PCT = 0.0;
         N1Cmd = 0.0;
@@ -184,6 +186,7 @@ public:
         engineState = ENG_Running;
         publishStart(false,false);
         governorTrim.reset();
+        governor.reset();
         throttleInput = 1;
         N1_PCT = 75.0;
         N1Cmd = 75.0;
@@ -208,10 +211,7 @@ public:
     }
     bool governorCommand(int command, double value) { return governorTrim.command(command, value); }
     double getGovernorReference() const { return governorTrim.reference(); }
-    double getGovernorTargetN2() const {
-        const double anticipation = LinInterp(p_flightControl->CollectiveInput, 0.0, 0.4, 0.0, 2.0);
-        return std::min(N2Governor::MaximumReference, governorTrim.reference() + anticipation);
-    }
+    double getGovernorTargetN2() const { return governor.target(); }
     double getTOT()
     {
         return turbineOutletTemp;
@@ -305,8 +305,8 @@ public:
         governorTrim.advance(frameTime, engineState == ENG_Running && effectiveFuel &&
             throttleInput > .95 && std::isfinite(throttleInput) && p_ElectricSystem->getEquipmentVoltage(Electrical::Equipment::Governor) > 18.0);
         cockpitAPI.setParamNumber(N2_GOV_REFERENCE, getGovernorReference());
-        cockpitAPI.setParamNumber(N2_GOV_TARGET, getGovernorTargetN2());
         r13RateDt=frameTime;
+        if (engineState != ENG_Running) governor.reset();
         const double coastRate=std::clamp(.025*std::pow(N1_PCT,1.5),.75,12.0);
         switch (engineState)
         {
@@ -342,20 +342,18 @@ public:
         }       
         case ENG_Running:
         {
-            //---------- Engine governor ------------------------------------------------------------
-            // modulates engine speed based on torque needed to keep rotor speed constant
-
             const double collective = p_flightControl->CollectiveInput;
-            const double N1Target = LinInterp(collective, 0.0, 1.0, 75.0, 102.0);
-            const double N2error = getGovernorTargetN2() - currentN2;
-            N1Cmd = N1Target + 3.0 * N2error;
+            double ceiling = ENG_RPM_IDLE_PCT + std::max(0.0,safeThrottle) * (ENG_RPM_MAX_LIMIT_PCT - ENG_RPM_IDLE_PCT);
             // At flat pitch a large run-up error can demand full engine power
-            // and carry the rotor past the high horn before N1 can spool down.
+            // and carry Nr above 105% before N1 can spool down.
             if (p_EFMdata->altitudeAGL_ft <= 6.0)
-                N1Cmd = std::min(N1Cmd, LinInterp(collective, 0.0, 0.2, 90.0, ENG_RPM_MAX_LIMIT_PCT));
-            N1Cmd = limit(N1Cmd, ENG_RPM_IDLE_PCT, ENG_RPM_IDLE_PCT + std::max(0.0,safeThrottle) * (ENG_RPM_MAX_LIMIT_PCT - ENG_RPM_IDLE_PCT));
-
-            N1rate = limit(abs(N1_PCT - N1Cmd) * 1.5, 0.25, 15);//non-linear change rate
+                ceiling = std::min(ceiling, LinInterp(collective, 0.0, 0.2, 90.0, ENG_RPM_MAX_LIMIT_PCT));
+            // Collective anticipates load through N1, without raising the
+            // sustained N2 reference above the pilot's selected speed.
+            N1Cmd = governor.demand(frameTime, currentN2, getGovernorReference(),
+                LinInterp(collective, 0.0, 1.0, 75.0, 102.0), ENG_RPM_IDLE_PCT, ceiling);
+            // Provisional spool response, in percentage points per second.
+            N1rate = limit(std::abs(N1_PCT - N1Cmd) * 4.0, 0.25, 30.0);
             if(N1_PCT<ENG_RPM_IDLE_PCT) N1rate=std::min(N1rate,IDLE_ACCEL_PCT_S);
              //-----------------------------------------------------------------------------------
 
@@ -366,6 +364,7 @@ public:
         }
 
 
+        cockpitAPI.setParamNumber(N2_GOV_TARGET, getGovernorTargetN2());
         N1Cmd = limit(N1Cmd, 0.0, ENG_RPM_MAX_LIMIT_PCT);
         #if R13_ENGINE_TIME
         N1_PCT = R13Physics::approach(N1_PCT, N1Cmd, N1rate, r13RateDt);
@@ -391,8 +390,9 @@ public:
         EnginePower_HP = std::max(0.0, EnginePower_HP-p_ElectricSystem->getGeneratorShaftWatts()/745.699872);
         // The schedule is expressed at reference speed. A slow free turbine
         // develops more torque but delivers less power (zero at standstill).
-        // Fade out the estimated stall correction before governed operation.
-        const double slow=std::clamp(1-currentN2/65,0.0,1.0);
+        // Continue the low-flow torque slope above 65% N2. Otherwise even
+        // idle gas flow can drive the unloaded turbine past governed speed.
+        const double slow=std::clamp(1-currentN2/65,-1.0/1.1,1.0);
         const double idle=std::clamp((75-N1_PCT)/11,0.0,1.0);
         if(engineState==ENG_Ignition) EnginePower_HP*=std::min(1.0,startDelivery);
         const double torqueHp=EnginePower_HP*(1+1.1*slow*idle);

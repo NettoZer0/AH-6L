@@ -124,8 +124,13 @@ assert(horn.starts==1,"Changing causes must not interrupt the loop")
 params.ELEC_GENERATOR_ONLINE=1
 check(3,false,"Stop immediately on last warning clear")
 params.EFM_NR_RPM=106
-check(80,true,"High Nr alone")
+check(80,false,"High Nr alone is visual only")
+assert(horn.starts==1,"High Nr must not restart the horn")
+params.ENG_OUT_WARN=1
+check(3,true,"Engine out still sounds at high Nr")
 assert(horn.starts==2,"New warning after silence starts one new loop")
+params.ELEC_GENERATOR_ONLINE,params.ENG_OUT_WARN=0,0
+check(3,true,"GEN OUT still sounds at high Nr")
 params.ELEC_CB_CAUTION_OPEN=1
 check(25,false,"Caution breaker isolates the horn")
 params.ELEC_CB_CAUTION_OPEN,params.ELEC_CAUTION_VOLTAGE=0,12
@@ -138,7 +143,7 @@ check(1,true,"STARTER cannot mask engine out in flight")
 params.ENG_OUT_WARN,params.EFM_NR_RPM=0,97
 check(1,true,"STARTER cannot mask low rotor RPM in flight")
 params.EFM_NR_RPM=106
-check(1,true,"STARTER cannot mask high rotor RPM")
+check(1,false,"Recovery from low to high Nr stops the horn immediately")
 params.EFM_NR_RPM=100
 check(1,false,"No remaining warning with STARTER selected")
 params.FLIGHT_RPM_REQUIRED=0
@@ -171,15 +176,17 @@ params.ENG_OUT_WARN=0
 local mfd=e.dofile(scripts.."TGP/flight_data.lua")
 params.FLIGHT_RPM_REQUIRED,params.ELEC_GENERATOR_ONLINE=1,1
 params.LIM_NR_HIGH,params.LIM_NR_LOW,params.EFM_N2_RPM=1,1,110
-for _,nr in ipairs({97.999,98,98.001,100,104.999,105,105.001,105,97,98,-1,201,0/0,math.huge}) do
+for _,nr in ipairs({97.999,98,98.001,100,104.999,105,105.001,112,105,97,98,-1,201,0/0,math.huge}) do
     params.EFM_NR_RPM=100
     check(1,false,"Reset between boundary cases")
     params.EFM_NR_RPM=nr
     local alert=mfd.frame({dc=24,revision=1,nr=nr,n2=110,nrHigh=1,nrLow=1}).ALERT
-    check(1,alert=="LOW ROTOR RPM" or alert=="ROTOR RPM HIGH","MFD comparison "..tostring(nr))
-    if nr==98 or nr==105 then assert(not horn.playing) end
+    local low=nr>=0 and nr<98
+    local high=nr>105 and nr<=200
+    assert((alert=="LOW ROTOR RPM")==low and (alert=="ROTOR RPM HIGH")==high,"MFD indication "..tostring(nr))
+    check(1,low,"Only low Nr sounds the rotor horn: "..tostring(nr))
 end
-print("PASS: one repeating horn, four causes, overlap, clearing, power and exact MFD boundaries")
+print("PASS: low Nr, engine and generator horn, overlap, power and visual-only high Nr")
 
 -- Observe real avionics updates, including the initial animation and spring return.
 local function expect(count, why, ticks, kind, ...)

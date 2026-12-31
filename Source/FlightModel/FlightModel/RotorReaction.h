@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cmath>
 
 // Fuselage/hinge-load representation. DCS body axes: X forward, Y up, Z right.
@@ -34,6 +35,20 @@ namespace RotorReaction
         result.residual = sx * (hingeRoll + result.roll)
                         + sy * (hingeYaw + result.yaw) - result.target;
         return result;
+    }
+
+    // Trial increment to the damping already produced by the blade forces.
+    // T*R [ft-lb] times reduced pitch rate. In longitudinal flow the weight
+    // is sin(2*skew)^4: strongest in oblique flow, small in fast cruise.
+    // The shape and gain are provisional, not measured stability derivatives.
+    inline double pitchDamping(double thrust, double radius, double referenceOmega, double q,
+                               double muX, double inflow, double muTotal, double transition)
+    {
+        if (!(thrust > 0 && muX > 0 && inflow > 0 && muTotal > 0 && transition > 0)) return 0;
+        const double skew = 2 * muX * inflow / (muTotal * muTotal);
+        const double weight = skew * skew;
+        const double moment = -4 * thrust * radius * (q / referenceOmega) * transition * weight * weight;
+        return std::isfinite(moment) ? std::clamp(moment, -5000., 5000.) : 0;
     }
 
     // Conventional r=-DCS omega_y. Negative Cnr dissipates energy for either sign.
