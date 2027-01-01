@@ -123,29 +123,46 @@ void damagePolicyIntegrationTests() {
     // not a promise of hover performance or a coupled flight/drivetrain test.
     for (int i=0; i<60000; ++i) {
         data.update(.01); engine.update(.01,true,90);
-        damage.updateRotorOverspeed(.01,100);
+        damage.updateShaftOverspeed(.01,100,90,0);
     }
     check(near(engine.getN1PCT(),106));
     check(damage.engineAbuseState().speedWear==0);
     check(damage.engineAbuseState().thermalWear==0);
     check(damage.componentState().powerScale()==1);
     check(!damage.componentState().driveDisconnected());
-    for (int i=0; i<6500; ++i) damage.updateRotorOverspeed(.01,116);
-    check(near(damage.rotorOverspeedState().wear,.02));
+    // Autorotation: damage the weakest surviving attachment once. No
+    // transmission or engine wear from an independent rotor excursion.
+    for (int i=0; i<6000; ++i) damage.updateShaftOverspeed(.01,110,90,0);
+    check(near(damage.rotorOverspeedState().wear,.05));
     check(damage.isRepairNeeded() && !damage.componentState().driveDisconnected());
-    check(damage.componentState().powerScale()==1); // Fatigue index is not an engine power multiplier.
-    for (int i=0; i<49; ++i) damage.updateRotorOverspeed(.01,120);
-    check(!damage.componentState().driveDisconnected());
-    damage.updateRotorOverspeed(.01,120);
-    check(damage.rotorOverspeedState().failed() && damage.componentState().driveDisconnected());
-    check(!damage.componentState().engineOut() && damage.componentState().powerScale()==1);
+    damage.onAirframeDamage(70,.8);
+    for (int i=0; i<800; ++i) damage.updateShaftOverspeed(.01,120,90,0);
+    check(damage.rotorOverspeedState().failed() && !damage.componentState().driveDisconnected());
+    check(damage.componentState().powerScale()==1 && damage.componentState().driveOverspeedDamage()==0);
+    check(damage.elementIntegrity[70]==0 && near(damage.mainRotorIntegrity(),.8));
+    int cell=-1;
+    for (int c=70;c<=72;++c) check(damage.popSeparationStructureDamage(cell) && cell==c);
+    check(!damage.popSeparationStructureDamage(cell));
+    damage.onRepair();
+    check(damage.rotorOverspeedState().wear==0 && !damage.isRepairNeeded());
+    const double rated=ComponentFailures::Policy{}.takeoffTorque_Nm;
+    for (int i=0; i<310; ++i) damage.updateShaftOverspeed(.01,120,120,rated);
+    check(!damage.rotorOverspeedState().failed() && damage.componentState().driveDisconnected());
+    check(damage.componentState().driveOverspeedDamage()==1 && damage.componentState().driveDamage()==0);
+    check(damage.engineAbuseState().turbineWear>0 && !damage.componentState().engineOut());
     const auto free=ComponentFailures::driveStep(true,50,49,1000,-100,150,353,.01);
     check(!free.engaged && free.transmittedTorque==0 && free.rotorSpeed>0);
     damage.onRepair();
-    check(damage.rotorOverspeedState().wear==0 && !damage.isRepairNeeded());
+    check(damage.componentState().driveOverspeedDamage()==0 && !damage.isRepairNeeded());
+    // Unloaded power turbine after a disconnect: no invented rotor fatigue.
+    damage.plannedComponentFailure("main_drive_disconnect");
+    for (int i=0; i<900; ++i) damage.updateShaftOverspeed(.01,100,120,0);
+    check(damage.engineAbuseState().turbineWear==1 && damage.componentState().engineOut());
+    check(damage.rotorOverspeedState().wear==0 && damage.engineAbuseState().speedWear==0);
+    damage.onRepair();
     damage.setImmortal(true);
-    for (int i=0; i<100; ++i) damage.updateRotorOverspeed(.01,120);
-    check(!damage.componentState().driveDisconnected() && damage.rotorOverspeedState().wear==0);
+    for (int i=0; i<1000; ++i) damage.updateShaftOverspeed(.01,120,120,rated);
+    check(!damage.isRepairNeeded() && damage.engineAbuseState().turbineWear==0 && damage.rotorOverspeedState().wear==0);
     damage.setImmortal(false);
     damage.plannedComponentFailure("main_drive_disconnect");
     check(damage.componentState().driveDisconnected());

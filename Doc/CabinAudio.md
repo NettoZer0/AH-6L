@@ -65,8 +65,9 @@ level at 90%. It stops at fuel cutoff and is silent in either cockpit.
 The shared flame loop falls in level and pitch as the engine coasts down.
 
 The player aircraft keeps its cockpit sound hosts when the camera moves
-outside. With either door fit, the engine, drivetrain and rotor loops
-use a **−6 dB** player trim and a further **−5 dB** at the seats. The
+outside. Player, AI and remote aircraft share the same world sources and
+gain settings. With either door fit, the engine, drivetrain and rotor loops
+use a **−6 dB** trim and a further **−5 dB** on the direct seat paths. The
 power turbine and its reflection keep their additional **−3 dB** trim.
 The combustion swell at light-off also receives the seat reduction.
 The igniter, starter relay, electrical cues, switches, radios, warnings
@@ -257,13 +258,22 @@ and the buffet-only tag 5. Without blade telemetry it estimates emphasis
 from speed. Keep the FM and scripts together. Verify the new packet in
 DCS before accepting the mix, including transient buffet at low levels.
 
-An exterior aircraft that has never received an engine tag uses the same
-core loop and estimates the running layers from N1, fading them in from
-45% to 64%. RPM alone cannot establish combustion, starter engagement or
-light-off. This estimate omits the starter and ignition events. Once a
-valid tag arrives, even with all switches off, losing the feed silences
-the engine until it recovers. Recovery does not replay light-off.
-Remote aircraft still need a multiplayer listening check.
+In multiplayer replay, another player's AH-6L can have a running core
+but zero `fanRPM_1`. A sounder without a cockpit or a previous engine tag
+uses the reported rotor speed when positive. Without rotor speed or a
+valid packet, it estimates Nr from zero at 45% N1 to nominal at 75% N1.
+This drives both the blade loops and the power-turbine sound. It cannot
+reproduce rotor brake, autorotation or load changes from N1 alone. Local
+FM rotor speed, including a stopped rotor, takes precedence.
+
+AI and remote aircraft can supply the same ordinary power value in
+`turbPower_1` and `thrust_1`. Ignore that pair when decoding the FM
+packet, even if the number falls in a tag range. Without an engine tag
+the running layers fade in from 45% to 64% N1, omitting starter and ignition
+events. Once a valid engine tag arrives, even with all switches off,
+losing the feed silences the engine until it recovers. Recovery does not
+replay light-off. Compare the same camera angle and distance in a live
+multiplayer session as well as in replay.
 
 The sounder keeps live source gains below 3. DCS reported invalid gains
 for cabin sounds on the ground and for blade slap and wash at speed.

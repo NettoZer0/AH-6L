@@ -302,22 +302,27 @@ void ed_fm_simulate(double dt)
 	Engine->setOilCoolingRotorFraction(Aero->getMRomega()/OmegaT);
 	FlightModel::advance(*Engine,*Aero,dt,Fuel->isFuelFlow);
 // PROFILE_DISPATCH_END
+	double overspeedVibration = 0.0;
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
 	{
 		const auto& condition = damageModel->componentState();
+		const auto& rotor = damageModel->rotorOverspeedState();
+		overspeedVibration = rotor.vibration(Aero->getMRomega() / OmegaT * 100.0);
 		const char* names[] = {"AH6L_DMG_ENGINE_CORE", "AH6L_DMG_ENGINE_COMPARTMENT", "AH6L_DMG_POWER_SCALE",
 			"AH6L_DMG_OIL_FRACTION", "AH6L_DMG_ENGINE_OIL_SCALE", "AH6L_DMG_ENGINE_OUT",
 			"AH6L_DMG_DRIVE_DISCONNECTED", "AH6L_DMG_DRIVE_WEAR", "AH6L_DMG_LUBE_WEAR",
 			"AH6L_DMG_ENGINE_ABUSE", "AH6L_DMG_THERMAL_WEAR", "AH6L_DMG_N1_WEAR", "AH6L_DMG_TORQUE_EXPOSURE_S",
 			"AH6L_DMG_ROTOR_OVERSPEED_SCHEMA", "AH6L_DMG_ROTOR_OVERSPEED_WEAR", "AH6L_DMG_ROTOR_OVERSPEED_S",
-			"AH6L_DMG_ROTOR_CRITICAL_S", "AH6L_DMG_ROTOR_OVERSPEED_FAILED"};
+			"AH6L_DMG_ROTOR_CRITICAL_S", "AH6L_DMG_ROTOR_OVERSPEED_FAILED",
+			"AH6L_DMG_DRIVE_OVERSPEED_WEAR", "AH6L_DMG_N2_WEAR", "AH6L_DMG_ROTOR_VIBRATION"};
 		const double values[] = {condition.engineCoreIntegrity(), condition.engineCompartmentIntegrity(), condition.powerScale(),
 			condition.oilFraction(), condition.oilPressureScale(), condition.engineOut() ? 1.0 : 0.0,
 			condition.driveDisconnected() ? 1.0 : 0.0, condition.driveDamage(), condition.lubricationDamage(),
 			condition.engineAbuseDamage(), damageModel->engineAbuseState().thermalWear,
-			damageModel->engineAbuseState().speedWear, condition.takeoffExposure_s(), 1.0,
-			damageModel->rotorOverspeedState().wear, damageModel->rotorOverspeedState().exposure_s,
-			damageModel->rotorOverspeedState().critical_s, damageModel->rotorOverspeedState().failed() ? 1.0 : 0.0};
+			damageModel->engineAbuseState().speedWear, condition.takeoffExposure_s(), 2.0,
+			rotor.wear, rotor.exposure_s, rotor.critical_s, rotor.failed() ? 1.0 : 0.0,
+			condition.driveOverspeedDamage(), damageModel->engineAbuseState().turbineWear, overspeedVibration};
+		static_assert(sizeof(names)/sizeof(names[0]) == sizeof(values)/sizeof(values[0]));
 		for (std::size_t i = 0; i < sizeof(values)/sizeof(values[0]); ++i)
 			cockpitAPI.setParamNumber(cockpitAPI.getParamHandle(names[i]), values[i]);
 #if defined(AH6L_DAMAGE_CAUSES_CANDIDATE)
@@ -351,13 +356,13 @@ void ed_fm_simulate(double dt)
 
     updateBuffetAudio(dt);
     static void* cameraShakeStrength = cockpitAPI.getParamHandle("BUFFET_CAMERA_SHAKE_STRENGTH");
-    buffetCameraShake.update(buffetAudio.regime, cockpitAPI.getParamNumber(cameraShakeStrength));
+    buffetCameraShake.update(std::max(buffetAudio.regime, overspeedVibration), cockpitAPI.getParamNumber(cameraShakeStrength));
     static void* rotorVibrationStrength = cockpitAPI.getParamHandle("FFB_ROTOR_VIBRATION_STRENGTH");
     static void* rotorVibrationFrequency = cockpitAPI.getParamHandle("FFB_ROTOR_VIBRATION_FREQUENCY_MULTIPLIER");
     static void* rotorVibrationIntensity = cockpitAPI.getParamHandle("FFB_ROTOR_VIBRATION_INTENSITY_MULTIPLIER");
     rotorVibration.update(dt, Aero->getMRomega() * Convert::radSecToRPM,
         cockpitAPI.getParamNumber(rotorVibrationStrength),
-        cockpitAPI.getParamNumber(rotorVibrationFrequency), cockpitAPI.getParamNumber(rotorVibrationIntensity));
+        cockpitAPI.getParamNumber(rotorVibrationFrequency), cockpitAPI.getParamNumber(rotorVibrationIntensity) * (1.0 + overspeedVibration));
 
 }
 
@@ -816,7 +821,7 @@ double ed_fm_get_external_fuel()
 	return Fuel->getExternalFuel();
 }
 
-// Native cockpit/head shake follows the existing VRS/high-angle regime cue.
+// The camera strength option applies to both buffet and rotor fatigue.
 double ed_fm_get_shake_amplitude ()
 {
 	return buffetCameraShake.amplitude;

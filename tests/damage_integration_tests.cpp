@@ -293,6 +293,62 @@ void forwardPitotTests() {
     std::cout<<"PASS: forward pitot, reverse, crossflow, vertical motion, wind, density and reset\n";
 }
 
+void shaftOverspeedTests() {
+    // Run the actual shaft solver with prescribed engine torque and no
+    // aerodynamic loading, then observe the released rotor coasting faster
+    // than N2. This is a fixture, not a flight manoeuvre.
+    AircraftFixture fixture;
+    auto& p=MockCockpit::parameters;
+    EFMdata->deltaTime=.01;
+    for(int i=0; i<300 && Aero->getMRomega()<OmegaT*1.16; ++i)
+        Aero->RotorDegreeOfFreedom(3500);
+    const auto& rotor=damageModel->rotorOverspeedState();
+    const auto& drive=damageModel->componentState();
+    const auto& engine=damageModel->engineAbuseState();
+    requireDamage(Aero->isRotorDriven() && rotor.wear>0 && drive.driveOverspeedDamage()>0 &&
+                  engine.turbineWear>0 && drive.driveDamage()==0,"Coupled overspeed uses actual load and both speeds");
+    const double loaded=drive.driveOverspeedDamage(), turbine=engine.turbineWear, fatigue=rotor.wear;
+    for(int i=0;i<10;++i) Aero->RotorDegreeOfFreedom(-1000);
+    requireDamage(!Aero->isRotorDriven() && rotor.wear>fatigue && drive.driveOverspeedDamage()==loaded &&
+                  engine.turbineWear>turbine,"Freewheel stops loaded input wear, both shafts still above limits");
+    p["BUFFET_CAMERA_SHAKE_STRENGTH"]=50;
+    p["FFB_ROTOR_VIBRATION_STRENGTH"]=100;
+    p["FFB_ROTOR_VIBRATION_FREQUENCY_MULTIPLIER"]=5;
+    p["FFB_ROTOR_VIBRATION_INTENSITY_MULTIPLIER"]=1;
+    ed_fm_simulate(.01);
+    requireDamage(p.at("AH6L_DMG_ROTOR_OVERSPEED_SCHEMA")==2 && p.at("AH6L_DMG_ROTOR_OVERSPEED_WEAR")==rotor.wear &&
+                  p.at("AH6L_DMG_N2_WEAR")==engine.turbineWear && p.at("AH6L_DMG_DRIVE_OVERSPEED_WEAR")==loaded,
+                  "Separate damage channels reach cockpit");
+    const double cue=p.at("AH6L_DMG_ROTOR_VIBRATION");
+    requireDamage(cue>0 && cue<=.3 && ed_fm_get_shake_amplitude()>=cue*.5 &&
+                  rotorVibration.amplitude>NativeRotorVibration::BaseAmplitude*(1-std::exp(-.01/.20)),
+                  "Severe overspeed reaches enabled camera and haptics");
+    p["BUFFET_CAMERA_SHAKE_STRENGTH"]=p["FFB_ROTOR_VIBRATION_STRENGTH"]=0;
+    ed_fm_simulate(.01);
+    requireDamage(ed_fm_get_shake_amplitude()==0 && rotorVibration.amplitude==0,"Respect disabled cues");
+    ed_fm_repair();
+    ed_fm_simulate(.01);
+    requireDamage(p.at("AH6L_DMG_ROTOR_OVERSPEED_WEAR")==0 && p.at("AH6L_DMG_N2_WEAR")==0 &&
+                  p.at("AH6L_DMG_DRIVE_OVERSPEED_WEAR")==0 && p.at("AH6L_DMG_ROTOR_VIBRATION")==0,
+                  "Repair clears overspeed channels before next shaft solve");
+    // Isolate rotor fatigue through the damage API and follow it into the
+    // actual structure events. No external hit or gearbox failure is implied.
+    for(int i=0;i<500;++i) damageModel->updateShaftOverspeed(.01,120,90,0);
+    ed_fm_simulate(.01);
+    requireDamage(p.at("AH6L_DMG_ROTOR_OVERSPEED_FAILED")==1 && p.at("AH6L_DMG_DRIVE_DISCONNECTED")==0 &&
+                  p.at("AH6L_DMG_ENGINE_OUT")==0 && p.at("AH6L_DCB_RECEIVED")==0 &&
+                  damageModel->mainBladeMinimumIntegrity(0)==0 && damageModel->mainBladeMinimumIntegrity(1)==1,
+                  "Rotor fatigue fails one blade without a host hit or shaft trip");
+    ed_fm_simulation_event event{};
+    for(int cell=64;cell<=66;++cell)
+        requireDamage(ed_fm_pop_simulation_event(event) && event.event_type==ED_FM_EVENT_STRUCTURE_DAMAGE &&
+                      event.event_params[0]==cell,"One root-to-tip cascade");
+    requireDamage(!ed_fm_pop_simulation_event(event),"No repeated failures at saturated fatigue");
+    ed_fm_repair();
+    requireDamage(damageModel->mainRotorIntegrity()==1 && !ed_fm_need_to_be_repaired(),"Restore failed root on repair");
+    std::cout<<"PASS: coupled overspeed, freewheel wear separation, optional vibration, telemetry and repair\n";
+}
+
 void governorOverrunTests() {
     // Prescribed body flow through the real engine, blades and both shafts.
     // This isolates a rapid unload; the trajectory is not a DCS flight replay.
@@ -342,6 +398,8 @@ void governorOverrunTests() {
                           "Moderate unload permits a rotor overspeed relative to governed N2 and smooth recovery");
             requireDamage(Aero->isRotorDriven() && std::abs(nr-n2)<1e-8 && std::abs(n2-100)<.5,
                           "Positive drive resumes after catch-up and settles near trim");
+            requireDamage(p.at("AH6L_DMG_ROTOR_OVERSPEED_WEAR")==0 && p.at("AH6L_DMG_DRIVE_OVERSPEED_WEAR")==0 &&
+                          p.at("AH6L_DMG_N2_WEAR")==0,"Moderate unload and recovery preserve the shafts");
         }
     }
     std::cout<<"PASS: coupled unload, freewheel, pickup, throttle rollback and shaft balances at three frame rates\n";
@@ -1007,6 +1065,7 @@ void damageIntegrationTests() {
     governorPreflightTests();
     forwardPitotTests();
     governorOverrunTests();
+    shaftOverspeedTests();
     climbTransitionTests();
     panelTestIntegrationTests();
     startupIntegrationTests();

@@ -44,6 +44,7 @@ namespace ComponentFailures
         double oil = 1.0;
         double lubricationWear = 0.0;
         double driveWear = 0.0;
+        double driveOverspeedWear = 0.0;
         double abuseWear = 0.0;
         double takeoffExposure = 0.0;
         bool disconnected = false;
@@ -59,7 +60,7 @@ namespace ComponentFailures
         void reset()
         {
             core = compartment = oil = 1.0;
-            lubricationWear = driveWear = abuseWear = takeoffExposure = 0.0;
+            lubricationWear = driveWear = driveOverspeedWear = abuseWear = takeoffExposure = 0.0;
             disconnected = false;
         }
         void onDamage(int cell, double integrity)
@@ -100,7 +101,7 @@ namespace ComponentFailures
 
         void updateDrive(double dt, double transmittedTorque_Nm, bool immortal)
         {
-            if (immortal || !tuning.valid() || !tuning.automaticOvertorqueFailure || disconnected
+            if (immortal || !tuning.valid() || !tuning.automaticOvertorqueFailure || driveDisconnected()
                 || !std::isfinite(dt) || dt <= 0.0 || dt > 3600.0 || !std::isfinite(transmittedTorque_Nm)) return;
             // Actual engine->rotor transfer only; no abs(negative torque), no
             // engine-gauge pressure or aerodynamic torque used as a substitute.
@@ -117,11 +118,21 @@ namespace ComponentFailures
             const double load = std::min(10.0,(ratio - tuning.continuousTorqueFraction) / (1.0 - tuning.continuousTorqueFraction));
             const double excess = std::min(10.0,std::max(0.0, ratio - 1.0));
             driveWear = unit(driveWear + (overrun * load * load + dt * 20.0 * excess * excess) / tuning.estimatedOverrunLife_s);
-            if (driveWear >= 1.0) disconnected = true;
+        }
+
+        // Extra wear on the loaded input path only. Keep the independent
+        // overtorque curve and its recorder channel intact. No reverse load
+        // through an overrunning clutch, no extra penalty beyond rated load.
+        void applyDriveOverspeed(double dose, double transmittedTorque_Nm)
+        {
+            if (driveDisconnected() || !std::isfinite(dose) || dose <= 0.0 ||
+                !std::isfinite(transmittedTorque_Nm) || transmittedTorque_Nm <= 0.0 || !tuning.valid()) return;
+            const double load = unit(transmittedTorque_Nm / tuning.takeoffTorque_Nm);
+            driveOverspeedWear = unit(driveOverspeedWear + 1.25 * dose * load);
         }
 
         bool engineOut() const { return core <= 0.0 || lubricationWear >= 1.0 || abuseWear >= 1.0; }
-        bool driveDisconnected() const { return disconnected; }
+        bool driveDisconnected() const { return disconnected || driveWear + driveOverspeedWear >= 1.0; }
         double powerScale() const { return engineOut() ? 0.0 : core * (1.0 - 0.5 * lubricationWear) * (1.0 - 0.7 * abuseWear); }
         double engineAbuseDamage() const { return abuseWear; }
         double oilPressureScale() const { return std::min(1.0, oil / 0.30); }
@@ -131,8 +142,9 @@ namespace ComponentFailures
         double engineCompartmentIntegrity() const { return compartment; }
         double lubricationDamage() const { return lubricationWear; }
         double driveDamage() const { return driveWear; }
+        double driveOverspeedDamage() const { return driveOverspeedWear; }
         double takeoffExposure_s() const { return takeoffExposure; }
-        bool repairNeeded() const { return core < 1.0 || compartment < 1.0 || oil < 1.0 || lubricationWear > 0.0 || driveWear > 0.0 || abuseWear > 0.0 || disconnected; }
+        bool repairNeeded() const { return core < 1.0 || compartment < 1.0 || oil < 1.0 || lubricationWear > 0.0 || driveWear > 0.0 || driveOverspeedWear > 0.0 || abuseWear > 0.0 || disconnected; }
     };
 
     inline Freewheel::Result driveStep(bool disconnected, double engineSpeed, double rotorSpeed,

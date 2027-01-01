@@ -99,6 +99,8 @@ guarantee for undocumented native callback scheduling. Runtime cost needs testin
 Revision 8 retained all 433 existing block columns and appended 15 fuel fields,
 forming the original 448-field prefix. Revision 9 preserves it and adds thermal
 and gearbox transactions: 491 block fields, 846 debug / 567 yaw columns overall.
+Revision 10 appends three [overspeed channels](FlightRecording.md), preserving
+all callback fields and bringing the totals to 849 debug / 570 yaw columns.
 Fuel schema 1 has independent sequence,
 finite/range validity, actual tank quantities, perforation levels, current rates,
 integrated leaked mass and protection flags. Empty damaged tanks are distinguishable

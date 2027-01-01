@@ -65,9 +65,10 @@ class PublicChecks(unittest.TestCase):
             pos = data.index(node)
             self.assertEqual(pool[struct.unpack_from('<I',data,pos-8)[0]],b'model::ArgVisibilityNode')
             self.assertEqual(struct.unpack_from('<QIIIdd',data,pos+len(node)),(0,1,1006,1,-1.,.5))
-            for seat in ('right','left'):
-                for suffix,arg,lo,hi in [('all_views',288,-1,.5),('outside',114,-1,.5),
-                                         ('exterior_only',288,.5,1)]:
+            for seat,mode_arg in [('right',288),('left',289)]:
+                for suffix,arg,lo,hi in [('all_views',mode_arg,-1,.25),('outside',114,-1,.5),
+                                         ('exterior_only',mode_arg,.25,1),('inside',114,.5,1.0001),
+                                         ('body_only',mode_arg,.25,.5)]:
                     label = f'v_AH6L_{seat}_{suffix}'.encode()
                     self.assertEqual(data.count(label),1)
                     start = data.index(label)
@@ -117,7 +118,8 @@ class PublicChecks(unittest.TestCase):
         block = re.sub(r'--[^\n]*', '', block)
         arguments = [int(n) for n in re.findall(r'\b\d+\b', block)]
         self.assertEqual(len(arguments), len(set(arguments)))
-        self.assertNotIn(288, arguments, 'Cockpit crew preference must stay local')
+        for argument in (288,289):
+            self.assertNotIn(argument, arguments, 'Cockpit crew preference must stay local')
         for argument in (11, 15, 17, 36, 280, 281, 282, 283, 284, 285, 286, 287):
             self.assertIn(argument, arguments)
 

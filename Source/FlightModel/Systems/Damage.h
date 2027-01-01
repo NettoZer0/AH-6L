@@ -268,15 +268,26 @@ public:
 	void updateTransmissionOil(double dt,double nr,double shaftW,double lossW,double ambient,double airspeed,bool tailConnected) {
 		transmissionOil.update(dt,nr,shaftW,lossW,ambient,airspeed,tailConnected,isImmortal);
 	}
-	void updateRotorOverspeed(double dt, double nrPct)
+	void updateShaftOverspeed(double dt, double nrPct, double n2Pct, double transmittedTorqueNm)
 	{
 #if defined(AH6L_DAMAGE_CAUSES_CANDIDATE)
-		rotorOverspeed.update(dt, nrPct, isImmortal);
-		// Separate, latched loss of coupling. Never reinterpret rotor fatigue as
-		// engine-core damage or silently multiply down otherwise healthy power.
-		if (!isImmortal && rotorOverspeed.failed()) components.forceDriveDisconnect();
+		const bool failedBefore = rotorOverspeed.failed();
+		const double dose = rotorOverspeed.update(dt, nrPct, isImmortal);
+		components.applyDriveOverspeed(dose, transmittedTorqueNm);
+		engineAbuse.updateTurbine(dt, n2Pct, isImmortal);
+		components.applyEngineAbuse(engineAbuse.wear());
+
+		// One attachment failure on crossing full rotor fatigue. Prefer the
+		// weakest surviving root, breaking ties in blade order for replay.
+		if (!failedBefore && rotorOverspeed.failed()) {
+			int root = -1;
+			for (int cell = 64; cell <= 76; cell += 3)
+				if (elementIntegrity[cell] > 0 &&
+					(root < 0 || elementIntegrity[cell] < elementIntegrity[root])) root = cell;
+			if (root >= 0) onAirframeDamage(root, 0.0);
+		}
 #else
-		(void)dt; (void)nrPct;
+		(void)dt; (void)nrPct; (void)n2Pct; (void)transmittedTorqueNm;
 #endif
 	}
 	void updateEngineAbuse(double dt,double n1,double tot,bool starting,bool running)

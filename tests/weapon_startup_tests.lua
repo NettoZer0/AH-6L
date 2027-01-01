@@ -1,5 +1,5 @@
 -- Lua 5.1-compatible tests of the actual Weapons.lua controller.
--- Cockpit/native seeker/display interfaces are mocked; no DCS is loaded.
+-- Cockpit, DCS seeker feedback and display are mocked; use the real seeker Lua.
 local root = AH6L_TEST_ROOT or "./"
 local realLoadfile = loadfile
 local scenarios = 0
@@ -11,7 +11,10 @@ local function scenario(birth, clickableCallbacks)
     local published
     local loadout = "guns"
     local voltage = 28
+    local selections, tones = {}, {}
+    local leftCount = 2
     local dev = {}
+    function dev:select_station(station) selections[#selections+1]=station end
     function dev:performClickableAction(command, value)
         clicked[#clicked+1] = {command, value}
         if clickableCallbacks then env.SetCommand(command, value) end
@@ -21,6 +24,11 @@ local function scenario(birth, clickableCallbacks)
     function dev:emergency_jettison() error("Unexpected jettison") end
     function dev:get_station_info(station)
         if station ~= 0 and station ~= 1 and station ~= 4 and station ~= 5 then return nil end
+        if loadout=="stingers" and (station==0 or station==5) then
+            return {CLSID=station==0 and "OH58D_FIM_92_L" or "OH58D_FIM_92_R",
+                count=station==0 and leftCount or 2,
+                weapon={level2=env.wsType_Missile,level3=env.wsType_AA_Missile}}
+        end
         local rocket = loadout == "mixed" and (station == 0 or station == 5)
         return {CLSID="{TEST_STORE}", count=100, weapon={level2=rocket and env.wsType_NURS or env.wsType_Shell}}
     end
@@ -34,6 +42,16 @@ local function scenario(birth, clickableCallbacks)
     end
     env.make_default_activity = function(dt) assert(dt == .06) end
     env.get_model_time = function() return 0 end
+    env.create_sound_host = function(_,context)
+        assert(context=="HEADPHONES")
+        return {create_sound=function(_,path)
+            local name=path:match("Aircrafts/Cockpits/(.+)")
+            assert(name=="AIM9" or name=="SidewinderHigh")
+            tones[name]=false
+            return {update=function() end,stop=function() tones[name]=false end,
+                play_continue=function() tones[name]=true end}
+        end}
+    end
     env.set_aircraft_draw_argument_value = function() end
     env.get_param_handle = function(name)
         if not handles[name] then
@@ -47,13 +65,8 @@ local function scenario(birth, clickableCallbacks)
         if path == "mock/devices_defs.lua" then return end
         if path == "mock/../../../Database/wsTypes.lua" then
             env.wsType_Shell, env.wsType_NURS, env.wsType_Missile = 1, 2, 3
-            env.wsType_AS_Missile, env.AGM_114K = 4, 5
+            env.wsType_AS_Missile, env.AGM_114K, env.wsType_AA_Missile = 4, 5, 7
             return
-        end
-        if path == env.LockOn_Options.script_path.."Systems/StingerSeeker.lua" then
-            return {new=function() return {initialize=function() end, update=function() end,
-                reset=function() end, invalidateAfterLaunch=function() end} end,
-                isStore=function() return false end}
         end
         if path == env.LockOn_Options.script_path.."Systems/WeaponInterfaceDiagnostics.lua" then
             return {new=function() return {update=function() end} end}
@@ -62,6 +75,7 @@ local function scenario(birth, clickableCallbacks)
             return {new=function() return function(state) published=state end end}
         end
         assert(path == env.LockOn_Options.script_path.."command_defs.lua"
+            or path == env.LockOn_Options.script_path.."Systems/StingerSeeker.lua"
             or path == env.LockOn_Options.script_path.."Systems/ElectricalPower.lua", path)
         local chunk = assert(realLoadfile(path)); setfenv(chunk, env); return chunk()
     end
@@ -123,6 +137,62 @@ local function scenario(birth, clickableCallbacks)
     assert(published.arm == false and published.power == hot)
     env.SetCommand(c.MasterArm, 1)
     tick(0) -- No stale trigger may fire after reinitialization either.
+    assert(not next(tones),"Non-IR stores must not open seeker audio")
+    if hot then
+        loadout="stingers"
+        env.SetCommand(c.RocketSelector,-1)
+        env.SetCommand(c.PairSw,1)
+        local native=handles.WS_IR_MISSILE_LOCK
+        local cue=handles.AH6L_STINGER_LOCK
+        native:set(1)
+        tick(0)
+        assert(selections[#selections]==0 and tones.AIM9 and not tones.SidewinderHigh and cue:get()==0)
+        local first=#selections
+        native:set(0)
+        for i=1,40 do tick(0) end
+        assert(tones.AIM9 and not tones.SidewinderHigh and cue:get()==0)
+        native:set(1)
+        tick(0)
+        assert(not tones.AIM9 and tones.SidewinderHigh and cue:get()==1 and #selections==first)
+        env.SetCommand(c.RocketFireButton,1)
+        tick(1)
+        assert(launches[1]==0 and not tones.AIM9 and not tones.SidewinderHigh and cue:get()==0)
+        leftCount=1
+        env.SetCommand(c.RocketFireButton,0)
+        tick(0)
+        assert(tones.AIM9 and cue:get()==0 and #selections==first+1)
+        tick(0)
+        assert(tones.SidewinderHigh and cue:get()==1)
+        env.SetCommand(c.RocketSelector,1)
+        tick(0)
+        assert(selections[#selections]==5 and cue:get()==0 and tones.AIM9)
+        native:set(0)
+        tick(0)
+        assert(cue:get()==0 and tones.AIM9 and not tones.SidewinderHigh)
+        -- A held press during cooldown cannot issue an early second request.
+        -- The tone is advisory: DCS owns the result of an unlocked release.
+        env.SetCommand(c.RocketFireButton,1)
+        for i=5,16 do tick(0) end
+        tick(1)
+        assert(launches[1]==5 and cue:get()==0)
+        env.SetCommand(c.RocketFireButton,0)
+        env.CockpitEvent("WeaponRearmComplete")
+        assert(selections[#selections]==2 and not tones.AIM9 and not tones.SidewinderHigh)
+        env.SetCommand(c.RocketSelector,0)
+        env.SetCommand(c.PairSw,0)
+        native:set(1)
+        tick(0)
+        assert(selections[#selections]==0 and cue:get()==0 and tones.AIM9)
+        tick(0)
+        assert(cue:get()==1 and tones.SidewinderHigh)
+        env.SetCommand(c.RocketFireButton,1)
+        tick(2)
+        assert(launches[1]==0 and launches[2]==5 and cue:get()==0)
+        env.SetCommand(c.RocketFireButton,0)
+        env.SetCommand(c.MasterArm,0)
+        tick(0)
+        assert(selections[#selections]==2 and not tones.AIM9 and not tones.SidewinderHigh)
+    end
     scenarios = scenarios+1
 end
 

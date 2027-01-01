@@ -115,7 +115,7 @@ dialog = {
 					["params"] = {
 						["bounds"] = {["h"] = 24, ["w"] = 280, ["x"] = 280, ["y"] = 230},
 						["enabled"] = true, ["tabOrder"] = 3, ["text"] = "",
-						["tooltip"] = "Base strength for native DCS rotor vibration; the intensity multiplier below scales this. Enable DCS FFB and MOZA DirectInput or Integrated mode. Start Gentle; restart the aircraft after changing these options.",
+						["tooltip"] = "Base strength for native DCS rotor vibration. Severe overspeed or rotor fatigue can increase vibration by up to 30%. Enable DCS FFB and MOZA DirectInput or Integrated mode. Start Gentle; restart the aircraft after changing these options.",
 						["visible"] = true, ["zindex"] = 0,
 					},
 					["skin"] = {["params"] = {["name"] = "comboListSkin_options"}},
@@ -169,7 +169,7 @@ dialog = {
 					["params"] = {
 						["bounds"] = {["h"] = 24, ["w"] = 275, ["x"] = 57, ["y"] = 350},
 						["enabled"] = true, ["text"] = "Buffet camera shake",
-						["tooltip"] = "Cockpit/head shake from the existing VRS and high-angle regime-buffet cue, not cyclic movement. Independent of stick FFB. 0 disables it. Restart the aircraft after changing.",
+						["tooltip"] = "Cockpit/head shake from VRS, high-angle buffet, severe rotor overspeed or rotor fatigue. Independent of stick FFB. 0 disables it. Restart the aircraft after changing.",
 						["visible"] = true, ["zindex"] = 0,
 					},
 					["skin"] = {["params"] = {["name"] = "staticOptionsCaptionSkin"}},
@@ -181,7 +181,7 @@ dialog = {
 						["enabled"] = true, ["tabOrder"] = 6, ["text"] = "",
 						["range"] = {["min"] = 0, ["max"] = 100}, ["step"] = 1, ["pageStep"] = 10,
 						["value"] = 50,
-						["tooltip"] = "Camera shake strength: 0-100%, default 50%. 0 = Off. Uses the same VRS/high-angle buffet activation and fade as the sound. DCS view/VR settings may also affect head motion. Restart the aircraft after changing.",
+						["tooltip"] = "Camera shake strength: 0-100%, default 50%. 0 = Off. Applies to buffet and rotor overspeed cues. DCS view/VR settings may also affect head motion. Restart the aircraft after changing.",
 						["visible"] = true, ["zindex"] = 0,
 					},
 					["skin"] = {["params"] = {["name"] = "horzSliderSkin_options"}},

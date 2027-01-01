@@ -14,13 +14,23 @@ local cockpitCatalogue = dofile(LockOn_Options.script_path.."CockpitBindings.lua
 local cockpitInput = dofile(LockOn_Options.script_path.."Systems/CockpitInput.lua")(cockpitCatalogue, devices, device_commands, dev)
 
 local SHOW_CONTROLS  = get_param_handle("SHOW_CONTROLS")
--- The bodies are skinned into the aircraft EDM. Argument 288 selects
--- either all views (0) or exterior only (inside the 0.5–1 visibility band).
--- DCS supplies the view mask (114); the mission supplies Solo Flight (1006).
-local cockpitCrewHidden = false
-local function setCockpitCrewHidden(hidden)
-	cockpitCrewHidden = hidden
-	set_aircraft_draw_argument_value(288, hidden and 0.75 or 0)
+-- The EDM applies these local choices only inside (114). Exterior crew
+-- always have helmets and the copilot still depends on Solo Flight (1006).
+local FULL_CREW, BODY_ONLY, HIDDEN = 0, 0.375, 0.75
+local nextCrewMode = {hidden="both", both="other", other="hidden"}
+local crewMode, crewSeat = "hidden", nil
+local function setCockpitCrew(mode)
+	local seat
+	if mode ~= "hidden" and get_player_crew_index then
+		local ok, index = pcall(get_player_crew_index)
+		if ok and (index == 0 or index == 1) then seat = index end
+	end
+	if mode == crewMode and seat == crewSeat then return end
+	crewMode, crewSeat = mode, seat
+	-- Until DCS confirms the seat, keep both eye positions clear.
+	local own = mode == "both" and BODY_ONLY or HIDDEN
+	set_aircraft_draw_argument_value(288, seat == 1 and FULL_CREW or own)
+	set_aircraft_draw_argument_value(289, seat == 0 and FULL_CREW or own)
 end
 local option_aimingMark = get_plugin_option_value("AH-6L","aimingMarkOption","local")
 local pedalTrimOption = get_param_handle("TRIM_PEDALS_ENABLED")
@@ -69,7 +79,8 @@ function post_initialize()
 	rotorIntensityOption:set(option_rotorIntensity)
 	cameraShakeOption:set(option_cameraShake)
 	SHOW_CONTROLS:set(0)
-	setCockpitCrewHidden(false)
+	crewMode, crewSeat = nil, nil
+	setCockpitCrew("hidden")
 	dev:performClickableAction(device_commands.P_N2GovTrim,0)
 	dev:performClickableAction(device_commands.CP_N2GovTrim,0)
 	dev:performClickableAction(device_commands.ReignitionTest,0)
@@ -127,7 +138,7 @@ dev:listen_command(Keys.ToggleCockpitCrew)
 
 function SetCommand(command,value)
 	if command == Keys.ToggleCockpitCrew then
-		if value == 1 then setCockpitCrewHidden(not cockpitCrewHidden) end
+		if value == 1 then setCockpitCrew(nextCrewMode[crewMode]) end
 		return
 	end
 	if electrical:command(command,value)then return end
@@ -200,6 +211,7 @@ function CockpitEvent(event,val)
 end
 
 function update()
+	if crewMode ~= "hidden" then setCockpitCrew(crewMode) end
 	electrical:update()
 	-- Re-publish the saved startup option; no command/acknowledgment handshake.
 	pedalTrimOption:set(option_trimPedals)

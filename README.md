@@ -215,30 +215,37 @@ blade-torsion/control-compliance research is not part of this model.
 - **Damage model (very early WIP):** component and skid damage, engine failures
   and abuse effects, fuel/oil leaks, drivetrain disconnection and separation logic.
   Native collision/debris behavior remains subject to the limitations below.
-- **Separate engine and rotor wear:** normal modelled N1 demand through 106% does
-  not cause permanent speed-related engine power loss. Rotor overspeed adds
-  progressive fatigue above 115% Nr after five seconds; 120% Nr for 0.5 seconds
-  triggers a simplified drive disconnection. Existing overtorque, temperature,
-  oil-loss, brake-misuse and battle damage remain. These are provisional damage
-  settings, not safe RPM limits; see [damage policy](Doc/DamageModel.md).
+- **Progressive overspeed damage:** above **107% Nr**, repeated excursions
+  add rotor fatigue, rising sharply above 112% and 115%. Recovery stops further
+  wear. Severe overspeed can cause vibration; full fatigue costs one blade.
+  Positive clutch torque adds drive wear during overspeed. In autorotation
+  the rotor can overspeed independently of the engine. Power turbine wear
+  follows actual N2 above 107%. Normal N1 demand through 106% remains free
+  of N1 speed wear. See [damage policy](Doc/DamageModel.md) for trial rates
+  and limitations.
 - **Sounds (very early WIP):** rotor/engine and rotor-loading cues, cockpit
   electrical, starter and light-off sounds, and [headset alerts](Doc/CabinAudio.md)
   for engine out, low rotor RPM and generator loss. High rotor RPM above
-  **105% Nr** has a visual indication only.
-- Configurable buffet camera shake and optional force-feedback rotor vibration.
+  **105% Nr** gives a visual warning without a high-RPM horn.
+- **Buffet camera shake** and **Native rotor vibration** also convey severe
+  overspeed and rotor fatigue. Set either to zero to disable that effect.
 - Rotor presentation with stopped-blade droop, corrected running-blade coning and
   control-linked disc tilt. Visual animation is separate from aerodynamic blade
   motion and does not alter the flight forces.
 
 ### Cockpit, navigation and communications
 
-The animated crew follows the cyclic, collective and pedals.
-Press **Right Shift + P** to hide or restore both pilot bodies in the cockpit.
+The animated crew follows the cyclic, collective and pedals. Each flight
+starts with both bodies hidden in the cockpit. Press **Right Shift + P**
+to cycle through **both bodies → other seat only → neither**. With both
+bodies on, you see your own torso, arms and legs without a head or helmet
+blocking your view. The other crew member keeps their helmet. Switching
+seats updates both modes automatically.
+
 To assign a joystick button, look under **AH-6L → General → Show/Hide Pilot
-Bodies in Cockpit**. Each flight starts with the crew visible. The exterior
-view still follows the Mission Editor's **Solo Flight** setting: both crew
-when unchecked, only the right-seat pilot when checked. Solo Flight reduces
-weight by 80 kg. Hiding the crew in the cockpit has no effect on weight.
+Bodies in Cockpit**. This local setting leaves exterior views and weight
+unchanged. The Mission Editor's **Solo Flight** option removes the copilot
+from all views and reduces weight by 80 kg.
 
 - Fit both displays and the shared keypad on **Avionics (station 8)**.
   The optional chin pod stays on station 7. Mission properties control
@@ -408,6 +415,11 @@ does not claim to possess missing original authoring files.
 - Master arm starts **SAFE** on every start. Hot/airborne starts enable main
   weapons-panel power and both sides' **PWR / ARM / NORM** switches; cold starts
   leave them **OFF / OFF / CLEAR**. Deliberately select master ARM before firing.
+- **Stingers:** Select a loaded side with **PWR** and **ARM** on. Point the
+  nose at the target and listen for the search tone to change to a steady
+  high tone. DCS controls acquisition. Use **Rocket Fire Button** (default
+  **Left Alt + Space**) for missiles. **Gun Fire Trigger** fires guns only.
+  A release can expend a missile even without a lock.
 - The eleven [default kneeboard pages](Doc/Kneeboard.md) cover startup and
   shutdown (1–4), ARGUS (5–8) and Trimble (9–11). Early fuel admission can
   cause a hot start. Follow the [cold start sequence](#cold-start).

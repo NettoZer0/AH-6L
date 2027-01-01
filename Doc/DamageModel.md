@@ -26,33 +26,50 @@ N2 for Nr when interpreting rotor overspeed.
   lift model or speed guard is increased to compensate. A heavy aircraft can still
   exceed its available hover power and suffer rotor droop without any damage.
 
-## Rotor-overspeed policy
+## Progressive overspeed trial (physics revision 26)
 
-| Actual Nr | Overspeed consequence |
-| --- | --- |
-| At or below **115%** | No overspeed wear; normal operating-limit warnings still apply. |
-| Above **115%** | Five continuous seconds of allowance, then progressive fatigue. |
-| At or above **120%** | Critical failure after **0.5 continuous seconds**, not a single-frame spike. |
+The MFD high-RPM indication remains visual above **105% Nr**. Actual rotor
+speed through **107%** adds no overspeed fatigue. Above that point, each
+simulation substep contributes to cumulative wear, including brief excursions.
+There is no five-second grace period or automatic trip at half a second.
+The 120% numerical speed guard is unchanged. At the model's 475 RPM reference,
+107% and 112% correspond to about 508 and 532 RPM.
 
-The provisional fatigue rate after the allowance is
-`((Nr_percent - 115) / 5)^2 / 120` wear units per second, capped at full severity.
-Thus **60 damaging seconds**, following the five-second allowance, add **2% at
-116% Nr**, **18% at 118%**, or **32% at 119%**. At nominal 475 RPM, 115% is about
-546 RPM and 120% is 570 RPM. Rates and failure timing are module choices, not
-manufacturer fatigue data.
+| Held Nr | Rotor fatigue in one second | Time to full fatigue from zero |
+| --- | ---: | ---: |
+| 108% | 0.009% | 3 hours |
+| 110% | 0.083% | 20 minutes |
+| 112% | 0.343% | 4 min 52 s |
+| 115% | 2.04% | 49 s |
+| 118% | 11.90% | 8.4 s |
+| 120% | 26.34% | 3.8 s |
 
-Dropping to 115% or below resets the allowance timer, not accumulated wear.
-Dropping below 120% resets the critical timer. Invalid/protected intervals reset
-both timers without healing wear. Repair or a new aircraft initialization resets
-the accumulated state.
+These are deterministic gameplay estimates for an isolated rotor held at
+constant speed. Inspection thresholds do not establish failure times. Other
+components may fail first. For each threshold `t`, let `x(t)` be the positive
+part of `Nr_percent - t`. The rate in wear units per second is
+`x(107)^2/10800 + x(110)^2/3600 + x(112)^2/1200 + x(115)^2/150`.
+Each index saturates at one. Recovery, invalid samples and invulnerability
+stop new wear without healing it. Repair or reinitialization clears wear.
 
-The fatigue index is **not an engine-power multiplier**. At full fatigue, or the
-critical trigger, the simplified consequence is a latched **main-drive
-disconnection**: the engine no longer drives the rotor, but the rotor retains its
-inertia and can freewheel. This does not add blade separation, a rotor seizure or
-an artificial braking torque. The existing numerical 120% speed guard is unchanged;
-the critical detector includes reaching that guard. These consequences require
-actual simulator acceptance, including autorotation and restart/repair checks.
+- **Rotor:** full fatigue fails the weakest surviving main-blade root once.
+  Ties use blade order. The existing [section damage model](DamageComponents.md)
+  removes that blade's aerodynamic loads and requests root, centre and tip
+  damage events. Shaft inertia remains fixed. Native separation needs flight tests.
+- **Drive:** only positive engine-to-rotor torque adds input-drive overspeed
+  wear. Multiply the rotor wear rate by 1.25 and the fraction of the drive
+  model's takeoff reference torque, capped at one for the load fraction.
+  The sum of drive overspeed and overtorque wear reaching one disconnects
+  the engine from the rotor. The rotor can still freewheel.
+- **Power turbine:** apply `x(107)^2/14400 + x(112)^2/600` using actual
+  **N2** in place of Nr, even when unloaded. This contributes to existing
+  engine abuse wear, power loss and eventual engine failure. Rotor fatigue
+  alone never reduces engine power.
+- **Feedback:** the vibration cue rises from zero at 112% Nr to 0.30 at
+  120%. Above 20% fatigue, vibration can persist after recovery and fades
+  with spin-down. The stronger of buffet and vibration drives the existing
+  camera shake slider. Enabled stick vibration can rise by up to 30%.
+  Both controls retain their independent off settings.
 
 ## Existing damage retained
 
@@ -70,10 +87,9 @@ already accumulated in an older running mission or guarantee heavy-aircraft hove
 
 ## Recordings and validation
 
-Both CSV recorders append separate rotor fatigue/exposure/critical/failure fields
-in engine-status schema 2; see [FlightRecording.md](FlightRecording.md). Keep
-`rotor_overspeed_wear` separate from `n1_wear`, `thermal_wear` and the unchanged
-overtorque `drive_wear`. Check both failure cause and drive-disconnected status.
+Both [CSV recorders](FlightRecording.md) distinguish `rotor_overspeed_wear`,
+`drive_overspeed_wear`, `drive_wear` (overtorque) and `n2_wear` in engine-status
+revision 10. Check clutch torque and both speeds alongside the failure flags.
 
 Focused C++ tests cover thresholds, time integration, reset/protection, retained
 thermal/oil/overtorque behaviour and actual-engine headers under maximum N1 demand

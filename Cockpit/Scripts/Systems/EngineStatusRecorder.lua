@@ -154,6 +154,11 @@ local gearboxFields={
     {"main_heat_w","XMSN_OIL_HEAT_W"},{"tail_heat_w","TAIL_OIL_HEAT_W"}
 }
 for _,row in ipairs(gearboxFields)do M.fields[#M.fields+1]={"gearbox_"..row[1],row[2]}end
+-- Revision 10: append the independent overspeed channels to the health sample.
+local previousCount = #M.fields
+M.fields[#M.fields+1] = {"drive_overspeed_wear", "AH6L_DMG_DRIVE_OVERSPEED_WEAR"}
+M.fields[#M.fields+1] = {"n2_wear", "AH6L_DMG_N2_WEAR"}
+M.fields[#M.fields+1] = {"rotor_overspeed_vibration", "AH6L_DMG_ROTOR_VIBRATION"}
 M.headers = {}
 for i, field in ipairs(M.fields) do M.headers[i] = "engine_status_" .. field[1] end
 
@@ -186,7 +191,8 @@ function M.new(getHandle)
                 value = handle and handle:get() or nil
                 if not finite(value) then
                     value = 0
-                    if i > 448+#thermalFields then gearboxFinite=false
+                    if i > previousCount then valid=false
+                    elseif i > 448+#thermalFields then gearboxFinite=false
                     elseif i > 448 then thermalFinite=false
                     elseif i > 433 then fuelFinite = false
                     elseif i > 291 then callbackFinite = false
@@ -199,7 +205,8 @@ function M.new(getHandle)
         local function set(name, value) values[indices[name]] = value end
         for _, name in ipairs({"core_integrity", "compartment_integrity", "power_scale",
             "oil_fraction", "oil_pressure_scale", "drive_wear", "lubrication_wear",
-            "abuse_wear", "thermal_wear", "n1_wear", "rotor_overspeed_wear"}) do
+            "abuse_wear", "thermal_wear", "n1_wear", "rotor_overspeed_wear",
+            "drive_overspeed_wear", "n2_wear", "rotor_overspeed_vibration"}) do
             if v(name) < 0 or v(name) > 1 then valid = false end
         end
         for _, name in ipairs({"engine_out", "drive_disconnected", "damage_causes_enabled", "rotor_overspeed_failed",
@@ -207,7 +214,7 @@ function M.new(getHandle)
             if v(name) ~= 0 and v(name) ~= 1 then valid = false end
         end
         if v("takeoff_exposure_s") < 0 then valid = false end
-        if v("rotor_overspeed_schema") ~= 1 or v("rotor_overspeed_exposure_s") < 0 or
+        if v("rotor_overspeed_schema") ~= 2 or v("rotor_overspeed_exposure_s") < 0 or
             v("rotor_overspeed_critical_s") < 0 then valid = false end
         if v("oil_pressure_schema") ~= 1 or v("oil_pressure_valid") ~= 1 or
             v("oil_pressure_psi") < 0 or v("oil_pressure_psi") > 1000 or
@@ -365,7 +372,7 @@ function M.new(getHandle)
         end
         gearboxValid=gearboxValid and gearboxBefore==v('gearbox_seq')and handles[indices.gearbox_seq]:get()==gearboxBefore
         set('gearbox_valid',gearboxValid and 1 or 0)
-        set("schema_revision", 9)
+        set("schema_revision", 10)
         set("sample_time_s", finite(now) and now or 0)
         set("valid", valid and 1 or 0)
         set("effective_power_available_pct", valid and
@@ -376,7 +383,8 @@ function M.new(getHandle)
             "oil_fraction", "oil_pressure_scale"}) do
             pristine = pristine and v(name) == 1
         end
-        for _, name in ipairs({"drive_wear", "lubrication_wear", "abuse_wear", "thermal_wear", "n1_wear", "rotor_overspeed_wear"}) do
+        for _, name in ipairs({"drive_wear", "lubrication_wear", "abuse_wear", "thermal_wear", "n1_wear",
+            "rotor_overspeed_wear", "drive_overspeed_wear", "n2_wear"}) do
             pristine = pristine and v(name) == 0
         end
         for _, name in ipairs({"impact_left_wear", "impact_right_wear", "impact_tail_wear"}) do

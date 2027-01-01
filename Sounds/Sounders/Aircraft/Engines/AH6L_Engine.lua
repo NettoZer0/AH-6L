@@ -163,12 +163,12 @@ local STRUCTURE_TRIM = .18
 local CORE_TRIM = 10^(6/20)
 local RUN_GAIN = 2.94
 local MAX_LIVE_GAIN = 2.95
--- Cockpit creation follows the player aircraft, including in external views.
--- The seat trim affects direct and local machinery. World emitters that
--- are silent at both seats carry the difference outside the aircraft.
-local PLAYER_GAIN = 10^(-6/20)
+-- The world mix is the same for all aircraft. A cockpit host only adds
+-- local sounds; it can remain alive while the camera follows another unit.
+-- Emitters silent at both seats carry the difference outside the aircraft.
+local WORLD_GAIN = 10^(-6/20)
 local SEAT_GAIN = 10^(-5/20)
-local COCKPIT_TURBINE_GAIN = 10^(-3/20)
+local TURBINE_GAIN = 10^(-3/20)
 
 local function strike(source,pitch,gain)
     if not source then return end
@@ -193,10 +193,11 @@ local function loop(source,pitch,gain,level)
 end
 
 function engine:controlSound(source,pitch,gain,groupGain)
+    if not source then return 0 end
     local level=math.min(MAX_LIVE_GAIN,gain*(groupGain or 1))
     local seat=level
-    if self.inCockpit and source~=self.cockpit.Inverter and source~=self.cockpit.Pump then
-        level=level*PLAYER_GAIN
+    if source~=self.cockpit.Inverter and source~=self.cockpit.Pump then
+        level=level*WORLD_GAIN
         seat=source==self.airborne.Exhaust and level or level*SEAT_GAIN
     end
     loop(source,pitch,gain,seat)
@@ -205,12 +206,12 @@ end
 
 function engine:controlAirborne(name,pitch,gain,trim)
     local difference=self:controlSound(self.airborne[name],pitch,gain,trim)
-    loop(self.airborne["Far"..name],pitch,self.inCockpit and gain or 0,difference)
+    loop(self.airborne["Far"..name],pitch,gain,difference)
 end
 
 function engine:controlEngineLoop(name,pitch,level,trim)
     local reflection=reflections[name]
-    if self.inCockpit and name=="Turbine" then trim=trim*COCKPIT_TURBINE_GAIN end
+    if name=="Turbine" then trim=trim*TURBINE_GAIN end
     local direct,bounce=trim*.91,trim*.83
     self:controlAirborne(name,pitch,level,direct*.93)
     if reflection then self:controlSound(self.airborne[reflection],pitch,level,bounce*.96) end
@@ -261,9 +262,9 @@ function engine:updateEngine(flags,core,rotor,doorsFitted)
         if starter~=on(prev,8) then strike(s.StarterRelay,starter and 1 or .78,(starter and .7 or .42)*ENGINE_GAIN) end
         if burning and not on(prev,32) then
             local gain=.8*ENGINE_GAIN*AIRBORNE_TRIM
-            local direct=self.inCockpit and gain*SEAT_GAIN or gain
+            local direct=gain*SEAT_GAIN
             strike(air.LightOff,1,direct)
-            if self.inCockpit then strike(air.FarLightOff,1,gain-direct) end
+            strike(air.FarLightOff,1,gain-direct)
             if reinforce then strike(self.cabinEngine.LightOff,1,direct*.82) end
         elseif not burning and on(prev,32) then
             -- An aborted catch must cut short the combustion swell.
@@ -385,7 +386,7 @@ local OPEN_MAIN = OPEN_AIR/1.80
 local OPEN_WASH = OPEN_AIR*2.7/(1.5*.93*1.65*3.5)
 local OPEN_TAIL = OPEN_AIR*.67*1.45*.9/(1.5*.93*1.65*.77)
 
-local SEAT = PLAYER_GAIN*SEAT_GAIN
+local SEAT = WORLD_GAIN*SEAT_GAIN
 local OPEN_BASS_TRIM = .78*10^((4-9)/20)
 
 -- Configure the whole set before starting any voice. Recover a dropped
@@ -448,8 +449,7 @@ end
 local bladeBoost = {thump=1.85, slap=1.85, BuffetHub=1.85, BuffetSlap=1.85}
 function engine:controlRotor(key,pitch,gain,trim)
     local difference=self:controlSound(self.exterior[key],pitch,gain,trim)
-    local far=math.min(MAX_LIVE_GAIN,gain*trim*1.2)
-    if self.inCockpit then far=far*PLAYER_GAIN end
+    local far=math.min(MAX_LIVE_GAIN,gain*trim*1.2)*WORLD_GAIN
     loop(self.distant[key],pitch,gain,far*(bladeBoost[key] or 1)+difference/1.8)
 end
 
@@ -459,13 +459,20 @@ end
 
 function engine:update(coreRPM, fanRPM, turbPower, thrust, flame, vTrue)
     local core,rotor=rpm(coreRPM),rpm(fanRPM)
-    -- The EFM exports N1 as core-related RPM and main-rotor speed as
-    -- engine-related RPM. DCS's mapping to these sounder parameters is not
-    -- independently verified here; don't assume fanRPM is geared N2.
-    local rotorGain = math.min(1.2, math.sqrt(rotor))
     local speed = type(vTrue)=='number' and vTrue==vTrue and math.abs(vTrue)<10000 and math.abs(vTrue) or 0
+    -- DCS mirrors ordinary power into both fields for AI and network
+    -- aircraft. It can cross every tag range. The EFM carries its packet
+    -- on thrust alone, with turbPower zero.
+    if thrust==turbPower then thrust=nil end
     local cyclic,regime,valid,flags,doorsFitted,blade=decodeCarrier(thrust)
     if flags then self.tailStopped=blade==15 end
+    -- Multiplayer can report a running core with fanRPM fixed at zero.
+    -- Estimate Nr only for an exterior instance without an FM feed.
+    -- Preserve positive AI RPM, local rotor brake and freewheeling.
+    if rotor==0 and not self.inCockpit and not self.hasEngineState and not valid then
+        rotor=math.max(0,math.min(1,(core-.45)/.30))
+    end
+    local rotorGain = math.min(1.2, math.sqrt(rotor))
     local travel=math.min(1, speed/55)
     -- Earlier FMs and aircraft without telemetry get a conservative speed curve.
     local emphasis=blade and blade<15 and blade/14 or .38*travel

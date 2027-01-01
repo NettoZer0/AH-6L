@@ -63,8 +63,8 @@ local e=env.AH6L.engines[1]
 local world=e.exterior
 local air=e.airborne
 local seatTrim=10^(-5/20)
-local playerTrim=10^(-6/20)
-local cabinTrim=playerTrim*seatTrim
+local worldTrim=10^(-6/20)
+local cabinTrim=worldTrim*seatTrim
 local bassTrim=10^(-7/20) -- keep the low layer's +4 dB reference before the -9 dB cut
 local turbineTrim=10^(-14/20)
 local function checkDistant()
@@ -74,8 +74,8 @@ local function checkDistant()
         assert(far.host=="world" and far.name==near.name:gsub("AH6L_","AH6L_Far"))
         assert(far.playing==near.playing and far.starts==near.starts and far.pitch==near.pitch)
         if near.playing then
-            local cap=2.95*(e.inCockpit and playerTrim or 1)
-            local direct=near.gain/(e.inCockpit and seatTrim or 1)
+            local cap=2.95*worldTrim
+            local direct=near.gain/seatTrim
             local beat=key=="thump" or key=="slap" or key=="BuffetHub" or key=="BuffetSlap"
             local expected=math.min(cap,1.2*direct)*(beat and 1.85 or 1)+(direct-near.gain)/1.8
             assert(math.abs(far.gain-math.min(2.95,expected))<1e-7,key)
@@ -85,7 +85,7 @@ local function checkDistant()
     assert(count==7 and not e.distant.disc)
     for _,name in ipairs({"CoreWhine","Burn","Flame","Turbine","CoreSweep","StarterMotor"}) do
         local near,far=air[name],air["Far"..name]
-        assert(far.host=="world" and far.playing==(e.inCockpit==true and near.playing),name)
+        assert(far.host=="world" and far.playing==near.playing,name)
         if far.playing then
             assert(far.pitch==near.pitch and math.abs((near.gain+far.gain)*seatTrim-near.gain)<1e-7)
         end
@@ -136,6 +136,45 @@ local function tick(n,flags,nr,fitted)
         end
     end
 end
+-- Replay inputs from the sound host, before any local FM packets. DCS can
+-- supply a running core and zero fan speed for another player's helicopter.
+local function remote(core,fan,power,speed)
+    env.onUpdate({coreRPM_1=core,fanRPM_1=fan,turbPower_1=power,thrust_1=power,vTrue=speed})
+    assert(not e.hasEngineState and not e.engineFlags and not e.tailStopped)
+    assert(not e.cyclicActive and not e.regimeActive and not next(e.cockpit))
+    assert(not air.StarterMotor.playing and not air.LightOff.playing)
+    checkDistant()
+end
+remote(.77,0,.272,0)
+assert(world.thump.playing and world.tail.playing and world.disc.playing and world.whistle.playing)
+assert(world.thump.pitch==1 and world.tail.pitch==1 and air.Turbine.pitch==1)
+assert(air.CoreWhine.playing and air.Burn.playing and air.Flame.playing and air.Exhaust.playing)
+local remoteStarts=world.thump.starts
+local remoteMix={}
+for _,bank in ipairs({world,e.distant,air}) do
+    for _,v in pairs(bank) do
+        if v.playing then remoteMix[v]={v.gain,v.pitch} end
+    end
+end
+-- AI can cross the buffet, fitted-door and open-door tag ranges. Its
+-- positive rotor feed takes precedence even when lower than the estimate.
+for _,p in ipairs({.625,.749,.75,.751,.875,.998}) do
+    remote(.92,.921,p,24)
+    assert(world.thump.starts==remoteStarts and world.thump.pitch==.921 and world.tail.playing)
+    assert(world.wash.playing and air.Exhaust.playing and air.Burn.playing)
+end
+remote(.6,nil,0,0)
+assert(world.thump.pitch>.49 and world.thump.pitch<.51)
+remote(.2,0,0,0)
+assert(not world.thump.playing and not world.tail.playing and not air.Turbine.playing)
+remote(0,0,0,0)
+for _,v in pairs(air) do assert(not v.playing) end
+remote(0,.8,0,0)
+assert(world.thump.playing and world.thump.pitch==.8 and not air.Exhaust.playing)
+env.onEvent_cockpitCreate()
+env.onUpdate({coreRPM_1=.77,fanRPM_1=0,thrust_1=0})
+assert(not world.thump.playing and not air.Exhaust.playing)
+env.onEvent_cockpitDestroy()
 -- Before the first engine packet, the same exterior loops follow RPM.
 -- Uncertain switch states cannot start a relay, starter or light-off.
 local function untagged(n,carrier)
@@ -163,6 +202,21 @@ untagged(.8)
 local handoff=air.Exhaust.starts
 tick(.8,35)
 assert(air.Exhaust.starts==handoff and air.LightOff.starts==0,"Seamless handoff to FM")
+-- Same steady state with a real local FM packet and no load accents.
+env.onEvent_cockpitCreate()
+e:update(.77,1,0,(7*1048576+35*16384+.5)/8388608,0,0)
+for _,bank in ipairs({world,e.distant,air}) do
+    for _,v in pairs(bank) do
+        local mix=remoteMix[v]
+        assert(v.playing==(mix~=nil),v.name.." remote playback mismatch")
+        if mix then assert(v.gain==mix[1] and v.pitch==mix[2],v.name.." remote mix mismatch") end
+    end
+end
+env.onEvent_cockpitDestroy()
+e:update(.77,0,0,(7*1048576+35*16384+.5)/8388608,0,0)
+assert(not world.thump.playing,"Tagged rotor stop must survive cockpit removal")
+e:update(.77,0,0,0,0,0)
+assert(not world.thump.playing,"Lost local telemetry must not invent rotation")
 tick(0,0)
 assert(not next(e.cockpit))
 untagged(.8)
@@ -182,7 +236,7 @@ local function checkBuffet(gain,fitted)
         assert(source.pitch==clock.pitch)
         if target==0 then assert(source.gain==0) end
         local added=(shared+source.gain)^2-shared^2
-        local trim=e.inCockpit and cabinTrim or 1
+        local trim=cabinTrim
         target=target*trim
         assert(math.abs(added-target^2)<1e-6 or (math.abs(source.gain-2.95*trim)<1e-7 and added<target^2))
     end
@@ -361,7 +415,7 @@ env.onEvent_cockpitDestroy()
 assert(oldMesh.destroyed and not next(s))
 tick(.38,0,.73)
 assert(air.Turbine.playing and air.Turbine.starts==priorTurbine+1 and air.Turbine.pitch==coastPitch)
-assert(math.abs(air.Turbine.gain*turbineTrim-coastGain)<1e-7)
+assert(air.Turbine.gain==coastGain)
 env.onEvent_cockpitCreate()
 tick(.38,0,.73)
 assert(s.GearMesh.playing and s.DriveWhine.playing and air.Turbine.gain==coastGain)
@@ -438,18 +492,17 @@ tick(.8,35,1)
 assert(air.Burn.playing and air.Turbine.playing and air.LightOff.starts==catches)
 local turbineStarts=air.Turbine.starts
 local exteriorGains={}
-for _,bank in ipairs({world,air})do
+for _,bank in ipairs({world,e.distant,air})do
     for _,source in pairs(bank)do
-        if source.playing and source~=air.LightOff then exteriorGains[source]=source.gain end
+        if source.playing then exteriorGains[source]={source.gain,source.pitch,source.starts} end
     end
 end
 local exhaustStarts=air.Exhaust.starts
 local function checkCabinGains()
     assert(air.Exhaust.playing and air.Exhaust.starts==exhaustStarts and not e.cabinEngine.Exhaust)
-    for source,gain in pairs(exteriorGains)do
-        local turbine=source==air.Turbine or source==air.TurbineScatter
-        local trim=source==air.Exhaust and playerTrim or turbine and turbineTrim or cabinTrim
-        assert(source.playing and math.abs(source.gain-gain*trim)<1e-7,source.name.." cockpit trim")
+    for source,prior in pairs(exteriorGains)do
+        assert(source.playing and source.gain==prior[1] and source.pitch==prior[2] and
+               source.starts==prior[3],source.name.." changed with cockpit ownership")
     end
 end
 env.onEvent_cockpitCreate()
@@ -652,7 +705,7 @@ outside(.64,35,0)
 local idle,quiet,plays=air.Exhaust.gain,world.slap.gain,air.Exhaust.starts
 assert(air.Exhaust.playing and idle>0 and idle<1.2 and world.tail.playing)
 outside(.9,35,14)
-assert(air.Exhaust.starts==plays and air.Exhaust.gain==2.55 and air.Exhaust.pitch==1)
+assert(air.Exhaust.starts==plays and air.Exhaust.gain==2.55*worldTrim and air.Exhaust.pitch==1)
 assert(world.slap.gain>quiet*5 and world.slap.starts==starts)
 outside(.9,35,15)
 assert(not world.tail.playing and air.Exhaust.playing)

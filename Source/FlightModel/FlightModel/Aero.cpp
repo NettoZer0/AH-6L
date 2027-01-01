@@ -1127,9 +1127,9 @@ void AH6LAero::RotorDegreeOfFreedom(double engtorque)
 	OmegaE = limit(drivetrain.engineSpeed, 0.0, OmegaT * 1.2);
 	Omega = limit(drivetrain.rotorSpeed, 0.0, OmegaT * 1.2);
 #if defined(AH6L_COMPONENT_DAMAGE_CANDIDATE)
-	// Actual accepted rotor speed, not N1 or the independently turning N2 shaft.
-	// Evaluate once per aerodynamic substep; retain the existing speed guard.
-	p_Damage->updateRotorOverspeed(dt, Omega / OmegaT * 100.0);
+	// Sample both accepted shaft speeds once per substep, including freewheel.
+	p_Damage->updateShaftOverspeed(dt, Omega / OmegaT * 100.0, getN2PCT(),
+		mainRotorDriveTorque * Convert::lbft_to_Nm);
 #endif
 	const bool speedGuard = OmegaE != drivetrain.engineSpeed || Omega != drivetrain.rotorSpeed;
 	const double engineAccel = dt > 0.0 ? (OmegaE - oldEngineSpeed) / dt : 0.0;

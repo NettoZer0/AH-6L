@@ -10,7 +10,7 @@ namespace EngineAbuse
     {
         double runningHot_s=0.0, runningTransient_s=0.0, n1High_s=0.0;
         double startHot_s=0.0, startPeak_s=0.0;
-        double thermalWear=0.0, speedWear=0.0;
+        double thermalWear=0.0, speedWear=0.0, turbineWear=0.0;
         bool wasStarting=false;
 
         void reset() { *this=State{}; }
@@ -21,7 +21,17 @@ namespace EngineAbuse
             return std::max(0.0,exposure-allowance)-std::max(0.0,before-allowance);
         }
         static double sqLoad(double value) { value=std::max(0.0,std::min(10.0,value));return value*value; }
-        double wear() const { return std::min(1.0,thermalWear+speedWear); }
+        double wear() const { return std::min(1.0,thermalWear+speedWear+turbineWear); }
+        // Actual free-turbine speed, including unloaded operation. Trial
+        // estimates independent of rotor speed, N1 and combustion state.
+        void updateTurbine(double dt, double n2Pct, bool immortal)
+        {
+            if (immortal || !std::isfinite(dt) || dt<=0 || dt>.25 ||
+                !std::isfinite(n2Pct) || n2Pct<=107.0) return;
+            const double excess=std::min(120.0,n2Pct)-107.0;
+            const double high=std::max(0.0,excess-5.0);
+            turbineWear=std::min(1.0,turbineWear+dt*(excess*excess/14400.0+high*high/600.0));
+        }
         void update(double dt,double n1,double tot,bool starting,bool running,bool immortal)
         {
             if(immortal || !std::isfinite(dt) || dt<=0.0 || dt>3600.0

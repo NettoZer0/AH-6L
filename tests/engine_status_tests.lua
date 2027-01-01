@@ -20,7 +20,8 @@ local function healthy()
     for _, f in ipairs(module.fields) do if f[2] then state[f[2]] = 0 end end
     for _, name in ipairs({"AH6L_DMG_ENGINE_CORE", "AH6L_DMG_ENGINE_COMPARTMENT",
         "AH6L_DMG_POWER_SCALE", "AH6L_DMG_OIL_FRACTION", "AH6L_DMG_ENGINE_OIL_SCALE",
-        "AH6L_DMG_CAUSES_ENABLED", "AH6L_DMG_ROTOR_OVERSPEED_SCHEMA"}) do state[name] = 1 end
+        "AH6L_DMG_CAUSES_ENABLED"}) do state[name] = 1 end
+    state.AH6L_DMG_ROTOR_OVERSPEED_SCHEMA=2
     state.DBG_DERATE = 100; state.DBG_N1 = 95; state.EFM_N2_RPM = 100
     state.ENGINE_TRQ = 45; state.DBG_TOT = 650; state.DBG_THROTTLE_PCT = 100
     state.DBG_ENGINE_GROSS_TORQUE = 3500; state.DBG_FAT_C = 7
@@ -51,7 +52,11 @@ local function check(values, name, expected)
     assert(get(values, name) == expected, name..": "..tostring(get(values, name)))
 end
 local reader = module.new(handle)
-assert(#module.headers == 491 and #module.fields == 491)
+assert(#module.headers == 494 and #module.fields == 494)
+assert(module.headers[491]=='engine_status_gearbox_tail_heat_w')
+assert(module.headers[492]=='engine_status_drive_overspeed_wear')
+assert(module.headers[493]=='engine_status_n2_wear')
+assert(module.headers[494]=='engine_status_rotor_overspeed_vibration')
 local legacyNames={'schema_revision','valid','sample_time_s','n1_pct','n2_pct','torque_psi','tot_c',
     'throttle_pct','gross_torque_ftlb','atmospheric_power_available_pct','ambient_temp_c','core_integrity',
     'compartment_integrity','power_scale','oil_fraction','oil_pressure_scale','engine_out','drive_disconnected',
@@ -63,7 +68,7 @@ assert(module.headers[27]=='engine_status_pristine')
 assert(module.headers[28]=='engine_status_rotor_overspeed_schema')
 healthy()
 local v = reader:read(12)
-check(v, "schema_revision", 9); check(v, "valid", 1); check(v, "pristine", 1)
+check(v, "schema_revision", 10); check(v, "valid", 1); check(v, "pristine", 1)
 check(v, "fuel_snapshot_valid", 1);check(v, "fuel_main_kg", 100);check(v, "fuel_aft_kg", 80)
 check(v, "callback_snapshot_valid", 1);check(v, "callback_c41_integrity", 1)
 check(v, "ground_snapshot_valid", 1);check(v, "ground_qualified", 0)
@@ -95,15 +100,24 @@ check(reader:read(18), "valid", 0)
 healthy(); check(reader:read(-1), "valid", 0)
 healthy(); state.AH6L_DMG_ROTOR_OVERSPEED_SCHEMA=0
 check(reader:read(18), "valid", 0) -- Old/missing rotor publisher is not silently healthy.
+state.AH6L_DMG_ROTOR_OVERSPEED_SCHEMA=1
+check(reader:read(18), "valid", 0)
+for _,name in ipairs({'AH6L_DMG_DRIVE_OVERSPEED_WEAR','AH6L_DMG_N2_WEAR'}) do
+    healthy();state[name]=.1
+    v=reader:read(18)
+    check(v,'valid',1);check(v,'pristine',0)
+end
 healthy(); state.AH6L_DMG_ROTOR_OVERSPEED_WEAR=.02;state.AH6L_DMG_ROTOR_OVERSPEED_S=65
 v=reader:read(19)
 check(v,'valid',1);check(v,'pristine',0);check(v,'power_scale',1)
 check(v,'rotor_overspeed_wear',.02);check(v,'rotor_overspeed_exposure_s',65)
-state.AH6L_DMG_ROTOR_OVERSPEED_FAILED=1;state.AH6L_DMG_DRIVE_DISCONNECTED=1
+state.AH6L_DMG_ROTOR_OVERSPEED_FAILED=1
 check(reader:read(19),'rotor_overspeed_failed',1)
+check(reader:read(19),'drive_disconnected',0)
 for name,value in pairs({AH6L_DMG_ROTOR_OVERSPEED_WEAR=1.1, AH6L_DMG_ROTOR_OVERSPEED_S=-1,
+    AH6L_DMG_N2_WEAR=-.01,AH6L_DMG_DRIVE_OVERSPEED_WEAR=1.1,AH6L_DMG_ROTOR_VIBRATION=math.huge,
     AH6L_DMG_ROTOR_CRITICAL_S=math.huge, AH6L_DMG_ROTOR_OVERSPEED_FAILED=.5}) do
-    healthy();state[name]=value;check(reader:read(19),'valid',0)
+    healthy();state[name]=value;v=reader:read(19);check(v,'valid',0);check(v,'gearbox_valid',1)
 end
 assert(next(writes) == nil, "Health sampler wrote parameters")
 healthy();state.ENG_OIL_PRESSURE_PSI=40;state.ENG_OIL_LOW=1
@@ -289,10 +303,12 @@ assert(tonumber(cells[355+indices.pristine]) == 1)
 assert(tonumber(cells[355+indices.fuel_snapshot_valid]) == 1)
 assert(tonumber(cells[355+indices.fuel_main_leak_kg_s]) == .05 and tonumber(cells[355+indices.fuel_main_lost_kg]) == 1.25)
 state.AH6L_DMG_POWER_SCALE = .85
+state.AH6L_DMG_N2_WEAR=.07;state.AH6L_DMG_ROTOR_VIBRATION=.12
 local header2, row2 = emit(20.2,0,140,0,.9,false,function(n) return state[n] or 0 end)
 assert(header == header2)
 cells = csvRow(row2)
 assert(tonumber(cells[355+indices.power_scale]) == .85)
+assert(tonumber(cells[355+indices.n2_wear]) == .07 and tonumber(cells[355+indices.rotor_overspeed_vibration]) == .12)
 assert(tonumber(cells[355+indices.effective_power_available_pct]) == 85)
 
 -- Run the complete high-rate recorder with in-memory DCS-style file APIs,
@@ -335,6 +351,7 @@ local function advance()
 end
 advance()
 state.AH6L_DMG_POWER_SCALE=.85;state.AH6L_YAW_RECORD_MARK=1
+state.AH6L_DMG_DRIVE_OVERSPEED_WEAR=.05
 state.AH6L_FUEL_MAIN_LEVEL=3;state.AH6L_FUEL_MAIN_LEAK_KG_S=.2;state.AH6L_FUEL_MAIN_LOST_KG=2
 advance()
 state.AH6L_DMG_OIL_FRACTION=0/0
@@ -357,6 +374,7 @@ assert(#first == #names and #second == #names and #third == #names)
 assert(tonumber(first[76+indices.pristine]) == 1)
 assert(tonumber(second[3]) == 1 and tonumber(second[4]) == 1)
 assert(tonumber(second[76+indices.power_scale]) == .85)
+assert(tonumber(second[76+indices.drive_overspeed_wear]) == .05)
 assert(tonumber(second[76+indices.fuel_snapshot_valid]) == 1 and tonumber(second[76+indices.fuel_main_lost_kg]) == 2)
 assert(tonumber(third[76+indices.valid]) == 0)
 for name in pairs(writes) do

@@ -10,8 +10,13 @@ so buffered rows are saved. Preserve `Logs/AH6L_EFM_Debug.csv` before another
 capture can replace it; keep the matching unique `Logs/AH6L_Yaw_*.csv` files too.
 Use the normal/default DCS profile unless another profile is explicitly requested.
 
-## Flight model revision 25 checks
+## Flight model revision 26 checks
 
+- **Overspeed:** mark the start of the excursion and recovery. Compare
+  `rotor_overspeed_wear`, `drive_overspeed_wear` and `n2_wear` before and
+  after each event. When the clutch overruns, input-drive wear should stop
+  even if rotor fatigue continues. Note any persistent vibration after recovery.
+  See [damage policy](DamageModel.md) for the trial curves.
 - **Airspeed:** `cockpit_ias_kt` and `forward_ias_kt` use the positive
   wind-relative body X velocity scaled by the square root of the density
   ratio. The analog gauge and flight page share that idealized pitot source.
@@ -33,9 +38,9 @@ Use the normal/default DCS profile unless another profile is explicitly requeste
 
 ## Appended engine-status block
 
-Both CSVs preserve their existing columns and append the same 491-column block,
+Both CSVs preserve their existing columns and append the same 494-column block,
 with prefix `engine_status_`. Existing yaw observation schema 1 is unchanged;
-`engine_status_schema_revision` separately identifies this Lua block as revision 9.
+`engine_status_schema_revision` separately identifies this Lua block as revision 10.
 The original 27 columns retain their positions; five rotor-overspeed fields are
 appended after `pristine`. Six oil-pressure and ten contact-impact fields follow
 those original 32 fields. Revision 4 adds 24 persistent impact diagnostics after
@@ -43,9 +48,9 @@ all original 48 fields. Revision 5 appends ten elastic/yield-response diagnostic
 after the original 72 fields. Revision 6 appends 209 observation-only ground-contact
 fields after all original 82. Revision 7 appends 142 damage-callback/zone-health
 fields after all original 291. Revision 8 appends 15 fuel fields after all original
-433. Revision 9 appends 25 engine-thermal and 18 gearbox fields after all original 448,
-for 846 debug / 567 yaw columns overall; see
-[BattleDamage.md](BattleDamage.md). Historical schema-1/2/3/4/5/6/7/8 recordings remain evidence
+433. Revision 9 appends 25 engine-thermal and 18 gearbox fields after all original 448.
+Revision 10 adds three overspeed channels after field 491, for 849 debug / 570 yaw
+columns overall. See [BattleDamage.md](BattleDamage.md). Earlier recordings remain evidence
 of their original build; missing new columns are not healthy/zero-wear measurements.
 Ground-observer schema1 has its own sequence/freshness/validity flags and always
 reports native qualification0. It does **not** change the damage policy. See
@@ -69,11 +74,14 @@ hypotheses, callback timing and the qualification-flight plan.
 | `damage_causes_enabled` | Whether automatic damage-cause modelling is enabled in this FM build |
 | `effective_power_available_pct` | Atmospheric allowance multiplied by component `power_scale` |
 | `pristine` | Valid, intact core/compartment, full oil/output, zero recorded engine/drive/rotor wear/failure flags and no recorded skid/boom permanent set or shell failure; elastic demand alone is not damage |
-| `rotor_overspeed_schema` | 1 when the new rotor policy publisher is available; missing/unsupported publication invalidates schema-2 samples |
+| `rotor_overspeed_schema` | 2 for progressive fatigue; revision 10 rejects the earlier five-second allowance publisher |
 | `rotor_overspeed_wear` | Separate cumulative rotor-overspeed fatigue index, 0 none / 1 failed; not an engine-power multiplier |
-| `rotor_overspeed_exposure_s` | Current continuous time above 115% actual Nr, including the five-second allowance |
-| `rotor_overspeed_critical_s` | Current continuous time at 120% actual Nr; failure latches after 0.5 seconds |
-| `rotor_overspeed_failed` | Rotor-overspeed failure latch; its simplified consequence is main-drive disconnection |
+| `rotor_overspeed_exposure_s` | Current continuous time above 107% actual Nr |
+| `rotor_overspeed_critical_s` | Current continuous time at or above 112% Nr; diagnostic only |
+| `rotor_overspeed_failed` | Full rotor fatigue; triggers one blade-root failure |
+| `drive_overspeed_wear` | Positive-torque overspeed wear; added to overtorque `drive_wear` for drive failure |
+| `n2_wear` | Power-turbine speed contribution to `abuse_wear` |
+| `rotor_overspeed_vibration` | Overspeed/fatigue cue (0–0.30), before camera or stick settings |
 | `oil_pressure_schema`, `oil_pressure_valid` | Publisher schema 1 and finite/available actual-pressure state; required by recorder revision 3 |
 | `oil_pressure_psi`, `oil_pressure_minimum_psi` | Actual filtered engine PSI and N1-dependent minimum, not the oil-quantity multiplier |
 | `oil_pressure_qualified`, `oil_pressure_low` | Running qualification and debounced/hysteretic MFD engine-oil caution state |
