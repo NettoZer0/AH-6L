@@ -13,13 +13,14 @@ complex projects like a DCS module are built.
 
 Official forums thread: https://forum.dcs.world/topic/394576-new-opensource-ah-6l-helicopter-mod/
 
-**Test build: [v0.5.0](Doc/ReleaseNotes-v0.5.0.md)** (`0.5.0-ah6l`).
-The documentation below covers this build, including the expanded startup
-procedures, animated crew, moving maps, smoke rockets and Ship Hopping MP.
+**Current build: [v0.6.0](Doc/ReleaseNotes-v0.6.0.md)** (`0.6.0-ah6l`).
+Flight model revision 26 revises governor response, freewheeling and rotor
+overspeed damage. This build also adds cockpit crew visibility modes and
+[CallSimon's Little Bird Practice Course](#little-bird-practice-course).
 
-**Latest release: [v0.4.0 — The Night Update](Doc/ReleaseNotes-v0.4.0.md)**
-(`0.4.0-ah6l`). See its notes for night flying, display brightness and
-cockpit equipment in older missions.
+**Previous releases:** [v0.5.0](Doc/ReleaseNotes-v0.5.0.md) covers startup,
+moving maps and Ship Hopping MP. See [v0.4.0 — The Night Update](Doc/ReleaseNotes-v0.4.0.md)
+for night flying, display brightness and cockpit equipment in older missions.
 
 ## Download and install
 
