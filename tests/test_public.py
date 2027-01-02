@@ -31,7 +31,7 @@ class PublicChecks(unittest.TestCase):
 
     def test_runtime_manifest_is_complete_and_contains_no_build_artifacts(self):
         names = json.loads((ROOT/'Build/runtime.json').read_text())['files']
-        self.assertEqual(len(names), 511)
+        self.assertEqual(len(names), 513)
         self.assertFalse(any('GasFlow' in name for name in names))
         self.assertIn('Sounds/Effects/AH6L_FarRotor.wav', names)
         self.assertIn('Sounds/Effects/AH6L_FarRotorSlap.wav', names)
@@ -90,7 +90,8 @@ class PublicChecks(unittest.TestCase):
     def test_quick_start_menu_selects_existing_packaged_missions(self):
         directory = ROOT/'Missions/EN/QuickStart'
         entries = re.findall(r"file\s*=\s*'([^']+\.miz)'", (directory/'quickstart.lua').read_text(encoding='utf-8'))
-        self.assertEqual(len(entries), 4)
+        self.assertEqual(len(entries), 6)
+        self.assertEqual(set(entries), {p.name for p in directory.glob('*.miz')})
         packaged = set(json.loads((ROOT/'Build/runtime.json').read_text())['files'])
         for name in entries:
             self.assertTrue((directory/name).is_file(), name)

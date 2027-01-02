@@ -48,6 +48,33 @@ Check TOT and oil pressure rising and the rotor turning by **25% N1**.
 Release **Home** at **58–60% N1**. If you use a hardware throttle, check
 the [idle stop and cutoff settings](Doc/ThrottleControls.md) first.
 
+## Little Bird Practice Course
+
+**Course design, missions, scoring script and voiceover by [CallSimon](https://www.youtube.com/@CallSimon1).**
+Watch his [Nevada walkthrough: DCS | AH-6L Little Bird Practice | How to Get Good](https://www.youtube.com/watch?v=5btE8HVfZ_8).
+
+In **Instant Action → AH-6L**, choose **Practice Course - Caucasus (by CallSimon)**
+or **Practice Course - Nevada (by CallSimon)**. Both are single-player.
+The Nevada course requires the Nevada map.
+Choose **Clean**, **Armed** or **Heavy**. Keep **Master Arm SAFE** throughout
+the course: the exercise controls also operate the weapons.
+
+1. Land on a start pad or select an exercise under **F10 → Other** and
+   follow the green smoke to its pad. Choose **180 turn** or **Bob** from
+   the menu because they share a pad.
+2. Press **Gun Fire Trigger** (default **Space**) to start. Hold **Rocket
+   Fire Button** (default **Left Alt + Space**) for three seconds to exit.
+   **F10 → Other → Course controls** also provides Start, Exit, smoke,
+   voice and best scores.
+3. For speed targets, press **NAV** on the Trimble until **GS** appears
+   on page 2. The course measures horizontal groundspeed. The airspeed
+   needle can read zero during a fast sideways slide.
+
+In **Precision**, finish within 15 ft of the pad center at less than 3 kt
+for five continuous seconds. Leaving that radius or reaching 3 kt restarts
+the hold. Each of the eight exercises awards up to 500 points. Best scores
+are separate for each aircraft and last until the mission restarts.
+
 ## Ship Hopping MP — Marianas
 
 Race up to eight pilots from the Tarawa to six ships and back. The first pilot
@@ -537,6 +564,11 @@ These contributions have since been adapted and further developed for AH-6L.
 **prestupnik** contributed to the moving map, display controls and navigation
 updates. **[nicelifeBS](https://github.com/nicelifeBS)** contributed the multiplayer
 version of Ship Hopping.
+
+**[CallSimon](https://github.com/CallSimon)** contributed the Little Bird
+Practice Course missions, scoring script and voiceover. The recordings
+are included with CallSimon's permission. The AH-6L integration updates
+the Precision hold and the groundspeed instructions.
 
 The native TGP uses **DCS-Avionics** material by paweljarosz82, under GPL-3.0:
 https://github.com/paweljarosz82/DCS-Avionics

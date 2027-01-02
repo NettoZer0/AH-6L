@@ -8,7 +8,7 @@ planes = {
 	{name = _('Marianas (Modern) - Ship Hopping'), file = 'ah6l_marianas_modern_ship_hopping.miz',},
 
 	-- Little Bird practice course by CallSimon
-	{name = _('Practice Course - Caucasus'), file = 'ah6l_practice_course_caucasus.miz',},
-	{name = _('Practice Course - Nevada'), file = 'ah6l_practice_course_nevada.miz',},
+	{name = _('Practice Course - Caucasus (by CallSimon)'), file = 'ah6l_practice_course_caucasus.miz',},
+	{name = _('Practice Course - Nevada (by CallSimon)'), file = 'ah6l_practice_course_nevada.miz',},
 
 }
